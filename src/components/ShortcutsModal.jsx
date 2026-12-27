@@ -101,7 +101,7 @@ export default function ShortcutsModal({ close }) {
 
       {groups.map((g) => (
         <div key={g.when} style={{ marginBottom: 10 }}>
-          <div className={extra.muted} style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: '.06em', margin: '6px 0 2px' }}>{g.title}</div>
+          <div className={extra.muted} style={{ fontSize: 10, margin: '6px 0 2px' }}>{g.title}</div>
           <table className={extra.table} aria-label={`${g.title} shortcuts`}>
             <tbody>
               {g.rows.map((b) => (
@@ -126,7 +126,7 @@ export default function ShortcutsModal({ close }) {
         </div>
       ))}
 
-      <div className={extra.muted} style={{ textTransform: 'uppercase', fontSize: 10, letterSpacing: '.06em', margin: '6px 0 2px' }}>Fixed</div>
+      <div className={extra.muted} style={{ fontSize: 10, margin: '6px 0 2px' }}>Fixed</div>
       <table className={extra.table} aria-label="Fixed shortcuts">
         <tbody>
           {FIXED.map((f) => <tr key={f.keys}><td>{f.desc}</td><td><code className={extra.mono}>{f.keys}</code></td></tr>)}

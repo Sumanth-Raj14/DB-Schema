@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useRef, useCallback, useState } from 'react';
 import anime from 'animejs';
+import { AlertTriangle, Check, Info, X } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import FeatureMapModal from './components/FeatureMapModal';
 import PromptHost from './components/PromptHost';
@@ -21,7 +22,7 @@ import { useKeymap } from './hooks/useKeymap';
 
 // First-run guided tour: highlights the main tabs (all persistent in the top nav).
 const TOUR_STEPS = [
-  { title: 'Welcome 👋', body: 'This is your database workbench — design schemas, run SQL, explore live databases, and learn as you go. Here is a 30-second tour.' },
+  { title: 'Database workbench', body: 'Design schemas, run SQL, explore live databases, and learn as you go. Here is a 30-second tour.' },
   { target: '[data-tour="tab-learn"]', title: 'Learn SQL', body: 'New to databases? Start here. Interactive, auto-graded lessons take you from SELECT to JOINs and subqueries.', placement: 'bottom' },
   { target: '[data-tour="tab-table"]', title: 'Table Editor', body: 'Design your schema — add tables, columns, keys and constraints in a spreadsheet-like editor.', placement: 'bottom' },
   { target: '[data-tour="tab-diagram"]', title: 'Diagram (ERD)', body: 'See tables and their relationships as an ER diagram. Drag from one column to another to link tables.', placement: 'bottom' },
@@ -64,10 +65,10 @@ function ToastContainer() {
     <div className="toast-container" role="status" aria-live="polite">
       {toasts.map(t => (
         <div key={t.id} className={`toast toast-${t.type || 'info'}`}>
-          {t.type === 'success' && <span className="toast-icon">&#10003;</span>}
-          {t.type === 'error' && <span className="toast-icon">&#10007;</span>}
-          {t.type === 'warn' && <span className="toast-icon">&#9888;</span>}
-          {t.type === 'info' && <span className="toast-icon">&#8505;</span>}
+          {t.type === 'success' && <Check size={16} aria-hidden="true" />}
+          {t.type === 'error' && <X size={16} aria-hidden="true" />}
+          {t.type === 'warn' && <AlertTriangle size={16} aria-hidden="true" />}
+          {t.type === 'info' && <Info size={16} aria-hidden="true" />}
           {t.msg}
         </div>
       ))}
@@ -103,11 +104,11 @@ function App() {
   useEffect(() => {
     anime({
       targets: '.anime-slide-up',
-      translateY: [20, 0],
+      translateY: [8, 0],
       opacity: [0, 1],
-      duration: 800,
-      easing: 'easeOutElastic(1, .8)',
-      delay: anime.stagger(100)
+      duration: 320,
+      easing: 'easeOutCubic',
+      delay: anime.stagger(40, { start: 0 })
     });
   }, []);
 

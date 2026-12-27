@@ -98,14 +98,14 @@ export default function TableEditor() {
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--border-color)' }}>
         {effective === 'plc' ? (
           <>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-primary)' }}>PLC register model (InfluxDB)</span>
+            <span style={{ fontSize: 10, color: 'var(--accent-primary)' }}>PLC register model (InfluxDB)</span>
             <button type="button" style={{ ...pill(false), marginLeft: 'auto' }} onClick={() => setMode('db')}>
               &larr; Back to database tables
             </button>
           </>
         ) : (
           <>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-dim)' }}>Editing database tables</span>
+            <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>Editing database tables</span>
             {/* The PLC editor is a separate world with its own sidebar and
                 properties rail. It opens only from here, so the database side
                 stays the whole screen until it is asked for. */}

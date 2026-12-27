@@ -16,10 +16,10 @@
   padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .icon { color: var(--accent-primary); flex: none; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .spacer { flex: 1; }
-.tool { padding: 5px 10px !important; font-size: 11.5px !important; }
+.tool { padding: 5px 10px !important; font-size: 12px !important; }
 .iconBtn {
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
   background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
@@ -30,7 +30,7 @@
 /* ── Notice banner (409s / successes) — tinted text, never a second filled accent ── */
 .notice {
   display: flex; align-items: center; gap: 6px;
-  padding: 8px 12px; font-size: 11.5px;
+  padding: 8px 12px; font-size: 12px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
 }
 .notice span { flex: 1; min-width: 0; }
@@ -48,7 +48,7 @@
 
 /* Section label — neutral, uppercase, muted */
 .sectionLabel {
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 11px; font-weight: 500;letter-spacing: 0;
   color: var(--text-dim); margin-bottom: 8px;
 }
 
@@ -62,7 +62,7 @@
 .addBtn { flex: none; padding: 7px 14px !important; }
 .formError {
   display: flex; align-items: center; gap: 6px;
-  margin-top: 8px; font-size: 11.5px; color: var(--tint-red-text);
+  margin-top: 8px; font-size: 12px; color: var(--tint-red-text);
 }
 
 /* ── Users table ── */
@@ -71,7 +71,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   color: var(--text-dim); font-size: 13px; text-align: center; padding: 32px 24px;
 }
-.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 380px; }
+.centerSub { font-size: 12px; color: var(--text-dim); max-width: 380px; }
 .muted { color: var(--text-muted); }
 .nowrap { white-space: nowrap; }
 .nullTag { color: var(--text-dim); font-style: italic; font-size: 11px; }
@@ -85,7 +85,7 @@
   text-align: left; white-space: nowrap;
   border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
   padding: 7px 10px;
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 11px; font-weight: 500;letter-spacing: 0;
   color: var(--text-dim);
 }
 .table thead th:last-child { border-right: none; }
@@ -103,7 +103,7 @@
 
 /* Inline role select */
 .roleCell { display: inline-flex; align-items: center; gap: 6px; }
-.roleSelect { padding: 4px 8px !important; font-size: 11.5px !important; min-width: 108px; }
+.roleSelect { padding: 4px 8px !important; font-size: 12px !important; min-width: 108px; }
 
 /* Row actions */
 .actions { text-align: center; white-space: nowrap; width: 1%; }
@@ -135,6 +135,6 @@
   padding: 7px 12px; border-top: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .footInfo { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.footNote { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+.footNote { font-size: 11px; color: var(--text-dim);letter-spacing: 0; }
 
 .spin { animation: spin 1s linear infinite; }

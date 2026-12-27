@@ -17,7 +17,7 @@
   flex-shrink: 0;
 }
 .headerIcon { color: var(--accent-primary); }
-.headerTitle { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.headerTitle { font-size: 13px; font-weight: 500; color: var(--text-main); }
 .counts { margin-left: auto; display: flex; gap: 8px; font-size: 11px; }
 .warn { color: var(--accent-orange); }
 .info { color: var(--accent-blue); }
@@ -35,13 +35,13 @@
 .cardHead { display: flex; align-items: flex-start; gap: 7px; }
 .warnIcon { color: var(--accent-orange); flex-shrink: 0; margin-top: 2px; }
 .infoIcon { color: var(--accent-blue); flex-shrink: 0; margin-top: 2px; }
-.cardTitle { font-size: 12.5px; font-weight: 600; color: var(--text-main); line-height: 1.35; }
-.cardDetail { font-size: 11.5px; color: var(--text-muted); margin: 5px 0 0; line-height: 1.45; }
+.cardTitle { font-size: 13px; font-weight: 500; color: var(--text-main); line-height: 1.35; }
+.cardDetail { font-size: 12px; color: var(--text-muted); margin: 5px 0 0; line-height: 1.45; }
 .sqlRow { display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; }
 .sql {
   flex: 1;
   font-family: 'Fira Code', monospace;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-main);
   background: var(--snippet-bg);
   border: 1px solid var(--border-color);
@@ -66,6 +66,6 @@
   color: var(--text-main); font-size: 13px;
 }
 .cleanIcon { color: var(--accent-green); }
-.cleanSub { font-size: 11.5px; color: var(--text-dim); max-width: 240px; }
+.cleanSub { font-size: 12px; color: var(--text-dim); max-width: 240px; }
 
 .applyConfirm { background: var(--accent-orange) !important; border-color: var(--accent-orange) !important; color: #fff !important; }

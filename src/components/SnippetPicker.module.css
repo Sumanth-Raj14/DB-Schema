@@ -48,7 +48,7 @@
   border: 1px solid var(--border-color, #333);
   border-radius: 6px;
   color: var(--text-secondary, #c9d1d9);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -97,7 +97,7 @@
   background: transparent;
   border: none;
   color: var(--text-primary, #e8e8e8);
-  font-size: 12.5px;
+  font-size: 13px;
   outline: none;
 }
 
@@ -140,7 +140,7 @@
   border-radius: 4px;
   color: var(--accent, #a3e635);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .label {
@@ -177,9 +177,8 @@
 
 .field span {
   color: var(--text-tertiary, #8b8f96);
-  font-size: 10.5px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0;
 }
 
 /* "×3" — a field used three times is filled in once, which is the whole
@@ -208,7 +207,7 @@
   border-radius: 8px;
   color: var(--text-primary, #e8e8e8);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -255,5 +254,5 @@
 .empty {
   padding: 18px 4px;
   color: var(--text-tertiary, #8b8f96);
-  font-size: 12.5px;
+  font-size: 13px;
 }

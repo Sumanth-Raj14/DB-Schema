@@ -12,7 +12,7 @@
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-panel);
 }
-.title { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 13px; font-weight: 500; color: var(--text-main); }
 .spacer { flex: 1; }
 
 /* A warning is a state, not decoration: it is also the filter for that state. */
@@ -21,7 +21,7 @@
   padding: 3px 9px; border-radius: 999px;
   border: 1px solid var(--accent-orange);
   background: transparent; color: var(--accent-orange);
-  font-size: 11px; font-weight: 600; cursor: pointer;
+  font-size: 11px; font-weight: 500; cursor: pointer;
 }
 .warn:hover { background: rgba(245, 158, 11, 0.12); }
 .warnOn { background: var(--accent-orange); color: #1a1206; }
@@ -45,7 +45,7 @@
   position: sticky; top: 0; z-index: 1;
   padding: 6px 8px; text-align: left;
   background: var(--bg-surface); color: var(--text-dim);
-  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 11px; font-weight: 600;letter-spacing: 0;
   border-bottom: 1px solid var(--border-color);
 }
 .grid tbody td {

@@ -38,14 +38,13 @@
   margin: 0 0 16px;
   color: var(--text-main);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .label {
   font-size: 11px;
   color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   display: block;
   margin-bottom: 4px;
 }
@@ -183,7 +182,7 @@
 .lpLabel {
   font-size: 11px;
   color: var(--text-muted);
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 4px;
 }
 
@@ -207,7 +206,7 @@
   background: var(--bg-hover);
   border: none;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   padding: 3px 8px;
   border-radius: 4px;
   cursor: pointer;
@@ -235,7 +234,7 @@
   cursor: pointer;
   font-size: 12px;
   text-align: center;
-  transition: all 0.15s;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .modeBtn:hover {
@@ -290,7 +289,7 @@
 .headerTitle {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
 }
 .headerActions { display: flex; gap: 4px; }
@@ -321,7 +320,7 @@
   margin: 0 -24px 12px;
 }
 
-.fine { font-size: 10px; color: var(--text-dim); }
+.fine { font-size: 11px; color: var(--text-dim); }
 .quickBar {
   padding: 12px 16px;
   border-bottom: 1px solid var(--border-color);
@@ -350,4 +349,4 @@
 .muted12 { font-size: 12px; color: var(--text-muted); }
 .muted12mb { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
 .pad16 { padding: 16px; }
-.cardTitle { font-weight: 600; margin-bottom: 4px; }
+.cardTitle { font-weight: 500; margin-bottom: 4px; }

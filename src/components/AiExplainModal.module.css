@@ -16,9 +16,9 @@
   padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .icon { color: var(--accent-primary); flex: none; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .spacer { flex: 1; }
-.tool { padding: 5px 10px !important; font-size: 11.5px !important; }
+.tool { padding: 5px 10px !important; font-size: 12px !important; }
 .iconBtn {
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
   background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
@@ -39,13 +39,13 @@
   padding: 32px 20px; text-align: center;
 }
 .setupIcon { color: var(--accent-primary); }
-.setupTitle { font-size: 13.5px; font-weight: 600; color: var(--text-main); max-width: 420px; }
+.setupTitle { font-size: 14px; font-weight: 500; color: var(--text-main); max-width: 420px; }
 .setupSub { font-size: 12px; color: var(--text-dim); max-width: 420px; line-height: 1.5; }
 
 /* SQL being explained */
 .sql {
   margin: 0 0 12px; padding: 10px 12px;
-  font-family: 'Fira Code', monospace; font-size: 11.5px;
+  font-family: 'Fira Code', monospace; font-size: 12px;
   color: var(--text-main); background: var(--snippet-bg);
   border: 1px solid var(--border-color); border-radius: var(--radius-sm);
   white-space: pre-wrap; word-break: break-word;
@@ -64,7 +64,7 @@
 .explanation { font-size: 13px; line-height: 1.6; color: var(--text-main); }
 .explanation p { margin: 0 0 9px; }
 .explanation h3, .explanation h4, .explanation h5, .explanation h6 {
-  margin: 12px 0 6px; font-weight: 600; color: var(--text-main);
+  margin: 12px 0 6px; font-weight: 500; color: var(--text-main);
 }
 .explanation h3 { font-size: 14px; }
 .explanation h4 { font-size: 13px; }
@@ -72,10 +72,10 @@
 .explanation ul { margin: 0 0 9px; padding-left: 20px; }
 .explanation li { margin: 2px 0; }
 .explanation code {
-  font-family: 'Fira Code', monospace; font-size: 11.5px;
+  font-family: 'Fira Code', monospace; font-size: 12px;
   background: var(--snippet-bg); color: var(--text-main);
   border: 1px solid var(--border-color); border-radius: 4px; padding: 0 4px;
 }
-.explanation strong { font-weight: 600; }
+.explanation strong { font-weight: 500; }
 
 .spin { animation: spin 1s linear infinite; }

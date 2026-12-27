@@ -180,7 +180,7 @@ export default function PracticeView({ toast }) {
       setPracticeId(res.practiceId);
       setTables(res.tables || []);
       setActiveTaskId(null); setSqlText(''); clearOutput();
-      toast?.('Database ready — start practicing!', 'success');
+      toast?.('Database ready — start practicing', 'success');
     } catch (err) {
       // Envelope may throw (non-allowFailure wiring): surface the server message.
       setImportError(err.message); toast?.(err.message || 'Import failed', 'error');
@@ -232,7 +232,7 @@ export default function PracticeView({ toast }) {
         }
         const g = compareResults(rows, sol.rows || [], { orderMatters: !!activeTask.orderMatters });
         setGrade(g);
-        if (g.correct) toast?.('Correct!', 'success');
+        if (g.correct) toast?.('Correct', 'success');
       }
     } catch (err) {
       if (seq !== runSeq.current) return;
@@ -461,7 +461,7 @@ export default function PracticeView({ toast }) {
             {grade?.correct && (
               <div className={styles.gradeOk}>
                 <CheckCircle2 size={15} />
-                <span><strong>Correct!</strong> Your results match the expected output.</span>
+                <span><strong>Correct</strong> Your results match the expected output.</span>
               </div>
             )}
             {grade && !grade.correct && (

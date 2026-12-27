@@ -63,18 +63,6 @@ const isDestructive = (sql) => /\bDROP\s+(COLUMN|TABLE|CONSTRAINT|FOREIGN\s+KEY)
  *  `before`, otherwise every column would read as retyped on load. */
 const colType = (c) => c.type || c.rawType || 'text';
 
-/** The PLC sidebar gives every measurement a colour; tables get one the same
- *  way, hashed from the name so it is stable across sessions and reloads. */
-const DOT_COLORS = [
-  '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4',
-  '#ec4899', '#64748b', '#a855f7', '#14b8a6', '#f97316', '#6366f1',
-];
-function dotColor(name) {
-  let h = 0;
-  for (let i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0;
-  return DOT_COLORS[h % DOT_COLORS.length];
-}
-
 /** Introspected table → editable draft (mirrors EditTableModal's column shape). */
 function toDraft(t) {
   return {
@@ -673,7 +661,7 @@ export default function LiveTableEditor() {
               filter, an "everything" row, colour-dotted entries with a sub-line
               and a count, then a totals footer and the add button. */}
           <aside className={styles.side}>
-            <div className={styles.sectionTitle}>TABLES</div>
+            <div className={styles.sectionTitle}>Tables</div>
 
             <div className={styles.searchRow}>
               <Search size={13} className={styles.searchIcon} />
@@ -714,7 +702,7 @@ export default function LiveTableEditor() {
                     aria-selected={active}
                     title={t ? `${t.schema}.${t.name}` : e.label}
                   >
-                    <span className={styles.colorDot} style={{ background: dotColor(e.label) }} />
+                    <span className={styles.colorDot} style={{ background: 'var(--text-dim)' }} />
                     <span className={styles.itemName}>
                       <span className={styles.itemLabel}>
                         {d?.isNew ? (d.name || '(unnamed)') : e.label}
@@ -787,7 +775,7 @@ export default function LiveTableEditor() {
                   )}
                   {isNewDraft && <span className={styles.newTag}>new table</span>}
                   {originalTable && (
-                    <button type="button" className="btn btn-primary" onClick={() => setDataTable(originalTable)}>
+                    <button type="button" className="btn" onClick={() => setDataTable(originalTable)}>
                       <TableProperties size={13} /> Browse data
                     </button>
                   )}

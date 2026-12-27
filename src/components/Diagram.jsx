@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { Pencil } from 'lucide-react';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './Diagram.module.css';
 import html2canvas from 'html2canvas';
@@ -1055,7 +1056,7 @@ export default function Diagram() {
                       setActiveModal('editMeasurement');
                     }}
                   >
-                    ✎
+                    <Pencil size={12} />
                   </span>
                 </div>
 
@@ -1073,8 +1074,8 @@ export default function Diagram() {
                       }}
                     >
                       {/* Badges */}
-                      {f.pk && <span className={styles.badgePK} title="Primary Key">🔑</span>}
-                      {f.fk && <span className={styles.badgeFK} title={`FK → ${f.fk}`}>🔗</span>}
+                      {f.pk && <span className={styles.badgePK} title="Primary Key">PK</span>}
+                      {f.fk && <span className={styles.badgeFK} title={`FK → ${f.fk}`}>FK</span>}
                       {f.nn && <span className={styles.badgeNN}>NN</span>}
                       {f.uq && <span className={styles.badgeUQ}>UQ</span>}
                       {f.tag && <span className={styles.badgeTag}>TAG</span>}

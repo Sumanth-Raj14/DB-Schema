@@ -9,7 +9,7 @@
   flex: none;
 }
 .laneLabel {
-  font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 10px;letter-spacing: 0;
   color: var(--text-dim);
 }
 .pill {
@@ -31,7 +31,7 @@
   flex: none;
 }
 .connIcon { color: var(--accent-primary); flex: none; }
-.connName { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.connName { font-size: 13px; font-weight: 500; color: var(--text-main); }
 .connMeta { font-size: 11px; color: var(--text-dim); }
 .spacer { flex: 1; }
 .refresh { height: 26px; font-size: 12px; }
@@ -39,11 +39,11 @@
 .errWrap { padding: 16px; overflow: auto; }
 
 .empty {
-  flex: 1; display: flex; flex-direction: column;
+  height: 100%; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 8px;
   padding: 40px; text-align: center; color: var(--text-dim);
 }
-.emptyTitle { font-size: 15px; font-weight: 600; color: var(--text-muted); }
-.emptyText { margin: 0; max-width: 420px; font-size: 12.5px; line-height: 1.6; }
+.emptyTitle { font-size: 15px; font-weight: 500; color: var(--text-muted); }
+.emptyText { margin: 0; max-width: 420px; font-size: 13px; line-height: 1.6; }
 .spin { animation: dtspin 1s linear infinite; }
 @keyframes dtspin { to { transform: rotate(360deg); } }

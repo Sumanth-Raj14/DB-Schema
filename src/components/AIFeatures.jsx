@@ -127,7 +127,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
 
       setMessages(prev => [...prev, { role: 'assistant', content: res.text || '(empty response)' }]);
     } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ ${err.message}` }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: `${err.message}` }]);
     } finally {
       setIsLoading(false);
     }
@@ -140,7 +140,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
     if (!apiKey.trim()) { setShowSettings(true); toast('Add an AI provider API key to generate schema', 'warn'); return; }
     const desc = input.trim();
     setInput('');
-    setMessages(prev => [...prev, { role: 'user', content: `🛠️ Generate schema: ${desc}` }]);
+    setMessages(prev => [...prev, { role: 'user', content: `Generate schema: ${desc}` }]);
     setIsLoading(true);
     try {
       const res = await api.aiChat({ provider, apiKey: apiKey.trim(), model, system: SCHEMA_GEN_SYSTEM, messages: buildSchemaGenMessages(desc) });
@@ -150,15 +150,15 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
       const addIds = new Set(addM.map(m => m.id));
       const addR = gr.filter(r => addIds.has(r.sub));
       if (addM.length === 0) {
-        setMessages(prev => [...prev, { role: 'assistant', content: '⚠️ All generated tables already exist in your model.' }]);
+        setMessages(prev => [...prev, { role: 'assistant', content: 'All generated tables already exist in your model.' }]);
       } else {
         setMeasurements(prev => [...prev, ...addM]);
         setRows(prev => [...prev, ...addR]);
-        setMessages(prev => [...prev, { role: 'assistant', content: `✅ Generated and added **${addM.length} tables** (${addR.length} columns): ${addM.map(m => m.id).join(', ')}.` }]);
+        setMessages(prev => [...prev, { role: 'assistant', content: `Generated and added **${addM.length} tables** (${addR.length} columns): ${addM.map(m => m.id).join(', ')}.` }]);
         toast(`Added ${addM.length} tables`, 'success');
       }
     } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: `⚠️ Schema generation failed: ${err.message}` }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: `Schema generation failed: ${err.message}` }]);
     } finally {
       setIsLoading(false);
     }
@@ -655,7 +655,7 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
     const link = `${window.location.origin}${window.location.pathname}#schema=${encoded}`;
 
     navigator.clipboard.writeText(link).then(
-      () => toast('Share link copied to clipboard!', 'success'),
+      () => toast('Share link copied to clipboard', 'success'),
       () => toast('Could not copy link to clipboard', 'error')
     );
   };
@@ -727,10 +727,10 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
                 textTransform: 'capitalize'
               }}
             >
-              {tab === 'share' && '🔗 Share'}
-              {tab === 'versions' && '📋 Versions'}
-              {tab === 'export' && '💾 Export'}
-              {tab === 'activity' && '🕑 Activity'}
+              {tab === 'share' && 'Share'}
+              {tab === 'versions' && 'Versions'}
+              {tab === 'export' && 'Export'}
+              {tab === 'activity' && 'Activity'}
             </button>
           ))}
         </div>
@@ -947,7 +947,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
     const templateFields = getTemplateFields(templateId);
     setRows(prev => [...prev, ...templateFields]);
 
-    toast(`Added ${template.label} template with ${templateFields.length} fields!`, 'success');
+    toast(`Added ${template.label} template with ${templateFields.length} fields`, 'success');
     setSelectedTemplate(templateId);
     // Advance to the success screen instead of closing immediately so step 3 is reachable.
     setStep(3);
@@ -1030,7 +1030,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
                   textAlign: 'left', color: 'var(--text-main)'
                 }}
               >
-                <div className={styles.cardTitle}>📋 Start from Template</div>
+                <div className={styles.cardTitle}>Start from a template</div>
                 <div className={styles.muted12}>Use a pre-built schema for common PLC applications</div>
               </button>
               
@@ -1042,7 +1042,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
                   textAlign: 'left', color: 'var(--text-main)'
                 }}
               >
-                <div className={styles.cardTitle}>📥 Import Existing</div>
+                <div className={styles.cardTitle}>Import existing</div>
                 <div className={styles.muted12}>Import from SQL, JSON, or another schema</div>
               </button>
               
@@ -1054,7 +1054,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
                   textAlign: 'left', color: 'var(--text-main)'
                 }}
               >
-                <div className={styles.cardTitle}>✏️ Build from Scratch</div>
+                <div className={styles.cardTitle}>Build from scratch</div>
                 <div className={styles.muted12}>Create a custom schema tailored to your needs</div>
               </button>
             </div>
@@ -1100,14 +1100,11 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
 
         {step === 3 && (
           <div style={{ textAlign: 'center' }}>
-            <div style={{
-              fontSize: 48, marginBottom: 16
-            }}>🎉</div>
             <h3 style={{ fontSize: 16, color: 'var(--text-main)', marginBottom: 8 }}>
-              You're all set!
+              Schema created
             </h3>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
-              Your schema has been created. Start adding fields in the Table Editor.
+              Start adding fields in the Table Editor.
             </p>
             <button
               onClick={close}

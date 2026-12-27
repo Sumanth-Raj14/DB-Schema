@@ -17,7 +17,7 @@
   padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .icon { color: var(--accent-primary); flex: none; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .spacer { flex: 1; }
 .iconBtn {
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
@@ -29,8 +29,7 @@
 .mono { font-family: 'Fira Code', monospace; color: var(--text-main); }
 .muted { color: var(--text-muted); }
 .sectionLabel {
-  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.07em; color: var(--text-dim);
+  font-size: 11px; font-weight: 500;  letter-spacing: 0; color: var(--text-dim);
 }
 
 /* ── Config row: source ⇄ target → compare ── */
@@ -59,7 +58,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   flex: 1; color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
 }
-.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 440px; }
+.centerSub { font-size: 12px; color: var(--text-dim); max-width: 440px; }
 .errorWrap { padding: 14px; overflow: auto; }
 .errorSide { font-size: 12px; color: var(--tint-red-text); margin-bottom: 8px; }
 
@@ -74,7 +73,7 @@
 .inSync {
   display: flex; align-items: center; gap: 7px;
   padding: 10px 12px; margin-bottom: 10px;
-  font-size: 12.5px; color: var(--tint-green-text);
+  font-size: 13px; color: var(--tint-green-text);
   border: 1px solid color-mix(in srgb, var(--tint-green-text) 35%, var(--border-color));
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--tint-green-text) 8%, var(--bg-surface));
@@ -82,7 +81,7 @@
 
 .section { margin-bottom: 12px; }
 .sectionHead {
-  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  font-size: 11px; font-weight: 500;letter-spacing: 0;
   padding: 4px 0 6px;
 }
 .headAdded { color: var(--tint-green-text); }
@@ -110,11 +109,11 @@
 }
 .detailRow {
   display: flex; align-items: baseline; gap: 7px;
-  padding: 3px 6px; font-size: 11.5px;
+  padding: 3px 6px; font-size: 12px;
 }
-.detailRow .mono { font-size: 11.5px; }
+.detailRow .mono { font-size: 12px; }
 .detailRow > span:first-child {
-  font-size: 10px; font-weight: 600; min-width: 40px; flex: none;
+  font-size: 11px; font-weight: 500; min-width: 40px; flex: none;
   font-family: 'Fira Code', monospace;
 }
 
@@ -122,12 +121,12 @@
 
 /* ── DDL pane ── */
 .sqlHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.sqlHead :global(.btn) { padding: 5px 10px; font-size: 11.5px; }
+.sqlHead :global(.btn) { padding: 5px 10px; font-size: 12px; }
 .lineCount { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
 .destLabel {
   display: flex; align-items: center; gap: 7px;
-  font-size: 11.5px; color: var(--tint-red-text);
+  font-size: 12px; color: var(--tint-red-text);
   margin-bottom: 8px; cursor: pointer; user-select: none;
 }
 .destLabel input { accent-color: var(--tint-red-text); cursor: pointer; }
@@ -154,10 +153,10 @@
   flex: 1; min-height: 0; overflow: auto; margin: 0;
   padding: 10px 12px; background: var(--bg-main);
   border: 1px solid var(--border-color); border-radius: var(--radius-sm);
-  color: var(--text-main); font-family: 'Fira Code', monospace; font-size: 11.5px;
+  color: var(--text-main); font-family: 'Fira Code', monospace; font-size: 12px;
   line-height: 1.6; white-space: pre; tab-size: 2;
 }
-.applyNote { font-size: 10.5px; color: var(--text-dim); margin-top: 7px; }
+.applyNote { font-size: 11px; color: var(--text-dim); margin-top: 7px; }
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -178,7 +177,7 @@
   background: color-mix(in srgb, var(--accent-primary, #b5bc38) 12%, transparent);
   color: var(--text-primary, #e8e8e8);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 .showOnDiagram:hover { background: color-mix(in srgb, var(--accent-primary, #b5bc38) 22%, transparent); }

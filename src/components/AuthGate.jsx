@@ -66,7 +66,7 @@ export default function AuthGate({ children }) {
   if (status === 'loading') {
     return (
       <div style={shell}>
-        <div style={{ color: '#94a3b8', fontSize: 13 }}>Loading…</div>
+        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading…</div>
       </div>
     );
   }
@@ -75,14 +75,14 @@ export default function AuthGate({ children }) {
     return (
       <div style={shell}>
         <form onSubmit={submit} style={card}>
-          <h1 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#e2e8f0' }}>Database Workbench</h1>
-          <p style={{ fontSize: 13, color: '#94a3b8', margin: '4px 0 12px' }}>
+          <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: 'var(--text-main)' }}>Database Workbench</h1>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 12px' }}>
             {mode === 'register' ? (needsOwner ? 'Create the owner account for this server' : 'Create an account to continue')
               : mode === 'ldap' ? 'Sign in with your directory (LDAP / Active Directory) account'
                 : 'Sign in to continue'}
           </p>
           {ldap && (
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: '#cbd5e1' }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--text-main)' }}>
               <input
                 type="checkbox"
                 checked={mode === 'ldap'}
@@ -93,7 +93,7 @@ export default function AuthGate({ children }) {
             </label>
           )}
           {ldap && !ldap.ok && (
-            <div role="note" style={{ color: '#fbbf24', fontSize: 12 }}>
+            <div role="note" style={{ color: 'var(--tint-orange-text)', fontSize: 12 }}>
               Directory sign-in is configured but will not work: {(ldap.problems || []).join(' ')}
             </div>
           )}
@@ -102,16 +102,16 @@ export default function AuthGate({ children }) {
           <input style={input} placeholder="Password" aria-label="Password" type="password" value={password}
             onChange={e => setPassword(e.target.value)} />
           {window.isSecureContext === false && (
-            <div style={{ color: '#fbbf24', fontSize: 12 }}>
+            <div style={{ color: 'var(--tint-orange-text)', fontSize: 12 }}>
               This connection is not encrypted. Do not reuse a password from anywhere else.
             </div>
           )}
-          {error && <div style={{ color: '#fca5a5', fontSize: 12 }}>{error}</div>}
+          {error && <div style={{ color: 'var(--tint-red-text)', fontSize: 12 }}>{error}</div>}
           <button type="submit" disabled={busy || !username || !password} style={primaryBtn}>
             {busy ? '…' : (mode === 'register' ? 'Create account' : 'Sign in')}
           </button>
           {mode !== 'ldap' && !signupOpen && (
-            <div role="note" style={{ color: '#94a3b8', fontSize: 12 }}>
+            <div role="note" style={{ color: 'var(--text-muted)', fontSize: 12 }}>
               {needsOwner
                 ? 'This server has no accounts yet. Its owner account is created on the server PC itself, at http://localhost.'
                 : 'No account? Ask an administrator to add you.'}
@@ -134,20 +134,20 @@ export default function AuthGate({ children }) {
 
 const shell = {
   height: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  background: '#0d1117', fontFamily: "'Inter', system-ui, sans-serif",
+  background: 'var(--bg-main)', fontFamily: 'inherit',
 };
 const card = {
-  background: '#161b24', border: '1px solid #30363d', borderRadius: 12, padding: 28,
+  background: 'var(--bg-panel)', border: '1px solid var(--border-color)', borderRadius: 12, padding: 28,
   width: 320, display: 'flex', flexDirection: 'column', gap: 10,
 };
 const input = {
-  background: '#0d1117', border: '1px solid #30363d', borderRadius: 6, padding: '10px 12px',
-  color: '#e2e8f0', fontSize: 13, outline: 'none',
+  background: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: 6, padding: '10px 12px',
+  color: 'var(--text-main)', fontSize: 13, outline: 'none',
 };
 const primaryBtn = {
-  background: '#3b82f6', border: 'none', borderRadius: 6, padding: '10px', color: '#fff',
+  background: 'var(--accent-primary)', border: 'none', borderRadius: 6, padding: '10px', color: 'var(--on-primary)',
   fontSize: 13, fontWeight: 600, cursor: 'pointer', marginTop: 4,
 };
 const linkBtn = {
-  background: 'none', border: 'none', color: '#60a5fa', fontSize: 12, cursor: 'pointer', marginTop: 2,
+  background: 'none', border: 'none', color: 'var(--tint-blue-text)', fontSize: 12, cursor: 'pointer', marginTop: 2,
 };

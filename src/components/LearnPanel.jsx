@@ -316,7 +316,7 @@ export default function LearnPanel({ toast }) {
           setGrade({ ok: true });
           markComplete(lessonId(lesson));
           clearReview(lessonId(lesson));
-          toast?.('Correct — lesson complete!', 'success');
+          toast?.('Correct — lesson complete', 'success');
         } else {
           setGrade({ ok: false, reason: res.reason || 'The resulting data differs from the expected output.' });
           addReview(lessonId(lesson));
@@ -354,7 +354,7 @@ export default function LearnPanel({ toast }) {
         setGrade({ ok: true });
         markComplete(lessonId(lesson));
         clearReview(lessonId(lesson));
-        toast?.('Correct — lesson complete!', 'success');
+        toast?.('Correct — lesson complete', 'success');
       } else {
         setGrade({ ok: false, reason: reason || 'Your results differ from the expected output.' });
         addReview(lessonId(lesson));
@@ -582,7 +582,7 @@ export default function LearnPanel({ toast }) {
         {sel.kind === 'walkthrough' && (() => {
           const wt = walkthroughs.find((w) => walkId(w) === sel.id);
           return wt
-            ? <WalkthroughView walkthrough={wt} onComplete={(id) => { markComplete(id); toast?.('Walkthrough complete!', 'success'); }} />
+            ? <WalkthroughView walkthrough={wt} onComplete={(id) => { markComplete(id); toast?.('Walkthrough complete', 'success'); }} />
             : <div className={styles.mainInner}><div className={styles.emptyState}>Walkthrough not found.</div></div>;
         })()}
 
@@ -740,7 +740,7 @@ export default function LearnPanel({ toast }) {
             {grade?.ok && (
               <div className={styles.gradeOk}>
                 <CheckCircle2 size={15} />
-                <span><strong>Correct!</strong> Your results match the expected output.</span>
+                <span><strong>Correct</strong> Your results match the expected output.</span>
                 {nextLesson && (
                   <button
                     className="btn btn-primary"

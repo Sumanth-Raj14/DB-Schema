@@ -78,7 +78,7 @@ export function buildTree(model, connectionName = 'Server') {
     if (s.tables.length) {
       groups.push(group(`g:tab:${s.name}`, 'Tables', s.tables, (t) => ({
         id: `tab:${s.name}.${t.name}`, type: 'table', label: t.name,
-        sub: `${t.columns.length} cols${t.rowCount != null ? ` · ${t.rowCount} rows` : ''}`,
+        sub: `${t.columns.length} cols${t.rowCount != null ? ` · ${t.rowCount} row${t.rowCount === 1 ? '' : 's'}` : ''}`,
         data: t, children: tableChildren(t),
       })));
     }

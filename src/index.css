@@ -2,18 +2,18 @@
 
 :root,
 [data-theme="dark"] {
-  --bg-main: #0d1117;
-  --bg-panel: #161b24;
-  --bg-surface: #1d2536;
-  --bg-hover: #21293a;
-  --bg-raised: #283040;
+  --bg-main: #141415;
+  --bg-panel: #19191b;
+  --bg-surface: #1f1f21;
+  --bg-hover: #262628;
+  --bg-raised: #2d2d30;
   
-  --border-color: #2b3548;
-  --border-light: #334155;
+  --border-color: #2e2e31;
+  --border-light: #424247;
   
-  --text-main: #e2e8f0;
-  --text-muted: #94a3b8;
-  --text-dim: #64748b;
+  --text-main: #ededed;
+  --text-muted: #a8a8ad;
+  --text-dim: #8c8c93;
   
   --accent-blue: #3b82f6;
   --accent-green: #10b981;
@@ -27,11 +27,11 @@
   --brand-orange: #dc6621;
   --brand-orange-hover: #e87a3a;
   --accent-primary: var(--brand-lime);
-  --on-primary: #0d1117;          /* dark text reads on lime */
+  --on-primary: #141415;          /* dark text reads on lime */
 
   --scrollbar-track: var(--bg-main);
-  --scrollbar-thumb: #334155;
-  --scrollbar-thumb-hover: #475569;
+  --scrollbar-thumb: #3a3a3e;
+  --scrollbar-thumb-hover: #55555b;
 
   /* Elevation + shape scale */
   --radius-sm: 6px;
@@ -41,41 +41,54 @@
   --shadow-md: 0 4px 16px rgba(0,0,0,0.35);
   --shadow-lg: 0 16px 48px rgba(0,0,0,0.5);
   --ring: 0 0 0 3px rgba(181, 188, 56, 0.28);
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --toast-info: rgba(29, 78, 216, 0.92);
   --toast-success: rgba(5, 150, 105, 0.92);
   --toast-error: rgba(185, 28, 28, 0.92);
   --toast-warn: rgba(180, 83, 9, 0.92);
 
-  --snippet-bg: #0f172a;
-  --input-bg: #0d1117;
+  --snippet-bg: #101011;
+  --input-bg: #101011;
   --bg-deep: var(--bg-main);
   --text-base: var(--text-main);
   --text-heading: var(--text-main);
   --primary-color: var(--accent-primary);
+
+  /* Other names the components use for the same roles. Left undefined, each use
+     fell back to a hard-coded dark colour, in the light theme too. */
+  --text-primary: var(--text-main);
+  --text-secondary: var(--text-muted);
+  --text-tertiary: var(--text-dim);
+  --accent: var(--accent-primary);
+  --bg-primary: var(--bg-main);
+  --bg-secondary: var(--bg-panel);
+  --bg-tertiary: var(--bg-surface);
+  --bg-elevated: var(--bg-raised);
+  --border-subtle: var(--border-color);
+  --font-mono: 'Fira Code', ui-monospace, monospace;
 
   /* Quiet-button tints: colored text on neutral surface, never filled */
   --tint-green-text: #34d399;
   --tint-blue-text: #7ab3f7;
   --tint-orange-text: #f0a35e;
   --tint-red-text: #f87171;
-  --label-tracking: 0.08em;
+  --label-tracking: 0;
 }
 
 [data-theme="light"] {
-  --bg-main: #f8fafc;
+  --bg-main: #fafafa;
   --bg-panel: #ffffff;
-  --bg-surface: #f1f5f9;
-  --bg-hover: #e2e8f0;
-  --bg-raised: #cbd5e1;
+  --bg-surface: #f4f4f5;
+  --bg-hover: #ececee;
+  --bg-raised: #e2e2e5;
   
-  --border-color: #d1d5db;
-  --border-light: #e5e7eb;
+  --border-color: #dededf;
+  --border-light: #c6c6ca;
   
-  --text-main: #1e293b;
-  --text-muted: #64748b;
-  --text-dim: #94a3b8;
+  --text-main: #171717;
+  --text-muted: #525256;
+  --text-dim: #6b6b72;
   
   --accent-blue: #2563eb;
   --accent-green: #059669;
@@ -91,9 +104,14 @@
   --accent-primary: var(--brand-lime);
   --on-primary: #ffffff;
 
-  --scrollbar-track: #f1f5f9;
-  --scrollbar-thumb: #cbd5e1;
-  --scrollbar-thumb-hover: #94a3b8;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,0.14);
+  --ring: 0 0 0 3px rgba(111, 117, 25, 0.25);
+
+  --scrollbar-track: #f4f4f5;
+  --scrollbar-thumb: #cfcfd3;
+  --scrollbar-thumb-hover: #a0a0a6;
 
   --toast-info: rgba(37, 99, 235, 0.92);
   --toast-success: rgba(5, 150, 105, 0.92);
@@ -102,7 +120,7 @@
 
   --snippet-bg: #ffffff;
   --input-bg: #ffffff;
-  --bg-deep: #f1f5f9;
+  --bg-deep: #f4f4f5;
   --text-base: var(--text-main);
   --text-heading: var(--text-main);
   --primary-color: var(--accent-primary);
@@ -111,13 +129,22 @@
   --tint-blue-text: #1d4ed8;
   --tint-orange-text: #b4530a;
   --tint-red-text: #b91c1c;
-  --label-tracking: 0.08em;
+  --label-tracking: 0;
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+/* Controls do not inherit the page font by default. */
+button, input, select, textarea { font-family: inherit; }
+
+:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
 body {
@@ -144,7 +171,7 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   color: var(--text-main);
-  padding: 7px 15px;
+  padding: 6px 12px;
   border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
@@ -155,7 +182,6 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  box-shadow: var(--shadow-sm);
 }
 
 .btn:hover {
@@ -167,6 +193,11 @@ body {
   transform: translateY(1px);
 }
 
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .btn:focus-visible {
   outline: none;
   box-shadow: var(--ring);
@@ -176,12 +207,11 @@ body {
   background: var(--accent-primary);
   border-color: var(--accent-primary);
   color: var(--on-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 .btn-primary:hover {
   background: var(--brand-lime-hover);
   border-color: var(--brand-lime-hover);
-  box-shadow: 0 2px 12px rgba(181, 188, 56, 0.32);
 }
 
 /* Success reads as a quiet confirmation, not a second filled accent */
@@ -215,7 +245,6 @@ body {
 }
 .btn-danger:hover {
   background: #dc2626;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
 }
 
 .input, .select {
@@ -223,7 +252,7 @@ body {
   border: 1px solid var(--border-color);
   color: var(--text-main);
   border-radius: var(--radius-sm);
-  padding: 7px 11px;
+  padding: 6px 12px;
   font-size: 12px;
   outline: none;
   transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
@@ -258,7 +287,7 @@ body {
 }
 
 .toast {
-  padding: 10px 20px;
+  padding: 8px 16px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
@@ -274,7 +303,7 @@ body {
 
 .toast-icon {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .toast-info {
@@ -337,3 +366,5 @@ body {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+table { font-variant-numeric: tabular-nums; }

@@ -332,7 +332,7 @@ function Templates({ collection, toast }) {
           <div key={t.id} style={{ padding: '8px 0', borderTop: '1px solid var(--border-color)' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
               <strong style={{ fontSize: 13 }}>{t.label}</strong>
-              <span style={{ fontSize: 10, opacity: 0.6, textTransform: 'uppercase' }}>{t.group}</span>
+              <span style={{ fontSize: 10, opacity: 0.6 }}>{t.group}</span>
               <button type="button" className={base.btnGhost} style={{ marginLeft: 'auto' }} onClick={() => copy(t)}>
                 Copy
               </button>

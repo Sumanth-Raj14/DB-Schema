@@ -16,7 +16,7 @@
   padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .icon { color: var(--accent-primary); flex: none; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .spacer { flex: 1; }
 .iconBtn {
@@ -39,13 +39,13 @@
 
 .sectionHead {
   display: flex; align-items: center; gap: 8px;
-  font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 11px; font-weight: 500;letter-spacing: 0;
   color: var(--text-dim); margin-bottom: 10px;
 }
 .colTools { margin-left: auto; display: inline-flex; gap: 8px; }
 .linkBtn {
   background: none; border: none; cursor: pointer; padding: 0;
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  font-size: 11px; font-weight: 500;letter-spacing: 0;
   color: var(--text-muted);
 }
 .linkBtn:hover { color: var(--accent-primary); }
@@ -66,7 +66,7 @@
 }
 .colItem:hover { background: var(--bg-hover); }
 .colItem input[type="checkbox"] { accent-color: var(--accent-primary); width: 14px; height: 14px; flex: none; cursor: pointer; }
-.colName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Fira Code', monospace; font-size: 11.5px; }
+.colName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Fira Code', monospace; font-size: 12px; }
 .emptyCols { font-size: 12px; color: var(--text-dim); padding: 4px 2px; }
 
 /* ── Preview ── */
@@ -80,12 +80,12 @@
   padding: 26px 28px; max-width: 860px; margin: 0 auto;
 }
 .pTitle {
-  font-size: 20px; font-weight: 700; color: var(--text-main);
+  font-size: 20px; font-weight: 600; color: var(--text-main);
   margin: 0 0 6px; padding-bottom: 8px; border-bottom: 3px solid var(--accent-primary);
 }
 .pNotes { margin: 10px 0 0; color: var(--text-muted); white-space: pre-wrap; font-size: 13px; }
 .pMeta {
-  margin: 10px 0 18px; font-size: 11.5px; color: var(--text-dim);
+  margin: 10px 0 18px; font-size: 12px; color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 .pEmpty { font-size: 13px; color: var(--text-dim); padding: 24px 0; text-align: center; }
@@ -98,10 +98,10 @@
 }
 .pTable thead th {
   background: var(--bg-surface); color: var(--text-dim);
-  text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; font-weight: 600;
+letter-spacing: 0; font-size: 11px; font-weight: 500;
   white-space: nowrap;
 }
-.pTable td { font-family: 'Fira Code', monospace; font-size: 11.5px; }
+.pTable td { font-family: 'Fira Code', monospace; font-size: 12px; }
 .pTable tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-surface) 45%, transparent); }
 .pCap {
   margin-top: 12px; font-size: 11px; color: var(--text-dim);
@@ -125,15 +125,15 @@
 .segBtn {
   flex: 1; padding: 4px 8px; border: 0; border-radius: 4px;
   background: transparent; color: var(--text-dim);
-  font-size: 11px; font-weight: 600; cursor: pointer;
+  font-size: 11px; font-weight: 500; cursor: pointer;
 }
 .segBtn:hover { color: var(--text-main); }
 .segOn { background: var(--accent-primary); color: var(--on-primary); }
 .row { display: flex; gap: 6px; }
 .row > * { flex: 1; min-width: 0; }
-.hint { margin-top: 6px; font-size: 10.5px; line-height: 1.45; color: var(--text-dim); }
+.hint { margin-top: 6px; font-size: 11px; line-height: 1.45; color: var(--text-dim); }
 .colPick { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; cursor: pointer; }
-.aggSel { height: 22px; padding: 0 4px; font-size: 10.5px; }
+.aggSel { height: 22px; padding: 0 4px; font-size: 11px; }
 .spin { animation: rmspin 1s linear infinite; }
 @keyframes rmspin { to { transform: rotate(360deg); } }
 
@@ -159,7 +159,7 @@
 }
 
 .calcName { flex: 0 0 90px; }
-.calcExpr { flex: 1; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+.calcExpr { flex: 1; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 .calcBad { border-color: #f87171 !important; }
 
 .calcDel {
@@ -181,7 +181,7 @@
   border: 1px dashed var(--border-color, #333);
   border-radius: 6px;
   color: var(--text-tertiary, #8b8f96);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 

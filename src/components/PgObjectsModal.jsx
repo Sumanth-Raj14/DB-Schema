@@ -62,7 +62,7 @@ export default function PgObjectsModal({ close }) {
             {key === 'routines' ? (
               <>
                 <code style={{ fontSize: 12 }}>{formatFunctionSignature(o)}</code>
-                <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 6, textTransform: 'uppercase' }}>{o.kind}</span>
+                <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 6 }}>{o.kind}</span>
               </>
             ) : key === 'channels' ? (
               <code style={{ fontSize: 12 }}>{o.channel ?? o.name ?? String(o)}</code>

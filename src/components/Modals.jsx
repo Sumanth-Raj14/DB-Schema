@@ -111,7 +111,7 @@ function ValidatorModal({ close, measurements, rows }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 34, fontWeight: 800, color: scoreColor(score.overall), lineHeight: 1 }}>{score.overall}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>HEALTH</div>
+          <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Health</div>
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1 }}>
           <Bar label="architecture" value={score.architecture} />
@@ -138,7 +138,7 @@ function ValidatorModal({ close, measurements, rows }) {
       {suggestions && suggestions.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', marginBottom: 6 }}>
-            💡 Suggestions ({suggestions.length})
+            Suggestions ({suggestions.length})
           </div>
           <div style={{ maxHeight: 160, overflow: 'auto', fontSize: 12 }}>
             {suggestions.map((s, i) => (

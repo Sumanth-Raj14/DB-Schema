@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import CodeMirror, { keymap, EditorView, Prec, ExternalChange } from '@uiw/react-codemirror';
 import { sql, PostgreSQL, MySQL, SQLite, MSSQL, StandardSQL } from '@codemirror/lang-sql';
+import { ENGINE_LABELS } from '../utils/engines';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { useSchema } from '../contexts/SchemaContext';
 import { api } from '../utils/api';
@@ -2068,7 +2069,7 @@ ${memoryNote}`)) return;
             </div>
             <div className={styles.paneHeaderRight}>
               <span className={styles.connName}>{activeConnection.name}</span>
-              <span className={styles.dialectBadge}>{dialectLabel}</span>
+              <span className={styles.dialectBadge}>{ENGINE_LABELS[dialectLabel] || dialectLabel}</span>
             </div>
           </div>
           <div
@@ -2108,7 +2109,7 @@ ${memoryNote}`)) return;
                   onClick={() => selectStmt(i)}
                   title={s.sql}
                 >
-                  {i + 1}{s.error ? ' ⚠' : ''}
+                  {i + 1}{s.error ? ' failed' : ''}
                 </button>
               ))}
             </div>
@@ -2622,7 +2623,7 @@ Double-click to edit`
             {!fnList.length && <div className={styles.inspectorEmpty}>No function matches that.</div>}
             {groupFunctions(fnList).map(({ group, items }) => (
               <React.Fragment key={group}>
-                <div className={styles.menuLabel ?? ''} style={{ padding: '6px 10px', fontSize: 11, opacity: 0.6, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{group}</div>
+                <div className={styles.menuLabel ?? ''} style={{ padding: '6px 10px', fontSize: 11, opacity: 0.6 }}>{group}</div>
                 {items.map((f) => (
                   <div key={f.name + f.args} className={styles.inspectorRow}>
                     <div className={styles.inspectorBody}>

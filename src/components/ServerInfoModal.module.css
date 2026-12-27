@@ -14,11 +14,11 @@
   padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .icon { color: var(--accent-primary); flex: none; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .spacer { flex: 1; }
 .tabs { display: flex; gap: 3px; margin-left: 8px; flex-wrap: wrap; }
 .tab {
-  padding: 3px 9px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 3px 9px; font-size: 11px;letter-spacing: 0;
   color: var(--text-dim); background: transparent; border: 1px solid transparent;
   border-radius: var(--radius-sm); cursor: pointer;
 }
@@ -36,7 +36,7 @@
 .table th {
   position: sticky; top: 0; z-index: 1; text-align: left; white-space: nowrap;
   padding: 7px 10px; background: var(--bg-surface); color: var(--text-dim);
-  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 11px;letter-spacing: 0;
   border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
 }
 .table td {

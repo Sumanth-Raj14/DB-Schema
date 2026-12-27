@@ -287,8 +287,8 @@ describe('the global overlays mount', () => {
   })
   it('pending changes: Apply / Discard', opts, async () => {
     await mount({ tab: 'table', lane: 'plc' })
-    await opens(/Apply Changes/, () => ctx.setPendingChanges(2))
-    await opens(/Discard all pending changes/, () => fireEvent.click(screen.getByText('Discard Changes')))
+    await opens(/Apply changes/, () => ctx.setPendingChanges(2))
+    await opens(/Discard all pending changes/, () => fireEvent.click(screen.getByText('Discard changes')))
   })
   it('tools menu (connected)', opts, async () => {
     await mount({ tab: 'learn', conn: CONN })

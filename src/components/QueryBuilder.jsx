@@ -20,7 +20,7 @@ export default function QueryBuilder() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--border-color)' }}>
-        <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-dim)' }}>Build for</span>
+        <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>Build for</span>
         <button type="button" style={pill(effective === 'db')} onClick={() => setMode('db')}>Database (SQL)</button>
         <button type="button" style={pill(effective === 'plc')} onClick={() => setMode('plc')}>PLC model (InfluxDB)</button>
       </div>
@@ -249,7 +249,7 @@ function PlcQueryBuilder() {
               const val = joinConfig[jKey] || 'LEFT JOIN';
               return (
                 <div key={i} className={styles.joinPair}>
-                  <span className={styles.joinTableName}>{fk.src}</span>➔<span className={styles.joinTableName}>{fk.tgt}</span>
+                  <span className={styles.joinTableName}>{fk.src}</span>→<span className={styles.joinTableName}>{fk.tgt}</span>
                   <select className={styles.select} value={val} onChange={(e) => updateJoin(fk.src, fk.tgt, e.target.value)}>
                     <option value="LEFT JOIN">Left Join</option>
                     <option value="INNER JOIN">Inner Join</option>
@@ -328,7 +328,7 @@ function PlcQueryBuilder() {
       <div className={styles.rightPanel}>
         <div className={styles.panelHeader}>
           <Binary size={13} /> Live Compilation
-          <button className="btn" onClick={() => navigator.clipboard.writeText(sqlOutput)} style={{marginLeft:'auto'}}><Copy size={13}/> Copy</button>
+          <button className="btn" onClick={() => navigator.clipboard.writeText(sqlOutput)} style={{ marginLeft:'auto'}}><Copy size={13}/> Copy</button>
         </div>
         <pre className={styles.sqlOutput}>{sqlOutput}</pre>
       </div>

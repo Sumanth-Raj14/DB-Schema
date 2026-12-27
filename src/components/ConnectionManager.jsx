@@ -176,7 +176,7 @@ export default function ConnectionManager() {
     try {
       const result = await api.testConnection(id);
       setTestResult({ id, ...result });
-      toast(result.success ? 'Connection successful!' : `Test failed: ${result.diagnostics?.title || result.error}`, result.success ? 'success' : 'error');
+      toast(result.success ? 'Connection successful' : `Test failed: ${result.diagnostics?.title || result.error}`, result.success ? 'success' : 'error');
     } catch (err) {
       setTestResult({ id, success: false, error: err.message });
       toast(`Error: ${err.message}`, 'error');

@@ -27,10 +27,9 @@
 .connType {
   padding: 2px 8px;
   border-radius: 5px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
   font-family: 'Fira Code', monospace;
   background: var(--bg-raised);
   border: 1px solid var(--border-color);
@@ -43,7 +42,7 @@
 
 .connName {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
   white-space: nowrap;
   flex-shrink: 0;
@@ -60,6 +59,8 @@
 }
 
 .tableCount {
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--text-muted);
   background: var(--bg-hover);
@@ -118,9 +119,8 @@
 
 .moreLabel {
   padding: 4px 10px 2px;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-size: 11px;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
@@ -135,7 +135,7 @@
   color: var(--text-muted);
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .actionBtn:hover {
@@ -220,7 +220,7 @@
 
 .emptyTitle {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
 }
 
@@ -270,17 +270,17 @@
 
 .tableName {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
 }
 
 .tableType {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   background: var(--bg-hover);
   padding: 1px 6px;
   border-radius: 3px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .colCount {
@@ -297,8 +297,8 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   padding: 2px 6px;
   border-radius: 3px;
   background: var(--bg-hover);
@@ -355,7 +355,7 @@
 
 .colNullable {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 11px;
   min-width: 30px;
 }
 
@@ -376,7 +376,7 @@
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-dim);
   margin-bottom: 6px;
 }
@@ -406,13 +406,12 @@
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-dim);
   padding: 8px 0 6px;
   border-bottom: 1px solid var(--border-color);
   margin-bottom: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0;
 }
 
 .groupIcon {
@@ -422,8 +421,8 @@
 
 .groupCount {
   margin-left: auto;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-dim);
   background: var(--bg-hover);
   padding: 1px 8px;
@@ -438,16 +437,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-dim);
   padding: 4px 0;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0;
 }
 
 .driverHeader .groupCount {
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .connCard {
@@ -472,10 +470,9 @@
 .connCardType {
   padding: 2px 7px;
   border-radius: 5px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
   font-family: 'Fira Code', monospace;
   background: var(--bg-raised);
   border: 1px solid var(--border-color);
@@ -494,7 +491,7 @@
 
 .connCardName {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
   flex: 1;
   min-width: 0;
@@ -515,10 +512,9 @@
 }
 
 .connCardSub {
-  font-size: 9px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
   padding: 1px 6px;
   border-radius: 3px;
   background: var(--bg-hover);
@@ -611,7 +607,7 @@
 }
 .tab:hover { background: var(--bg-hover); }
 .tabActive { background: var(--bg-panel); color: var(--text-main); border-color: var(--accent-primary); }
-.tabType { font-size: 9px; font-weight: 700; text-transform: uppercase; color: var(--text-dim); }
+.tabType { font-size: 11px; font-weight: 600;color: var(--text-dim); }
 .tabName { overflow: hidden; text-overflow: ellipsis; }
 .tabClose {
   display: inline-flex; align-items: center; justify-content: center;
@@ -645,7 +641,7 @@
   border: 1px solid rgb(251 191 36 / 34%);
   border-radius: 20px;
   color: #fbbf24;
-  font-size: 10.5px;
+  font-size: 11px;
   cursor: pointer;
 }
 

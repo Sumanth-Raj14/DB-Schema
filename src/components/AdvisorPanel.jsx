@@ -31,8 +31,8 @@ export default function AdvisorPanel({ model, connectionId, toast }) {
         <span className={styles.headerTitle}>Schema Advisor</span>
         {summary.total > 0 && (
           <span className={styles.counts}>
-            {summary.warnings > 0 && <span className={styles.warn}>{summary.warnings} ⚠</span>}
-            {summary.infos > 0 && <span className={styles.info}>{summary.infos} ℹ</span>}
+            {summary.warnings > 0 && <span className={styles.warn}>{summary.warnings} warning{summary.warnings === 1 ? '' : 's'}</span>}
+            {summary.infos > 0 && <span className={styles.info}>{summary.infos} note{summary.infos === 1 ? '' : 's'}</span>}
           </span>
         )}
       </div>

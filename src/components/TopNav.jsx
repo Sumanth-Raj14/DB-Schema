@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import anime from 'animejs';
-import { Activity, Compass, Table, GitMerge, FileCode2, Binary, FileText, Share2, Undo2, Redo2, Database, Plug, Bot, Users, Lightbulb, FileCode, Sun, Moon, Wrench, ChevronDown, FlaskConical, GitCompare, FileSearch, ShieldCheck, HelpCircle, Boxes, Keyboard, FolderOpen, MessageSquare } from 'lucide-react';
+import { Activity, Compass, Table, GitMerge, FileCode2, Binary, FileText, Share2, Undo2, Redo2, Database, Plug, Bot, Users, Lightbulb, FileCode, GraduationCap, Sun, Moon, Wrench, ChevronDown, FlaskConical, GitCompare, FileSearch, ShieldCheck, HelpCircle, Boxes, Keyboard, FolderOpen, MessageSquare } from 'lucide-react';
 import { exportTSDB, generateDocs } from '../utils/exportUtils';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './TopNav.module.css';
@@ -40,17 +40,16 @@ export default function TopNav() {
     if (navRef.current) {
       anime({
         targets: navRef.current.querySelectorAll(`.${styles.tab}, .${styles.rightControls} > *`),
-        translateY: [-12, 0],
+        translateY: [-6, 0],
         opacity: [0, 1],
-        duration: 500,
-        delay: anime.stagger(40),
+        duration: 240,
         easing: 'easeOutSine'
       });
     }
   }, []);
 
   const TABS = [
-    { id: 'learn',   label: 'Learn',          icon: <Lightbulb size={14} /> },
+    { id: 'learn',   label: 'Learn',          icon: <GraduationCap size={14} /> },
     { id: 'table',   label: 'Table Editor',  icon: <Table size={14} /> },
     { id: 'diagram', label: 'Diagram',        icon: <GitMerge size={14} /> },
     { id: 'sql',     label: 'SQL Editor',     icon: <FileCode2 size={14} /> },
@@ -64,7 +63,7 @@ export default function TopNav() {
 
   const handleApply = () => {
     applyChanges();
-    toast('Changes applied successfully', 'success');
+    toast('Changes applied', 'success');
   };
 
   const handleDiscard = () => {
@@ -80,15 +79,17 @@ export default function TopNav() {
     <nav className={styles.topNav} ref={navRef}>
       <div className={styles.tabContainer}>
         {TABS.map(tab => (
-          <div
+          <button
+            type="button"
             key={tab.id}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
             data-tour={`tab-${tab.id}`}
             className={`${styles.tab} ${activeTab === tab.id ? styles.active : ''}`}
             onClick={() => handleTabSwitch(tab.id)}
           >
             {tab.icon}
             <span>{tab.label}</span>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -97,7 +98,7 @@ export default function TopNav() {
         <div className={styles.pendingGroup}>
           {(pendingChanges > 0 || activeConnection) && (
             <span
-              className={`${styles.pendingDot} ${pendingChanges > 0 ? styles.pendingAlert : ''}`}
+              className={styles.pendingDot}
               style={{ background: pendingChanges > 0 ? 'var(--tint-red-text)' : 'var(--tint-green-text)' }}
               title={pendingChanges > 0
                 ? `${pendingChanges} unapplied change${pendingChanges === 1 ? '' : 's'}`
@@ -107,10 +108,10 @@ export default function TopNav() {
           {pendingChanges > 0 && (
             <>
               <button className={`${styles.btn} ${styles.btnApply}`} onClick={handleApply}>
-                Apply Changes
+                Apply changes
               </button>
               <button className={`${styles.btn} ${styles.btnDiscard}`} onClick={handleDiscard}>
-                Discard Changes
+                Discard changes
               </button>
             </>
           )}
@@ -172,7 +173,7 @@ export default function TopNav() {
           onClick={() => setActiveModal('aiAssistant')}
           title="AI schema assistant"
         >
-          <Bot size={14} style={{ color: 'var(--tint-orange-text)' }} /> Assistant
+          <Bot size={14} /> Assistant
         </button>
         <button
           className={styles.btn}

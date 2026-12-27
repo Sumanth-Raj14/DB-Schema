@@ -18,15 +18,14 @@
 }
 
 .label {
-  text-transform: uppercase;
-  font-size: 10px;
-  letter-spacing: 0.07em;
+  font-size: 11px;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
 .stageTitle {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
 }
 
@@ -46,9 +45,8 @@
 }
 
 .tableName {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-size: 11px;
+  letter-spacing: 0;
   color: var(--text-dim);
   margin-bottom: 4px;
 }
@@ -61,7 +59,7 @@
 
 .table th {
   text-align: left;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
   padding: 2px 8px;
   border-bottom: 1px solid var(--border-color);
@@ -87,7 +85,7 @@
 .updated {
   color: var(--tint-green-text);
   background: color-mix(in srgb, var(--tint-green-text) 12%, transparent);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .caption {

@@ -145,8 +145,7 @@ export default function ProjectManager({ close }) {
                   key={p.id}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6, padding: '8px 0',
-                    borderTop: '1px solid var(--border-color)',
-                  }}
+                    borderTop: '1px solid var(--border-color)' }}
                 >
                   <button
                     type="button"
@@ -197,9 +196,8 @@ export default function ProjectManager({ close }) {
                   ) : groups.map(([kind, items]) => (
                     <div key={kind} style={{ marginBottom: 12 }}>
                       <div style={{
-                        fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em',
-                        color: 'var(--text-muted)', marginBottom: 4,
-                      }}
+                        fontSize: 11, 
+                        color: 'var(--text-muted)', marginBottom: 4 }}
                       >
                         {kind}
                         {items.length === 1 ? '' : 's'} ({items.length})

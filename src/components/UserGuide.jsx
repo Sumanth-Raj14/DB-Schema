@@ -53,8 +53,8 @@ export default function UserGuide() {
       {/* ════════════════════════════════════════════════════ */}
 
       <div className={styles.guideSection} id="gs-wizard">
-        <div className={styles.guideSectionTitle}><Lightbulb size={18} color="var(--brand-orange)" /> ✨ NEW! Quick Start Wizard</div>
-        <div className={styles.guideSectionSub}>Get started in under 60 seconds — no experience needed!</div>
+        <div className={styles.guideSectionTitle}><Lightbulb size={18} color="var(--brand-orange)" /> Quick start wizard</div>
+        <div className={styles.guideSectionSub}>Create a first schema by answering a few questions</div>
 
         <div className={styles.guideWrapper}>
           <div className={styles.guideBlock}>
@@ -97,8 +97,8 @@ export default function UserGuide() {
       {/* ════════════════════════════════════════════════════ */}
 
       <div className={styles.guideSection} id="gs-ai">
-        <div className={styles.guideSectionTitle}><Bot size={18} color="var(--accent-primary)" /> 🤖 AI Schema Assistant</div>
-        <div className={styles.guideSectionSub}>Get instant help from AI — like having an expert by your side</div>
+        <div className={styles.guideSectionTitle}><Bot size={18} color="var(--accent-primary)" /> AI schema assistant</div>
+        <div className={styles.guideSectionSub}>Ask questions about your schema and generate tables from a description</div>
 
         <div className={styles.guideWrapper}>
           <div className={styles.guideBlock}>
@@ -251,7 +251,7 @@ export default function UserGuide() {
                   <td><strong>Query Builder</strong></td>
                   <td><FileType size={14} /></td>
                   <td>Visual query designer. Pick tables and fields, set conditions — it writes SQL for you.</td>
-                  <td>Use this if you <strong>don&apos;t know SQL</strong> yet. It builds queries visually!</td>
+                  <td>Use this if you <strong>don&apos;t know SQL</strong> yet. It builds queries visually.</td>
                 </tr>
               </tbody>
             </table>
@@ -1093,7 +1093,7 @@ export default function UserGuide() {
 
       <div className={styles.guideSection}>
         <div className={styles.guideSectionTitle}><ShieldAlert size={18} color="#ef4444" /> 11. Common Issues &amp; Troubleshooting</div>
-        <div className={styles.guideSectionSub}>Don&apos;t panic — most issues are easy to fix!</div>
+        <div className={styles.guideSectionSub}>Common problems and how to fix them</div>
         <div className={styles.guideWrapper}>
           <div className={styles.guideBlock}>
             <div className={styles.guideStep}>
@@ -1120,7 +1120,7 @@ export default function UserGuide() {
             <div className={styles.guideStep}>
               <span className={styles.guideStepNum} style={{background:'#7f1d1d', color:'#fca5a5'}}>!</span>
               <div className={styles.guideStepContent}>
-                <div className={styles.guideStepTitle} style={{color:'#fca5a5'}}>My changes disappeared!</div>
+                <div className={styles.guideStepTitle} style={{color:'#fca5a5'}}>My changes disappeared</div>
                 <div className={styles.guideStepDesc}>
                   Check the <strong>status bar</strong> at the bottom of the table editor. If it shows &quot;Unsaved&quot; in amber, your changes haven&apos;t been persisted yet. Click <span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Apply Changes</span> or wait 30 seconds for auto-save.
                   <br/>

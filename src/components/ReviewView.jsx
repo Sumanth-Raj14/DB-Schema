@@ -32,7 +32,7 @@ export default function ReviewView({ missedLessons = [], missedQuestions = [], o
       <div className={styles.wrap}>
         <div className={styles.empty}>
           <CheckCircle2 size={26} />
-          <div className={styles.emptyTitle}>Nothing to review — you&rsquo;re all caught up!</div>
+          <div className={styles.emptyTitle}>Nothing to review — you&rsquo;re all caught up</div>
           <div className={styles.emptySub}>Lessons you miss and quiz questions you get wrong will show up here to practice.</div>
         </div>
       </div>

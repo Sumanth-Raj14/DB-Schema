@@ -19,7 +19,7 @@
   padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
 }
 .icon { color: var(--accent-primary); flex: none; }
-.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.title { font-size: 14px; font-weight: 500; color: var(--text-main); }
 .spacer { flex: 1; }
 .iconBtn {
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
@@ -42,14 +42,14 @@
   padding: 8px 12px; border-bottom: 1px solid var(--border-color);
   font-size: 12px;
 }
-.resultCount { color: var(--text-main); font-weight: 600; }
+.resultCount { color: var(--text-main); font-weight: 500; }
 .resultMeta { color: var(--text-muted); }
-.resultNote { color: var(--tint-orange-text); font-size: 11.5px; }
+.resultNote { color: var(--tint-orange-text); font-size: 12px; }
 
 /* ── Error banner (matches SessionMonitor) ── */
 .errWrap {
   display: flex; align-items: center; gap: 6px;
-  padding: 8px 12px; font-size: 11.5px; color: var(--tint-red-text);
+  padding: 8px 12px; font-size: 12px; color: var(--tint-red-text);
   background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
 }
 
@@ -59,7 +59,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   height: 100%; color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
 }
-.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 380px; }
+.centerSub { font-size: 12px; color: var(--text-dim); max-width: 380px; }
 .muted { color: var(--text-muted); }
 .nullTag { color: var(--text-dim); font-style: italic; font-size: 11px; }
 
@@ -78,9 +78,9 @@
 }
 .chevron { color: var(--text-muted); flex: none; transition: transform 0.15s var(--ease); }
 .chevronOpen { transform: rotate(90deg); }
-.secTitle { font-family: 'Fira Code', monospace; font-size: 12.5px; font-weight: 600; color: var(--text-main); flex: none; }
+.secTitle { font-family: 'Fira Code', monospace; font-size: 13px; font-weight: 500; color: var(--text-main); flex: none; }
 .secCount {
-  font-size: 10px; font-weight: 600; color: var(--text-muted);
+  font-size: 11px; font-weight: 500; color: var(--text-muted);
   padding: 1px 7px; border: 1px solid var(--border-color); border-radius: 999px;
   background: var(--bg-panel); white-space: nowrap; flex: none;
   font-variant-numeric: tabular-nums;
@@ -89,9 +89,9 @@
   font-size: 11px; color: var(--text-muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.openBtn { padding: 4px 10px !important; font-size: 11.5px !important; flex: none; }
+.openBtn { padding: 4px 10px !important; font-size: 12px !important; flex: none; }
 
-.emptyRows { padding: 10px 14px; font-size: 11.5px; color: var(--text-dim); font-style: italic; }
+.emptyRows { padding: 10px 14px; font-size: 12px; color: var(--text-dim); font-style: italic; }
 
 /* ── Result table (matches SessionMonitor table styling) ── */
 .tableWrap { overflow: auto; max-height: 320px; border-top: 1px solid var(--border-color); }
@@ -102,7 +102,7 @@
   text-align: left; white-space: nowrap;
   border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
   padding: 7px 10px;
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  font-size: 11px; font-weight: 500;letter-spacing: 0;
   color: var(--text-dim);
 }
 .table thead th:last-child { border-right: none; }

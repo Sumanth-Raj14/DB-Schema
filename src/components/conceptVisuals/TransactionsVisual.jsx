@@ -108,7 +108,7 @@ export default function TransactionsVisual() {
           disabled={!open}
           onClick={crash}
         >
-          💥 Crash
+          Crash
         </button>
         {phase === 'committed' && (
           <button type="button" className={styles.pill} onClick={reset}>
@@ -118,7 +118,7 @@ export default function TransactionsVisual() {
       </div>
 
       <div className={ok ? styles.totalOk : styles.totalBad}>
-        Total (committed): ${total} {ok ? '✓' : '✗ invariant broken!'}
+        Total (committed): ${total} {ok ? '✓' : '✗ invariant broken'}
       </div>
       <div className={styles.msg}>{msg}</div>
 

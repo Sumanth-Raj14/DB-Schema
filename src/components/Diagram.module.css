@@ -31,9 +31,8 @@
 
 .toolbarLabel {
   font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--text-dim);
   margin-right: 8px;
 }
@@ -155,7 +154,7 @@
 }
 
 .ebName {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
   color: var(--text-main);
   flex: 1;
@@ -258,7 +257,7 @@
   padding: 1px 4px;
   border-radius: 2px;
   margin-right: 4px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   flex-shrink: 0;
 }
@@ -399,7 +398,7 @@
 }
 
 .tagsHdrName {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
   color: var(--text-main);
   flex: 1;
@@ -475,7 +474,7 @@
   border-radius: 50%;
   background: var(--accent-red);
   color: #fff;
-  font-size: 8px;
+  font-size: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -539,7 +538,7 @@
   transition: transform 0.2s;
 }
 .graphNodeLabel {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 15px;
   text-align: center;
   padding: 0 10px;
@@ -578,7 +577,7 @@
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-color);
   border-radius: 6px 6px 0 0;
-  font-weight: 600;
+  font-weight: 500;
 }
 .docBody {
   padding: 12px;
@@ -616,7 +615,7 @@
 }
 .tsHeader {
   padding: 10px 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-main);
   background: var(--bg-surface);
   display: flex;
@@ -649,8 +648,7 @@
   font-size: 11px;
   color: var(--text-muted);
   margin-bottom: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0;
 }
 .tsItem {
   font-family: 'Fira Code', monospace;
