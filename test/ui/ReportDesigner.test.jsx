@@ -747,3 +747,120 @@ describe('B41 — printer name and options are logged with each print', () => {
     expect(screen.queryByLabelText('Printer')).toBeNull()
   })
 })
+
+describe('B44 — the desktop app prints on the printer that was picked', () => {
+  const log = () => JSON.parse(localStorage.getItem(PRINT_LOG_KEY) || '[]')
+  const desktop = (printReport) => {
+    window.electronAPI = { getPrinters: async () => [{ name: 'HP_LJ', displayName: 'HP', isDefault: false }, { name: 'ZD420', displayName: 'Zebra', isDefault: true }], printReport }
+    return window.electronAPI
+  }
+
+  it('sends the job to that printer, opens no print dialog, and logs that printer', async () => {
+    const { printReport } = desktop(vi.fn(async () => ({ ok: true })))
+    render(<ReportModal title="Stock" columns={columns} rows={rows} onClose={() => {}} />)
+    fireEvent.change(await screen.findByLabelText('Printer'), { target: { value: 'HP_LJ' } })
+    const frames = document.querySelectorAll('body > iframe').length
+    fireEvent.click(screen.getByRole('button', { name: /Print \/ Save as PDF/ }))
+    await waitFor(() => expect(log()).toHaveLength(1))
+    expect(printReport).toHaveBeenCalledTimes(1)
+    expect(printReport.mock.calls[0][0]).toMatchObject({ printer: 'HP_LJ', pageSize: 'A4', orientation: 'portrait' })
+    expect(printReport.mock.calls[0][0].html).toContain('Bolt')
+    expect(log()[0].printer).toBe('HP_LJ')
+    expect(document.querySelectorAll('body > iframe')).toHaveLength(frames)
+  })
+
+  it('a job the printer refused is reported and never logged as printed', async () => {
+    desktop(async () => ({ ok: false, error: 'Printer offline' }))
+    const toast = vi.fn()
+    render(<ReportModal title="Stock" columns={columns} rows={rows} onClose={() => {}} toast={toast} />)
+    await screen.findByLabelText('Printer')
+    fireEvent.click(screen.getByRole('button', { name: /Print \/ Save as PDF/ }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Not printed on ZD420: Printer offline', 'error'))
+    expect(log()).toHaveLength(0)
+  })
+})
+
+describe('B45 — the designer shows the time each region took', () => {
+  it('the costlier region shows more milliseconds', () => {
+    const def = createReport()
+    def.parts[1].height = 2
+    def.parts[1].controls = Array.from({ length: 80 }, (_, i) => createControl('field', { field: 'qty', x: i }))
+    const many = Array.from({ length: 500 }, (_, i) => ({ item: `P${i}`, qty: i }))
+    openDesigner({ initial: def, rows: many })
+    const cells = Object.fromEntries(within(screen.getByRole('region', { name: 'Render profile' })).getAllByRole('row').slice(1)
+      .map((r) => [r.children[0].textContent, parseFloat(r.children[1].textContent)]))
+    expect(cells.Detail).toBeGreaterThan(cells['Page header'])
+    expect(cells.Detail).toBeGreaterThan(0.5)
+  })
+})
+
+describe('B46 — scripts on report objects', () => {
+  it('a script typed on a control and on its part reach the preview and the print', async () => {
+    const { onPrint } = openDesigner()
+    goToDetail()
+    fireEvent.change(within(screen.getByRole('region', { name: 'Part properties' })).getByLabelText('Script'), { target: { value: 'row.qty > 5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'item' }))
+    fireEvent.change(within(screen.getByRole('region', { name: 'Control properties' })).getByLabelText('Script'), { target: { value: 'row.item + " x" + row.qty' } })
+    await waitFor(() => expect(previewHtml()).toContain('>Nut x12<'))
+    expect(previewHtml()).not.toContain('Bolt')
+    fireEvent.click(screen.getByRole('button', { name: /^Print$/ }))
+    await waitFor(() => expect(onPrint).toHaveBeenCalledTimes(1))
+    expect(onPrint.mock.calls[0][0]).toContain('>Nut x12<')
+  })
+
+  it('a broken script is named under the preview, and Print asks first', async () => {
+    const { onPrint } = openDesigner()
+    goToDetail()
+    fireEvent.click(screen.getByRole('button', { name: 'item' }))
+    fireEvent.change(within(screen.getByRole('region', { name: 'Control properties' })).getByLabelText('Script'), { target: { value: 'row.nope.deep' } })
+    expect((await screen.findByRole('list', { name: 'Script errors' })).textContent).toMatch(/item, row 1: /)
+    fireEvent.click(screen.getByRole('button', { name: /^Print$/ }))
+    expect((await screen.findByRole('alertdialog')).textContent).toMatch(/1 script failed/)
+    expect(onPrint).not.toHaveBeenCalled()
+  })
+})
+
+describe('B47 — a report from JSON data', () => {
+  const source = () => within(screen.getByRole('region', { name: 'Data source' }))
+  const run = () => fireEvent.click(source().getByRole('button', { name: 'Run' }))
+
+  it('pasted and opened JSON become the rows, and offer their own fields', async () => {
+    openDesigner()
+    goToDetail()
+    fireEvent.click(screen.getByRole('button', { name: 'item' }))
+    fireEvent.change(source().getByLabelText('Kind'), { target: { value: 'json' } })
+    expect(source().queryByLabelText('Connection')).toBeNull()
+    fireEvent.change(source().getByLabelText('JSON'), { target: { value: '[{"item":"Pasted","shelf":"A1"}]' } })
+    run()
+    await waitFor(() => expect(previewHtml()).toContain('>Pasted<'))
+    expect(screen.getByRole('button', { name: 'shelf' })).toBeInTheDocument()
+
+    const file = new File(['{"data":[{"item":"From file"}]}'], 'rows.json', { type: 'application/json' })
+    fireEvent.change(source().getByLabelText('JSON file'), { target: { files: [file] } })
+    await waitFor(() => expect(status().textContent).toMatch(/Opened rows.json/))
+    run()
+    await waitFor(() => expect(previewHtml()).toContain('>From file<'))
+  })
+})
+
+describe('B48 — multi-column layout', () => {
+  it('is switched on in the settings, narrows the canvas, and prints a column header per column', async () => {
+    openDesigner()
+    goToDetail()
+    const full = parseFloat(canvas().style.width)
+    fireEvent.click(screen.getByLabelText('Multi-column layout'))
+    fireEvent.change(screen.getByLabelText('Fill columns'), { target: { value: 'across' } })
+    expect(parseFloat(canvas().style.width)).toBeLessThan(full / 2)
+    fireEvent.click(screen.getByRole('button', { name: 'item' }))
+    fireEvent.change(screen.getByLabelText('New part kind'), { target: { value: 'columnHeader' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add part' }))
+    await waitFor(() => {
+      const lefts = [...previewHtml().matchAll(/data-row="\d" style="left:([\d.]+)px;top:([\d.]+)px/g)].map((m) => [m[1], m[2]])
+      expect(lefts).toHaveLength(2)
+      expect(lefts[0][0]).not.toBe(lefts[1][0])   // side by side
+      expect(lefts[0][1]).toBe(lefts[1][1])
+    })
+    const profile = screen.getByRole('region', { name: 'Render profile' })
+    expect(within(profile).getAllByRole('row').find((r) => /Column header/.test(r.textContent)).textContent).toMatch(/2×/)
+  })
+})

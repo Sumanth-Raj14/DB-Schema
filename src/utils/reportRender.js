@@ -160,8 +160,8 @@ function fieldValue(c, ctx) {
 // unstretched, while guessing too narrow stretches a wrapped paragraph's last line.
 const fitsOneLine = (text, fontSize, w) => !/[\r\n]/.test(text) && text.length * fontSize * 0.75 <= w;
 
-function barcodeHtml(c, ctx) {
-  const value = cellText(resolveValue(c.field, ctx));
+function barcodeHtml(c, ctx, scripted) {
+  const value = cellText(scripted !== undefined ? scripted : resolveValue(c.field, ctx));
   if (!value) return '';
   try {
     return `<div class="bc">${barcodeSvg(value, BARCODE_TYPES.includes(c.symbology) ? c.symbology : 'CODE128')}</div>`;
@@ -171,8 +171,18 @@ function barcodeHtml(c, ctx) {
   }
 }
 
+/** What an object's own script returned for the row this band reads, or undefined. */
+const scriptOf = (obj, scripted, ri) => scripted?.get(obj?.id)?.[ri ?? 0] ?? undefined;
+/** A part's script hides it by returning false or { visible: false }. */
+const partHidden = (part, scripted, ri) => {
+  const s = scriptOf(part, scripted, ri);
+  return s !== undefined && (s.value === false || s.visible === false);
+};
+
 function renderControl(c, ctx) {
   if (!isObj(c)) return '';
+  const own = scriptOf(c, ctx.scripted, ctx.ri);
+  if (own?.visible === false) return '';
   let { foreground: fg, background: bg } = c;
   let bold = c.bold === true;
   // Later matching conditions win, the same order a person reads them in the designer.
@@ -183,6 +193,14 @@ function renderControl(c, ctx) {
     if (Object.hasOwn(s, 'background')) bg = s.background;
     if (Object.hasOwn(s, 'bold')) bold = s.bold === true;
   }
+
+  // The object's own script has the last word, over conditions too.
+  if (own) {
+    if (own.foreground !== undefined) fg = own.foreground;
+    if (own.background !== undefined) bg = own.background;
+    if (own.bold !== undefined) bold = own.bold === true;
+  }
+  const scriptedValue = own && own.value !== undefined;
 
   const w = px(c.w, 0, 10000);
   const h = px(c.h, 0, 10000);
@@ -197,7 +215,7 @@ function renderControl(c, ctx) {
   let inner = '';
   if (c.type === 'text' || c.type === 'field') {
     const align = ALIGNS.includes(c.align) ? c.align : 'left';
-    const text = cellText(c.type === 'text' ? c.text : fieldValue(c, ctx));
+    const text = cellText(scriptedValue ? own.value : c.type === 'text' ? c.text : fieldValue(c, ctx));
     // text-align alone never justifies a single line, so a one-line caption needs
     // text-align-last too. On text that wraps it would also stretch the last
     // line of the paragraph, which justified print never does.
@@ -206,7 +224,7 @@ function renderControl(c, ctx) {
   } else if (c.type === 'image') {
     if (isImageSrc(c.src)) inner = `<img src="${escapeHtml(c.src)}" alt="">`;
   } else if (c.type === 'barcode') {
-    inner = barcodeHtml(c, ctx);
+    inner = barcodeHtml(c, ctx, scriptedValue ? own.value : undefined);
   }
 
   // The border is its own layer so its opacity is independent of the text's.
@@ -250,7 +268,7 @@ function bandCost(part) {
   return n;
 }
 
-function bandPages(parts, rows, box, base, timed, profile) {
+function bandPages(parts, rows, box, columns, base, timed, profile) {
   const header = parts.find((p) => p.kind === 'header');
   const footer = parts.find((p) => p.kind === 'footer');
   const last = parts.find((p) => p.kind === 'lastPageFooter');
@@ -283,7 +301,7 @@ function bandPages(parts, rows, box, base, timed, profile) {
   let lastRow = -1;
   const place = (part, rowIndex) => {
     const h = bandHeight(part);
-    if (!h || profile.truncated) return;
+    if (!h || profile.truncated || partHidden(part, base.scripted, rowIndex)) return;
     const cost = bandCost(part);
     // Keep-together moves a band that does not fit to a fresh page — unless it
     // is taller than a whole page, when splitting is the only way to print it.
@@ -310,7 +328,56 @@ function bandPages(parts, rows, box, base, timed, profile) {
     if (pieces > 1) profile.splits.push({ part: part.id, row: rowIndex, page: firstPage });
   };
 
+  /**
+   * Newspaper columns: one block of columns per page, each with its own column
+   * header and footer, detail rows filling them down or across. False when a
+   * row and its column header and footer cannot fit on one page, and then the
+   * rows print in a single full-width column rather than being cut off.
+   */
+  const colParts = { head: parts.find((p) => p.kind === 'columnHeader'), foot: parts.find((p) => p.kind === 'columnFooter') };
+  const placeColumns = (part) => {
+    const h = bandHeight(part);
+    const headH = bandHeight(colParts.head);
+    const footH = bandHeight(colParts.foot);
+    if (!h || headH + h + footH > bodyH) return false;
+    const n = Math.round(px(columns.count, 1, 12, 2));
+    const gap = Math.min(px(columns.gap, 0, 500), width / n);
+    const colW = Math.round(((width - (n - 1) * gap) / n) * 100) / 100;
+    const leftOf = (col) => Math.round(col * (colW + gap) * 100) / 100;
+    const list = rows.map((_, i) => i).filter((i) => !partHidden(part, base.scripted, i));
+    const cost = bandCost(part);
+    const edgeCost = n * (drawn(colParts.head) + drawn(colParts.foot));
+    let i = 0;
+    while (i < list.length && !profile.truncated) {
+      const page = pages.at(-1);
+      const perCol = Math.floor((bodyH - page.used - headH - footH) / h);
+      if (perCol < 1) { if (!newPage()) break; continue; }
+      if (!spend(edgeCost)) break;
+      const top = page.used;
+      const firstIn = new Map();       // column → the first row in it, which its header and footer read
+      let lines = 0;
+      for (let k = 0; k < perCol * n && i < list.length && spend(cost); k++, i++) {
+        const col = columns.order === 'across' ? k % n : Math.floor(k / perCol);
+        const line = columns.order === 'across' ? Math.floor(k / n) : k % perCol;
+        const rowIndex = list[i];
+        if (!firstIn.has(col)) firstIn.set(col, rowIndex);
+        lines = Math.max(lines, line + 1);
+        page.bands.push({ part, rowIndex, top: top + headH + line * h, offset: 0, height: h, left: leftOf(col), width: colW });
+        if (page.firstRow == null) page.firstRow = rowIndex;
+        if (rowIndex > lastRow) lastRow = rowIndex;
+      }
+      for (const [col, ctxRow] of firstIn) {
+        const edge = { rowIndex: null, ctxRow, offset: 0, left: leftOf(col), width: colW };
+        if (headH) page.bands.push({ ...edge, part: colParts.head, top, height: headH });
+        if (footH) page.bands.push({ ...edge, part: colParts.foot, top: top + headH + lines * h, height: footH });
+      }
+      page.used += headH + lines * h + footH;
+    }
+    return true;
+  };
+
   for (const part of parts) {
+    if (part.kind === 'detail' && isObj(columns) && placeColumns(part)) continue;
     if (part.kind === 'detail') rows.forEach((_, i) => place(part, i));
     else if (part.kind === 'section') place(part, null);
   }
@@ -320,19 +387,23 @@ function bandPages(parts, rows, box, base, timed, profile) {
   // detail band no row is ever printed, and its totals are the whole point.
   const printsRows = parts.some((p) => p.kind === 'detail' && bandHeight(p));
   const shown = profile.truncated && printsRows ? rows.slice(0, lastRow + 1) : rows;
-  const at = (top, b) => ({ left: box.margin, top, width, height: b.height, offset: b.offset });
+  const at = (top, b) => ({ left: box.margin + (b.left || 0), top, width: b.width ?? width, height: b.height, offset: b.offset });
   return pages.map((page, i) => {
-    const pageCtx = { ...base, rows: shown, row: rows[page.firstRow ?? 0] ?? {}, rowIndex: null, page: i + 1, pages: pages.length };
+    const pageCtx = { ...base, rows: shown, row: rows[page.firstRow ?? 0] ?? {}, rowIndex: null, ri: page.firstRow ?? 0, page: i + 1, pages: pages.length };
+    // A hidden header or footer keeps its space: the page was laid out around it.
+    const hidden = (p) => partHidden(p, base.scripted, pageCtx.ri);
     let html = '';
-    if (hh) html += timed(header, () => bandHtml(header, at(box.margin, { height: hh, offset: 0 }), pageCtx));
+    if (hh && !hidden(header)) html += timed(header, () => bandHtml(header, at(box.margin, { height: hh, offset: 0 }), pageCtx));
     for (const b of page.bands) {
       // Sections bind to the first row: on an invoice that is the customer every row shares.
-      const ctx = { ...pageCtx, row: rows[b.rowIndex ?? 0] ?? {}, rowIndex: b.rowIndex };
+      const ri = b.rowIndex ?? b.ctxRow ?? 0;
+      const ctx = { ...pageCtx, row: rows[ri] ?? {}, rowIndex: b.rowIndex, ri };
+      if (b.ctxRow != null && partHidden(b.part, base.scripted, ri)) continue;
       html += timed(b.part, () => bandHtml(b.part, at(box.margin + hh + b.top, b), ctx));
     }
     const foot = i === pages.length - 1 && last ? last : footer;
     const fhh = bandHeight(foot);
-    if (fhh) html += timed(foot, () => bandHtml(foot, at(box.height - box.margin - fhh, { height: fhh, offset: 0 }), pageCtx));
+    if (fhh && !hidden(foot)) html += timed(foot, () => bandHtml(foot, at(box.height - box.margin - fhh, { height: fhh, offset: 0 }), pageCtx));
     return { html };
   });
 }
@@ -368,6 +439,7 @@ function labelPages(parts, rows, box, labels, base, timed, profile) {
   if (!tpl) return pages;
   const ctxBase = { ...base, rows: shown };
   shown.forEach((row, i) => {
+    if (partHidden(tpl, base.scripted, i)) return;     // a hidden label leaves its cell blank
     const slot = labelSlot(i, L);
     for (let side = 0; side < sides; side++) {
       const page = pages[slot.sheet * sides + side];
@@ -379,7 +451,7 @@ function labelPages(parts, rows, box, labels, base, timed, profile) {
         height: Math.round(cellH * 100) / 100,
         offset: 0,
       };
-      const ctx = { ...ctxBase, row, rowIndex: i, page: slot.sheet * sides + side + 1, pages: total };
+      const ctx = { ...ctxBase, row, rowIndex: i, ri: i, page: slot.sheet * sides + side + 1, pages: total };
       page.html += timed(tpl, () => bandHtml(tpl, at, ctx, 'cell'));
     }
   });
@@ -414,23 +486,25 @@ const CSS = `
  * @param {object} def     a report definition (reportModel.js)
  * @param {object[]} rows  data rows, keyed by column name
  * @param {object} params  parameter values by name; a missing one falls back to the definition's default
+ * @param {object} scripted what evaluateObjectScripts returned: { values, errors }. Rendering
+ *   is synchronous and scripts run in a worker, so they are run first and passed in.
  * @returns {{ html: string, profile: object }}  see the "api" contract for the profile shape
  */
-export function renderReport(def, rows = [], params = {}) {
+export function renderReport(def, rows = [], params = {}, scripted = null) {
   const t0 = performance.now();
   const d = isObj(def) ? def : {};
   const data = arr(rows);
   const parts = arr(d.parts).filter(isObj);
   const page = isObj(d.page) ? d.page : {};
   const box = pageBox(page);
-  const profile = { totalMs: 0, pages: 0, parts: [], splits: [], truncated: false, skippedTotals: 0 };
+  const profile = { totalMs: 0, pages: 0, parts: [], splits: [], truncated: false, skippedTotals: 0, scriptErrors: arr(scripted?.errors) };
 
   const paramValues = new Map();
   for (const p of arr(d.parameters)) if (isObj(p) && typeof p.name === 'string') paramValues.set(p.name, p.default);
   if (isObj(params)) for (const k of Object.keys(params)) paramValues.set(k, params[k]);
 
   const timing = new Map(parts.map((p) => [p, { ms: 0, renders: 0 }]));
-  const base = { rows: data, params: paramValues, totals: new Map(), totalsWork: { left: TOTALS_BUDGET, skipped: 0 } };
+  const base = { scripted: scripted?.values instanceof Map ? scripted.values : null, rows: data, params: paramValues, totals: new Map(), totalsWork: { left: TOTALS_BUDGET, skipped: 0 } };
   const timed = (part, fn) => {
     const s = performance.now();
     const out = fn();
@@ -442,7 +516,7 @@ export function renderReport(def, rows = [], params = {}) {
 
   const pages = isObj(d.labels)
     ? labelPages(parts, data, box, d.labels, base, timed, profile)
-    : bandPages(parts, data, box, base, timed, profile);
+    : bandPages(parts, data, box, d.columns, base, timed, profile);
 
   const wm = watermarkHtml(d.watermark);
   const body = pages.map((pg, i) =>

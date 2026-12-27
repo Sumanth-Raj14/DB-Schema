@@ -52,10 +52,16 @@ with sign-in required. Create the **owner account** first, in a browser on this 
 (`http://localhost:5175`) — it cannot be created from another machine. After that nobody can sign
 themselves up; you add people from the Users panel. Databases stay read-only.
 Another port: `UI_PORT=5177 npm run lan`.
+On a shared server only administrators can add or change connections, drivers, jobs and database roles,
+restore a dump, delete a stored dump, or read the audit log. Changing somebody's password or role signs them out.
+Set `TLS_CERT` and `TLS_KEY` (paths to PEM files) to serve it over HTTPS.
 If the other PC cannot connect, allow Node.js through Windows Defender Firewall for the network type this PC is on (Private or Public).
 
-Do not put the dev server (`npm run dev`) on the network instead: it serves raw files from the
-project folder, including `data/connections.db`, which holds your saved connections.
+Do not put the dev server (`npm run dev`) on the network instead: it has no sign-in
+and serves the project's source files.
+
+**Stored dumps:** Databases › More › *Stored dumps and restore* keeps SQL dumps on the server, in
+`data/dumps/`. They contain your table data, so back that folder up and protect it like the database itself.
 
 The API is **read-only by default**: nothing it does can change a connected database — no row edit,
 import, transfer, restore, table operation, comment, session kill, scheduled job or debugger commit —

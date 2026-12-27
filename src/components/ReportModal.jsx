@@ -196,7 +196,18 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
 
   // `title` is the one the printed document carries — the designer's own title
   // when it prints — so the log names the report that actually came out.
-  const printHtml = (html, options, title = reportTitle) => {
+  const printHtml = async (html, options, title = reportTitle) => {
+    // The desktop app sends the job straight to the printer picked here, so the
+    // log names the printer it really went to. Only a job that was accepted is logged.
+    if (printer && typeof window.electronAPI?.printReport === 'function') {
+      let r;
+      try { r = await window.electronAPI.printReport({ html, printer, pageSize: options.pageSize, orientation: options.orientation }); }
+      catch (e) { r = { ok: false, error: e?.message || String(e) }; }
+      if (!r?.ok) { toast?.(`Not printed on ${printer}: ${r?.error || 'the printer refused the job'}`, 'error'); return; }
+      toast?.(`Sent to ${printer}`, 'success');
+      logPrint(options, title);
+      return;
+    }
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
     document.body.appendChild(iframe);
@@ -208,8 +219,10 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
     iframe.contentWindow.focus();
     iframe.contentWindow.print();
     setTimeout(() => iframe.remove(), 1000);
-    // The printer is the one picked here; the system dialog can still change
-    // it, and the app cannot see that choice. null = no pick, dialog decided.
+    logPrint(options, title);
+  };
+  // null = no printer picked here: the system dialog decided, and the app cannot see its choice.
+  const logPrint = (options, title) => {
     if (!printLog.record({ printer: printer || null, options, report: title })) {
       toast?.('Printed, but the print log could not be saved (browser storage is full or blocked).', 'error');
     }
@@ -251,7 +264,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
     <select
       className="select" aria-label="Printer" value={printer} onChange={(e) => setPrinter(e.target.value)}
       style={{ width: 190, height: 30 }}
-      title="Recorded in the print log with the options. Pick the same printer in the print dialog."
+      title="The report goes straight to this printer, and the print log records it."
     >
       <option value="">Printer: chosen in the dialog</option>
       {printers.map((p) => (

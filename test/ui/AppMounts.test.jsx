@@ -332,7 +332,7 @@ describe("every dialog and pane in the Databases tab's More menu mounts", () => 
     'Copy tables to another connection': /Copy tables to another connection/,
     'Generate test data (whole schema)': /Generate test data for the whole schema/,
     'Data dictionary': /Data dictionary — shop/,
-    'Restore a SQL dump': /Restore a SQL dump/,
+    'Stored dumps and restore': /Stored dumps and restore/,
     'Session monitor': /Active sessions/,
     'Blocking & performance': /Blocking & performance/,
     'User administration': /Users & roles/,

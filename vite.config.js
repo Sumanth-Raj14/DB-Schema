@@ -13,6 +13,13 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [react()],
   server: {
+    // The dev server serves any file under the project, and data/ holds saved
+    // connections and stored dumps. The first line is Vite's own default list,
+    // which setting `deny` replaces.
+    fs: {
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**',
+        '**/data/**', '*.{key,db,db-wal,db-shm,sqlite}', '.encryption-key'],
+    },
     proxy: {
       '/api': {
         // Overridable so a throwaway API (a test store, a scratch database) can be

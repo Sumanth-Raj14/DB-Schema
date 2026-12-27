@@ -21,8 +21,8 @@ import { AGGREGATES, PAGE_SIZES } from './reportBuild.js';
 import { SYMBOLOGIES } from './barcode.js';
 
 export const REPORT_VERSION = 1;
-export const PART_KINDS = ['header', 'detail', 'footer', 'lastPageFooter', 'section'];
-const SINGLE_KINDS = ['header', 'footer', 'lastPageFooter'];
+export const PART_KINDS = ['header', 'detail', 'footer', 'lastPageFooter', 'section', 'columnHeader', 'columnFooter'];
+const SINGLE_KINDS = ['header', 'footer', 'lastPageFooter', 'columnHeader', 'columnFooter'];
 export const CONTROL_TYPES = ['text', 'field', 'image', 'line', 'rect', 'barcode'];
 export const ALIGNS = ['left', 'center', 'right', 'justify'];
 export const CONDITION_OPS = ['eq', 'ne', 'lt', 'gt', 'lte', 'gte'];
@@ -39,7 +39,7 @@ export const BARCODE_TYPES = SYMBOLOGIES.map((s) => s.value).filter((v) => v !==
 export const LIMITS = {
   json: 20e6, parts: 100, controls: 1000, parameters: 500, conditions: 50,
   totalControls: 5000, totalConditions: 5000, depth: 64,
-  text: 100000, src: 5e6, errors: 200,
+  text: 100000, src: 5e6, script: 20000, errors: 200,
 };
 const MAX_LEN = 10000;   // px; no paper is ten thousand pixels across
 
@@ -107,6 +107,7 @@ const REPORT = {
   parameters: [() => [], null],
   watermark: [null, null],
   labels: [null, null],
+  columns: [null, null],
 };
 const PAGE = {
   size: ['A4', oneOf(PAGE_SIZES)],
@@ -119,6 +120,7 @@ const PART = {
   name: ['', str(100)],
   height: [24, numIn(0, 5000)],
   keepTogether: [true, flag],
+  script: ['', str(LIMITS.script)],
   controls: [() => [], null],
 };
 const COMMON = {
@@ -138,6 +140,7 @@ const COMMON = {
   align: ['left', oneOf(ALIGNS)],
   fontSize: [12, numIn(1, 400)],
   bold: [false, flag],
+  script: ['', str(LIMITS.script)],
   conditions: [() => [], null],
 };
 const TYPE_PROPS = {
@@ -168,6 +171,8 @@ const LABELS = {
   order: ['across', oneOf(LABEL_ORDERS)], doubleSided: [false, flag],
 };
 
+const COLUMNS = { count: [2, intIn(1, 12)], gap: [16, numIn(0, 500)], order: ['down', oneOf(LABEL_ORDERS)] };
+
 // typeof first: hasOwn turns any other value into a key, and a file's
 // { "toString": 1 } throws doing it.
 const controlSchema = (type) => ({ ...COMMON, ...(typeof type === 'string' && Object.hasOwn(TYPE_PROPS, type) ? TYPE_PROPS[type] : {}) });
@@ -192,6 +197,7 @@ const newId = (prefix) =>
 const PART_NAMES = {
   header: 'Page header', detail: 'Detail', footer: 'Page footer',
   lastPageFooter: 'Last page footer', section: 'Section',
+  columnHeader: 'Column header', columnFooter: 'Column footer',
 };
 
 export function createReport({ title } = {}) {
@@ -203,6 +209,7 @@ export function createReport({ title } = {}) {
     parameters: [],
     watermark: null,
     labels: null,
+    columns: null,
   };
 }
 
@@ -214,6 +221,7 @@ export function createPart(kind, name) {
     name: typeof name === 'string' && name ? name.slice(0, 100) : PART_NAMES[kind],
     height: kind === 'detail' ? 24 : 40,
     keepTogether: true,
+    script: '',
     controls: [],
   };
 }
@@ -232,12 +240,14 @@ export function createControl(type, props = {}) {
 
 /** Defaults for labels mode, for the designer's "Labels" switch. */
 export const createLabels = () => pick({}, LABELS);
+/** Defaults for a multi-column layout, for the designer's "Columns" switch. */
+export const createColumns = () => pick({}, COLUMNS);
 /** Defaults for a watermark, for the designer's "Watermark" switch. */
 export const createWatermark = () => pick({}, WATERMARK);
 
 // ── parts ──────────────────────────────────────────────────────────────
 
-/** Append a part. Header, footer and lastPageFooter are one-per-report: adding a second returns `def` unchanged. */
+/** Append a part. All kinds but detail and section are one-per-report: adding a second returns `def` unchanged. */
 export function addPart(def, kind, name) {
   if (SINGLE_KINDS.includes(kind) && def.parts.some((p) => p.kind === kind)) return def;
   return { ...def, parts: [...def.parts, createPart(kind, name)] };
@@ -361,6 +371,7 @@ export function validateReport(def) {
     if (def.page !== undefined) check(def.page, PAGE, 'report.page', err);
     if (def.watermark != null) check(def.watermark, WATERMARK, 'report.watermark', err);
     if (def.labels != null) check(def.labels, LABELS, 'report.labels', err);
+    if (def.columns != null) check(def.columns, COLUMNS, 'report.columns', err);
 
     const ids = new Set();
     const unique = (id, path) => {
@@ -433,6 +444,7 @@ function normalize(raw) {
   if (isObj(r.page)) r.page = pick(r.page, PAGE);
   if (isObj(r.watermark)) r.watermark = pick(r.watermark, WATERMARK);
   if (isObj(r.labels)) r.labels = pick(r.labels, LABELS);
+  if (isObj(r.columns)) r.columns = pick(r.columns, COLUMNS);
   r.parameters = mapList(r.parameters, LIMITS.parameters, (p) => (isObj(p) ? pick(p, PARAM) : p));
   r.parts = mapList(r.parts, LIMITS.parts, (p) => {
     if (!isObj(p)) return p;

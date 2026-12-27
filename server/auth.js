@@ -95,10 +95,11 @@ const ADMIN_ROUTES = [
   { methods: 'write', path: /^\/api\/roles(?!\/preview\/?$)(\/|$)/i },
   { methods: 'write', path: /^\/api\/admin\/(kill|maintenance)\/?$/i },
   { methods: 'write', path: /^\/api\/backup\/restore\/?$/i },
+  { methods: 'delete', path: /^\/api\/backup\/dumps(\/|$)/i },
   { methods: 'any', path: /^\/api\/audit(\/|$)/i },
 ];
 export const needsAdmin = (method, path) => ADMIN_ROUTES.some((r) =>
-  (r.methods === 'any' || !['GET', 'HEAD', 'OPTIONS'].includes(method)) && r.path.test(path));
+  (r.methods === 'any' || (r.methods === 'delete' ? method === 'DELETE' : !['GET', 'HEAD', 'OPTIONS'].includes(method))) && r.path.test(path));
 
 export function requireAuth(req, res, next) {
   if (!authEnabled()) return next();

@@ -19,6 +19,7 @@
 import { runScript, columnsOf } from './scriptRuntime.js';
 import { splitStatements } from './sqlInspect.js';
 import { readOnlyStatement } from './readOnlySql.js';
+import { cellText } from './reportBuild.js';
 
 /**
  * Prepended to report JavaScript so the script sees `rows` AND `params`.
@@ -162,6 +163,26 @@ export async function parseMongoQuery(text, { params = {}, timeoutMs = 2000, spa
   return { ok: true, kind: 'js', query: r.value, error: '' };
 }
 
+/**
+ * Rows from a JSON document: an array of objects, one object holding such an
+ * array ({ "data": [ … ] }, the usual API reply), or a single object as one row.
+ * @returns {{ ok: boolean, rows: object[], error: string }}
+ */
+export function parseJsonRows(text) {
+  const fail = (error) => ({ ok: false, rows: [], error });
+  const src = String(text ?? '').replace(/^\uFEFF/, '').trim();
+  if (!src) return fail('There is no JSON to read.');
+  let doc;
+  try { doc = JSON.parse(src); } catch (e) { return fail(`That is not valid JSON: ${e.message}.`); }
+  if (isRow(doc)) {
+    const lists = Object.keys(doc).filter((k) => Array.isArray(doc[k]) && doc[k].length > 0 && doc[k].every(isRow));
+    if (lists.length > 1) return fail(`The document holds several lists of rows (${lists.join(', ')}). Keep only the one the report should use.`);
+    return { ok: true, rows: lists.length ? doc[lists[0]] : [doc], error: '' };
+  }
+  if (!Array.isArray(doc) || !doc.every(isRow)) return fail('The JSON must be an array of objects, one per row, like [{ "item": "Bolt", "qty": 3 }].');
+  return { ok: true, rows: doc, error: '' };
+}
+
 const isRow = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
@@ -193,7 +214,7 @@ function columnsFrom(fields, rows) {
 }
 
 /**
- * Get a report's rows from one data source: 'js' (the sandboxed worker, which
+ * Get a report's rows from one data source: 'json' (parseJsonRows), 'js' (the sandboxed worker, which
  * sees the current `rows` and `params`), 'sql' (runSqlScript through
  * `execute`) or 'mongo' (parseMongoQuery, then `aggregate(stages)`). The
  * designer supplies `execute` and `aggregate` as thin wrappers over the api,
@@ -206,6 +227,10 @@ export async function runReportSource(kind, code, { rows = [], params = {}, exec
   const fail = (error, extra = {}) => ({ ok: false, error, rows: [], columns: [], ms: Date.now() - t0, ...extra });
   const done = (out, fields) => ({ ok: true, error: '', rows: out, columns: columnsFrom(fields, out), ms: Date.now() - t0 });
 
+  if (kind === 'json') {
+    const r = parseJsonRows(code);
+    return r.ok ? done(r.rows) : fail(r.error);
+  }
   if (kind === 'js') {
     const r = await runJsScript(code, { rows, params, timeoutMs, spawn });
     if (!r.ok) return fail(r.error, r.timedOut ? { timedOut: true } : {});
@@ -232,6 +257,93 @@ export async function runReportSource(kind, code, { rows = [], params = {}, exec
     return done(Array.isArray(r.rows) ? r.rows.filter(isRow) : []);
   }
   return fail(`Unknown data source "${kind}".`);
+}
+
+// ── scripts on report objects ──────────────────────────────────────────
+
+/** Every part and control carrying its own script, in drawing order. */
+export function scriptedObjects(def) {
+  const out = [];
+  for (const p of Array.isArray(def?.parts) ? def.parts : []) {
+    if (!isRow(p)) continue;
+    for (const o of [p, ...(Array.isArray(p.controls) ? p.controls : [])]) {
+      if (isRow(o) && typeof o.script === 'string' && o.script.trim()) out.push({ id: o.id, name: o.name || o.field || o.text || o.type || o.kind, code: o.script });
+    }
+  }
+  return out;
+}
+
+// Runs inside the worker. Results are cut down to plain values here because one
+// function or circular object in the answer would stop the whole answer from
+// crossing back.
+const OBJECT_RUNNER = `
+var __plain = function (v) {
+  if (typeof v === 'function' || typeof v === 'symbol') throw new Error('returned a ' + typeof v + ', not a value');
+  return v !== null && typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : v;
+};
+var __keys = ['visible', 'foreground', 'background', 'bold'];
+return __objs.map(function (fn) {
+  var values = [], error = null;
+  for (var i = 0; i < rows.length; i++) {
+    try {
+      var r = fn(rows[i], params, i, rows), out = {};
+      if (r !== null && typeof r === 'object' && !(r instanceof Date) && !Array.isArray(r)) {
+        if ('value' in r) out.value = __plain(r.value);
+        __keys.forEach(function (k) { if (k in r) out[k] = __plain(r[k]); });
+      } else out.value = __plain(r);
+      values.push(out);
+    } catch (e) {
+      values.push(null);
+      if (!error) error = { row: i, message: String((e && e.message) || e) };
+    }
+  }
+  return { values: values, error: error };
+});`;
+
+/** One object's script as a function. Without a "return" it is an expression, so "row.qty * 2" is a whole script. */
+const asFunction = (code) => (/\breturn\b/.test(code)
+  ? `function (row, params, index, rows) {\n${code}\n}`
+  : `function (row, params, index, rows) { return (\n${code.trim().replace(/;+$/, '')}\n); }`);
+
+/**
+ * Run every object's script over every row in the sandboxed worker, before the
+ * render. A script sees `row`, `params`, `index` and `rows`, and returns the
+ * value to print or { value, visible, foreground, background, bold }. A
+ * script that fails leaves its object as designed and is listed in `errors`.
+ * Always resolves.
+ *
+ * @returns {Promise<{ values: Map<string, (object|null)[]>, errors: {id, name, row, message}[] }>}
+ */
+export async function evaluateObjectScripts(def, rows = [], params = {}, { timeoutMs = 5000, spawn } = {}) {
+  const objs = scriptedObjects(def);
+  const out = { values: new Map(), errors: [] };
+  if (!objs.length) return out;
+  // With no rows the header, footer and sections still print, over an empty row.
+  const data = rows.length ? rows : [{}];
+  const run = (list) => runJsScript(`var __objs = [${list.map((o) => asFunction(o.code)).join(',\n')}];${OBJECT_RUNNER}`, { rows: data, params, timeoutMs, spawn });
+  const take = (o, res) => {
+    if (!Array.isArray(res?.values)) { out.errors.push({ id: o.id, name: cellText(o.name), row: null, message: 'the script did not run' }); return; }
+    out.values.set(o.id, res.values);
+    if (res.error) out.errors.push({ id: o.id, name: cellText(o.name), ...res.error });
+  };
+  const all = await run(objs);
+  if (all.ok && Array.isArray(all.value) && all.value.length === objs.length) {
+    objs.forEach((o, i) => take(o, all.value[i]));
+    return out;
+  }
+  if (all.timedOut) {
+    out.errors.push({ id: null, name: 'All scripts', row: null, message: all.error });
+    return out;
+  }
+  // They share one worker source, so one syntax error stops them all: run each
+  // alone to keep the good ones and name the bad one.
+  // ponytail: one worker at a time and at most 50; batch by halves if reports ever carry more.
+  for (const o of objs.slice(0, 50)) {
+    const one = await run([o]);
+    if (one.ok) take(o, one.value?.[0]); else out.errors.push({ id: o.id, name: cellText(o.name), row: null, message: one.error });
+  }
+  for (const o of objs.slice(50)) out.errors.push({ id: o.id, name: cellText(o.name), row: null, message: 'not run: fix the other script errors first' });
+  return out;
 }
 
 /**

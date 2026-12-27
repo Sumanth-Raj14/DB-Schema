@@ -1,6 +1,9 @@
-import React, { useState, useMemo } from 'react';
-import { X, Upload, AlertTriangle, FileText } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { X, Upload, AlertTriangle, FileText, Trash2, Download, Save } from 'lucide-react';
 import { api } from '../utils/api';
+import { buildSqlDump, dumpMessage } from '../utils/sqlDumpExport';
+import { downloadBlob } from '../utils/exportUtils';
+import { askConfirm } from '../utils/dialogs';
 import { splitStatements } from '../utils/sqlInspect';
 import styles from './RestoreModal.module.css';
 
@@ -16,13 +19,62 @@ import styles from './RestoreModal.module.css';
  * number shown is the number that will run — not an estimate from counting
  * semicolons, which a semicolon inside a string literal would inflate.
  */
-export default function RestoreModal({ open, onClose, connection, database, toast, onDone }) {
+export default function RestoreModal({ open, onClose, connection, database, getModel, toast, onDone }) {
   const [sql, setSql] = useState('');
   const [fileName, setFileName] = useState('');
   const [confirm, setConfirm] = useState('');
   const [continueOnError, setContinueOnError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [dumpId, setDumpId] = useState(null);     // the stored dump chosen, if it came from the server
+  const [dumps, setDumps] = useState(null);       // null until loaded
+  const [filter, setFilter] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const loadDumps = useCallback(async () => {
+    const r = await api.listDumps(connection.id, filter).catch((e) => ({ success: false, error: e.message }));
+    setDumps(r?.success ? r.dumps : []);
+    if (!r?.success) toast?.(r?.error || 'Could not list the stored dumps.', 'error');
+  }, [connection?.id, filter, toast]);
+  useEffect(() => {
+    if (!open || !connection?.id) return undefined;
+    const t = setTimeout(loadDumps, filter ? 200 : 0);
+    return () => clearTimeout(t);
+  }, [open, connection?.id, filter, loadDumps]);
+
+  const saveNow = async () => {
+    setSaving(true);
+    try {
+      const model = await getModel();
+      if (!model) return;
+      const d = await buildSqlDump(connection.id, model, { engine: connection.type, database });
+      const r = await api.saveDump({ connectionId: connection.id, database: database || '', name: d.filename, sql: d.sql, incomplete: d.incomplete.join(', ') });
+      if (!r.success) throw new Error(r.error || 'The dump was not saved.');
+      toast?.(...dumpMessage(d, 'Dump saved on the server'));
+      await loadDumps();
+    } catch (e) { toast?.(e.message, 'error'); } finally { setSaving(false); }
+  };
+  const readStored = async (d) => {
+    const r = await api.readDump(d.id).catch((e) => ({ success: false, error: e.message }));
+    if (!r.success) toast?.(r.error || 'Could not read that dump.', 'error');
+    return r.success ? r.sql : null;
+  };
+  const choose = async (d) => {
+    const text = await readStored(d);
+    if (text === null) return;
+    setSql(text); setDumpId(d.id); setFileName(d.name); setResult(null);
+  };
+  const download = async (d) => {
+    const text = await readStored(d);
+    if (text !== null) downloadBlob(new Blob([text], { type: 'application/sql' }), d.name.endsWith('.sql') ? d.name : `${d.name}.sql`);
+  };
+  const remove = async (d) => {
+    if (!await askConfirm({ title: 'Delete this stored dump?', message: `"${d.name}" will be removed from the server. This cannot be undone.`, confirmLabel: 'Delete', danger: true })) return;
+    const r = await api.deleteDump(d.id).catch((e) => ({ success: false, error: e.message }));
+    if (!r.success) { toast?.(r.error || 'The dump was not deleted.', 'error'); return; }
+    if (dumpId === d.id) { setDumpId(null); setSql(''); setFileName(''); }
+    loadDumps();
+  };
 
   const stats = useMemo(() => {
     if (!sql) return null;
@@ -34,6 +86,7 @@ export default function RestoreModal({ open, onClose, connection, database, toas
     const f = e.target.files?.[0];
     if (!f) return;
     setFileName(f.name);
+    setDumpId(null);
     setResult(null);
     setSql(await f.text());
   };
@@ -43,7 +96,7 @@ export default function RestoreModal({ open, onClose, connection, database, toas
     setResult(null);
     try {
       const r = await api.restoreDump({
-        connectionId: connection.id, sql, database, confirm, continueOnError,
+        connectionId: connection.id, sql, dumpId, database, confirm, continueOnError,
       });
       setResult(r);
       if (r.success) {
@@ -71,7 +124,7 @@ export default function RestoreModal({ open, onClose, connection, database, toas
       <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Restore a dump">
         <div className={styles.head}>
           <div>
-            <h2 className={styles.title}><Upload size={17} /> Restore a SQL dump</h2>
+            <h2 className={styles.title}><Upload size={17} /> Stored dumps and restore</h2>
             <p className={styles.sub}>
               Runs a .sql file against <strong>{target}</strong> on <strong>{connection?.name}</strong>.
               Existing objects with the same names will conflict — restore into an empty database
@@ -82,6 +135,38 @@ export default function RestoreModal({ open, onClose, connection, database, toas
         </div>
 
         <div className={styles.body}>
+          <section aria-label="Stored dumps">
+            <div className={styles.dumpBar}>
+              <input
+                className={styles.input} type="search" placeholder="Filter dumps" aria-label="Filter dumps"
+                value={filter} onChange={(e) => setFilter(e.target.value)}
+              />
+              <button className="btn" onClick={saveNow} disabled={saving || !getModel}>
+                <Save size={14} /> {saving ? 'Saving…' : 'Save a dump on the server'}
+              </button>
+            </div>
+            {dumps?.length === 0 && (
+              <p className={styles.hint}>{filter ? 'No stored dump matches.' : 'No dumps stored for this connection yet.'}</p>
+            )}
+            {dumps?.length > 0 && (
+              <ul className={styles.dumpList}>
+                {dumps.map((d) => (
+                  <li key={d.id} className={d.id === dumpId ? styles.dumpOn : ''}>
+                    <button className={styles.dumpName} onClick={() => choose(d)} aria-pressed={d.id === dumpId} title="Choose this dump to restore">
+                      <span>{d.name}</span>
+                      <small>
+                        {new Date(`${d.created_at.replace(' ', 'T')}Z`).toLocaleString()} · {d.database || d.connection_name}
+                        {' · '}{(d.bytes / 1024).toFixed(1)} KB{d.created_by ? ` · ${d.created_by}` : ''}
+                      </small>
+                      {d.incomplete && <small className={styles.warn}>Not complete: {d.incomplete}</small>}
+                    </button>
+                    <button className={styles.iconBtn} onClick={() => download(d)} title="Download" aria-label={`Download ${d.name}`}><Download size={14} /></button>
+                    <button className={styles.iconBtn} onClick={() => remove(d)} title="Delete" aria-label={`Delete ${d.name}`}><Trash2 size={14} /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
           <label className={styles.fileBtn}>
             <FileText size={14} /> {fileName || 'Choose a .sql file…'}
             <input type="file" accept=".sql,text/plain" onChange={pick} hidden />

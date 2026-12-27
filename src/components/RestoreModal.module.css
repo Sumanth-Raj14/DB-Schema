@@ -209,3 +209,13 @@
 }
 
 .btnDanger:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.dumpBar { display: flex; gap: 8px; margin-bottom: 8px; }
+.dumpBar input { flex: 1; min-width: 0; }
+.dumpList { max-height: 180px; margin: 0; padding: 0; overflow: auto; list-style: none; border: 1px solid var(--border-color); border-radius: 8px; }
+.dumpList li { display: flex; align-items: center; gap: 4px; padding: 4px; }
+.dumpList li + li { border-top: 1px solid var(--border-color); }
+.dumpOn { background: var(--bg-hover); }
+.dumpName { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; padding: 4px 8px; background: none; border: 0; color: var(--text-main); font-size: 13px; text-align: left; cursor: pointer; }
+.dumpName span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dumpName small { color: var(--text-dim); font-size: 11px; }

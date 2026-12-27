@@ -43,7 +43,7 @@ import DashboardView from './DashboardView';
 import { askConfirm } from '../utils/dialogs';
 import { loadOverlay } from '../utils/descriptions';
 import { downloadDbDocs } from '../utils/dbDocsGenerate';
-import { downloadSqlDump } from '../utils/sqlDumpExport';
+import { downloadSqlDump, dumpMessage } from '../utils/sqlDumpExport';
 
 // Module-scoped so the connection-list renderers can reference it before the
 // component's early returns (a function-scoped `const` here lands in the TDZ and
@@ -392,6 +392,12 @@ export default function DatabaseBrowser() {
 
   useEffect(() => { ensureCompleteRef.current = ensureComplete; }, [ensureComplete]);
 
+  // A backup needs every schema, not the ones a big database has loaded so far.
+  const backupModel = async () => {
+    const whole = await ensureComplete('A backup');
+    return whole && buildRelationalSchema(whole, { engine: activeConnection?.type });
+  };
+
   useEffect(() => {
     if (!activeConnection) { setSchema(null); setError(null); return; }
     if (awaitingDb) { setSchema(null); return; } // wait for a database to be chosen
@@ -658,7 +664,7 @@ export default function DatabaseBrowser() {
                     </button>
                   )}
                   {model && (
-                    <button className={styles.moreItem} onClick={async () => { setMoreOpen(false); toast?.('Building SQL backup…', 'info'); try { const r = await downloadSqlDump(activeConn.id, model, { engine: activeConn.type, database: activeDb || activeConn.database }); toast?.(r?.success ? `SQL backup downloaded (${r.rows} rows, ${r.tables} tables)` : 'Backup failed', r?.success ? 'success' : 'error'); } catch (e) { toast?.(`Backup failed: ${e.message}`, 'error'); } }}>
+                    <button className={styles.moreItem} onClick={async () => { setMoreOpen(false); toast?.('Building SQL backup…', 'info'); try { const whole = await backupModel(); if (!whole) return; const r = await downloadSqlDump(activeConn.id, whole, { engine: activeConn.type, database: activeDb || activeConn.database }); toast?.(...dumpMessage(r, 'SQL backup downloaded')); } catch (e) { toast?.(`Backup failed: ${e.message}`, 'error'); } }}>
                       <Database size={14} /> Backup (SQL dump)
                     </button>
                   )}
@@ -673,7 +679,7 @@ export default function DatabaseBrowser() {
                     </button>
                   )}
                   <button className={styles.moreItem} onClick={() => { setMoreOpen(false); setRestoreOpen(true); }}>
-                    <Upload size={14} /> Restore a SQL dump
+                    <Upload size={14} /> Stored dumps and restore
                   </button>
                   {/* A niche conversion, not what this workbench is for. It sat
                       in the main toolbar, which made a general database tool
@@ -897,6 +903,7 @@ export default function DatabaseBrowser() {
         onClose={() => setRestoreOpen(false)}
         connection={activeConn}
         database={activeDb || activeConn?.database}
+        getModel={backupModel}
         toast={toast}
         onDone={() => loadSchema(true)}
       />

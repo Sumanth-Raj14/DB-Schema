@@ -5,14 +5,14 @@ import {
 } from 'lucide-react';
 import {
   CONTROL_TYPES, PART_KINDS, ALIGNS, CONDITION_OPS, PARAM_TYPES, LABEL_ORDERS, BARCODE_TYPES, LIMITS,
-  createReport, createControl, createLabels, createWatermark, addPart, removePart, movePart, convertControl,
+  createReport, createControl, createLabels, createColumns, createWatermark, addPart, removePart, movePart, convertControl,
   addParameter, duplicateParameters, validateReport, serializeReport, parseReport,
   pageBox, isColor, isImageSrc,
 } from '../utils/reportModel.js';
 import { renderReport } from '../utils/reportRender.js';
 import { AGGREGATES, PAGE_SIZES, reportFileName } from '../utils/reportBuild.js';
 import { downloadBlob } from '../utils/exportUtils.js';
-import { runReportSource, createScriptLog } from '../utils/reportScripts.js';
+import { runReportSource, createScriptLog, evaluateObjectScripts, scriptedObjects } from '../utils/reportScripts.js';
 import { api } from '../utils/api.js';
 import { CATALOG_BY_TYPE } from '../utils/engineCatalog.js';
 import styles from './ReportDesigner.module.css';
@@ -54,7 +54,9 @@ const PALETTE = [
 const TYPE_NAMES = Object.fromEntries(PALETTE.map(([t, n]) => [t, n]));
 const KIND_NAMES = {
   header: 'Page header', detail: 'Detail', footer: 'Page footer', lastPageFooter: 'Last page footer', section: 'Section',
+  columnHeader: 'Column header', columnFooter: 'Column footer',
 };
+const COLUMN_KINDS = ['detail', 'columnHeader', 'columnFooter'];
 const OP_NAMES = { eq: '=', ne: '≠', lt: '<', gt: '>', lte: '≤', gte: '≥' };
 // The preview re-renders on every edit; past this many rows it would lag the
 // typing. Print renders every row.
@@ -83,7 +85,7 @@ function readFile(file, as) {
   });
 }
 
-/** Canvas size for a part: the page's printable width, or one label cell in labels mode. */
+/** Canvas size for a part: the page's printable width, one column, or one label cell in labels mode. */
 function canvasSize(def, part, isTemplate) {
   const box = pageBox(def.page);
   const inner = box.width - 2 * box.margin;
@@ -96,7 +98,12 @@ function canvasSize(def, part, isTemplate) {
       h: Math.max(8, (box.height - 2 * box.margin - (rows - 1) * fin(L.vGap, 0)) / rows),
     };
   }
-  return { w: inner, h: Math.max(8, fin(part?.height, 24)) };
+  const h = Math.max(8, fin(part?.height, 24));
+  if (!L && def.columns && COLUMN_KINDS.includes(part?.kind)) {
+    const n = Math.max(1, Math.round(fin(def.columns.count, 2)));
+    return { w: Math.max(8, (inner - (n - 1) * fin(def.columns.gap, 0)) / n), h };
+  }
+  return { w: inner, h };
 }
 
 function controlLabel(c) {
@@ -172,6 +179,20 @@ function Check({ label, checked, onChange }) {
   );
 }
 
+function ScriptBox({ value, onChange, hint }) {
+  return (
+    <>
+      <div className={styles.subHead}>Script</div>
+      <textarea
+        className="input" aria-label="Script" rows={3} spellCheck={false} maxLength={LIMITS.script} value={shownText(value)}
+        placeholder="row.qty * row.price" onChange={(e) => onChange(e.target.value)}
+        style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--font-mono)' }}
+      />
+      <div className={styles.hint}>{hint}</div>
+    </>
+  );
+}
+
 const opts = (list, names = {}) => list.map((v) => [v, names[v] ?? (v || '—')]);
 
 // ── panels ──────────────────────────────────────────────────────────────
@@ -236,6 +257,11 @@ function ControlProps({ ctl, set, onConvert, onDelete, onImage }) {
         )}
       </div>
 
+      <ScriptBox
+        value={ctl.script} onChange={(script) => set({ script })}
+        hint="JavaScript over row, params, index and rows. Its result is printed here; return { value, visible, foreground, background, bold } to restyle too."
+      />
+
       <div className={styles.subHead}>Conditional styles</div>
       {ctl.conditions.length === 0 && <div className={styles.hint}>None. A condition restyles this control on the rows it matches; a later match wins.</div>}
       {ctl.conditions.map((k, n) => (
@@ -277,6 +303,10 @@ function PartProps({ part, set, onRemove, labelsNote }) {
         <Num label="Height (px)" value={part.height} min={0} max={5000} onChange={(height) => set({ height })} />
         <Check label="Keep together" checked={part.keepTogether} onChange={(keepTogether) => set({ keepTogether })} />
       </div>
+      <ScriptBox
+        value={part.script} onChange={(script) => set({ script })}
+        hint="JavaScript over row, params, index and rows. Return false to leave this part out, for example row.qty > 0."
+      />
       {labelsNote && <div className={styles.hint}>{labelsNote}</div>}
       <div className={styles.hint}>Click a control to edit it; right-click it to change its type.</div>
     </section>
@@ -287,6 +317,7 @@ function ReportProps({ def, setReport }) {
   const setPage = (patch) => setReport({ page: { ...def.page, ...patch } });
   const wm = def.watermark;
   const lb = def.labels;
+  const cl = def.columns;
   return (
     <section className={styles.panel} aria-label="Report settings">
       <div className={styles.panelHead}>Page</div>
@@ -304,6 +335,18 @@ function ReportProps({ def, setReport }) {
           <Txt label="Watermark text" value={wm.text} onChange={(text) => setReport({ watermark: { ...wm, text } })} wide />
           <Num label="Opacity" value={wm.opacity} min={0} max={1} step={0.05} onChange={(opacity) => setReport({ watermark: { ...wm, opacity } })} />
           <Num label="Angle°" value={wm.angle} min={-360} max={360} onChange={(angle) => setReport({ watermark: { ...wm, angle } })} />
+        </div>
+      )}
+
+      <div className={styles.subHead}>
+        <Check label="Multi-column layout" checked={!!cl} onChange={(on) => setReport({ columns: on ? createColumns() : null })} />
+      </div>
+      {cl && (
+        <div className={styles.grid}>
+          <Num label="Column count" value={cl.count} min={1} max={12} onChange={(count) => setReport({ columns: { ...cl, count } })} />
+          <Num label="Gap between" value={cl.gap} min={0} max={500} onChange={(gap) => setReport({ columns: { ...cl, gap } })} />
+          <Pick label="Fill columns" value={cl.order} onChange={(order) => setReport({ columns: { ...cl, order } })} options={opts(LABEL_ORDERS)} />
+          {lb && <div className={styles.hint}>Labels mode is on, so its own grid is used instead.</div>}
         </div>
       )}
 
@@ -383,14 +426,15 @@ function ParamValue({ p, value, onChange }) {
   );
 }
 
-const SOURCE_KINDS = [['js', 'JavaScript'], ['sql', 'SQL'], ['mongo', 'MongoDB']];
+const SOURCE_KINDS = [['js', 'JavaScript'], ['sql', 'SQL'], ['mongo', 'MongoDB'], ['json', 'JSON']];
 const SOURCE_HINTS = {
   js: 'A function body over `rows` and `params` that returns the report rows. Runs sandboxed, with a time limit.',
   sql: 'Read-only: every statement is checked first and runs in a read-only session.',
+  json: 'An array of objects, one per row, or an object holding one such array. Paste it or open a file.',
   mongo: 'A filter {…} or a pipeline […] as JSON, or JavaScript that returns one. Runs as a read-only aggregate.',
 };
 
-/** B42: where the render spent its time, and which rows a page break cut through. */
+/** B42, B45: where the render spent its time, and which rows a page break cut through. */
 function RenderProfile({ profile }) {
   const names = Object.fromEntries(profile.parts.map((p) => [p.id, p.name || KIND_NAMES[p.kind] || p.kind]));
   return (
@@ -468,16 +512,29 @@ export default function ReportDesigner({
   const { errors } = useMemo(() => validateReport(def), [def]);
   // Deferred so a keystroke repaints the form first and the preview catches up.
   const lazyDef = useDeferredValue(def);
+  // Scripts on report objects run in the sandboxed worker, so their results
+  // arrive after the design changes; until then the preview keeps the last ones.
+  const [scripted, setScripted] = useState(null);
+  const hasScripts = useMemo(() => scriptedObjects(def).length > 0, [def]);
+  useEffect(() => {
+    if (!showPreview || !scriptedObjects(lazyDef).length) return undefined;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const r = await evaluateObjectScripts(lazyDef, data.slice(0, PREVIEW_ROWS), params);
+      if (live) setScripted(r);
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [lazyDef, data, params, showPreview]);
   const preview = useMemo(
-    () => (showPreview ? renderReport(lazyDef, data.slice(0, PREVIEW_ROWS), params) : null),
-    [lazyDef, data, params, showPreview],
+    () => (showPreview ? renderReport(lazyDef, data.slice(0, PREVIEW_ROWS), params, hasScripts ? scripted : null) : null),
+    [lazyDef, data, params, showPreview, scripted, hasScripts],
   );
 
   // Focus inside the dialog on open, so Esc and Ctrl+Z reach it before anything is clicked.
   useEffect(() => { shellRef.current?.focus(); }, []);
 
   // The connection list is fetched the first time a source that needs one is picked.
-  const needsConnection = srcKind !== 'js';
+  const needsConnection = srcKind === 'sql' || srcKind === 'mongo';
   useEffect(() => {
     if (!needsConnection || connections !== null) return undefined;
     let live = true;
@@ -680,6 +737,21 @@ export default function ReportDesigner({
     setNotice(`The report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
   };
 
+  const openJson = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 4 * LIMITS.json) { setNotice(`${file.name} is too large to open here.`); return; }
+    try { setSrcCode(await readFile(file, 'text')); setNotice(`Opened ${file.name}. Choose Run to use its rows.`); }
+    catch { setNotice(`Could not read ${file.name}.`); }
+  };
+  // The starting script is not JSON, and JSON is not a script.
+  const pickSource = (kind) => {
+    setSrcKind(kind);
+    if (kind === 'json' && srcCode === 'return rows;') setSrcCode('');
+    if (kind === 'js' && !srcCode) setSrcCode('return rows;');
+  };
+
   // ── files ──
   const save = () => {
     if (errors.length) {
@@ -728,15 +800,15 @@ export default function ReportDesigner({
       pages: profile.pages, truncated: profile.truncated, skippedTotals: profile.skippedTotals,
     }, def.title);
   };
-  const print = () => {
+  const print = async () => {
     let out;
-    try { out = renderReport(def, data, params); }
+    try { out = renderReport(def, data, params, hasScripts ? await evaluateObjectScripts(def, data, params) : null); }
     catch (err) { setNotice(`Not printed: the report could not be rendered (${err?.message || err}).`); return; }
     // A render that hit the page or size cap stops part-way. Printing that
     // silently would hand someone a report that looks complete and is not, so
     // it waits for an explicit yes — asked inside the designer, because the
     // app's prompt host sits beneath this full-screen overlay.
-    if (out.profile.truncated || out.profile.skippedTotals) setPendingPrint(out); else sendToPrinter(out);
+    if (out.profile.truncated || out.profile.skippedTotals || out.profile.scriptErrors.length) setPendingPrint(out); else sendToPrinter(out);
   };
 
   const onShellKey = (e) => {
@@ -754,7 +826,8 @@ export default function ReportDesigner({
   const labelsNote = def.labels
     ? (isTemplate ? 'Labels mode: this part is the label; its height is set by the sheet grid.'
       : 'Labels mode: only the first Detail part prints (as the label). This part is not drawn.')
-    : '';
+    : !def.columns && COLUMN_KINDS.includes(part?.kind) && part.kind !== 'detail'
+      ? 'This part prints only when Multi-column layout is switched on in the report settings.' : '';
 
   return (
     <div className={styles.overlay}>
@@ -794,6 +867,7 @@ export default function ReportDesigner({
           <div className={styles.loadErrors} role="alertdialog" aria-label="Print a partial report?">
             <strong>Only part of this report would print.</strong>
             {pendingPrint.profile.truncated && ` The render stopped at its size limit after ${pendingPrint.profile.pages} page${pendingPrint.profile.pages === 1 ? '' : 's'}, so rows past that point are missing.`}
+            {pendingPrint.profile.scriptErrors.length > 0 && ` ${pendingPrint.profile.scriptErrors.length} script${pendingPrint.profile.scriptErrors.length === 1 ? '' : 's'} failed, so those items print as designed or blank.`}
             {pendingPrint.profile.skippedTotals > 0 && ` ${pendingPrint.profile.skippedTotals} total${pendingPrint.profile.skippedTotals === 1 ? ' is' : 's are'} left blank: too many different totals over this many rows.`}
             {' Fewer rows, shorter bands or fewer totals print in full.'}
             <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
@@ -872,7 +946,7 @@ export default function ReportDesigner({
             <section className={styles.panel} aria-label="Data source">
               <div className={styles.panelHead}>Data source</div>
               <div className={styles.grid}>
-                <Pick label="Kind" value={srcKind} onChange={setSrcKind} options={SOURCE_KINDS} wide />
+                <Pick label="Kind" value={srcKind} onChange={pickSource} options={SOURCE_KINDS} wide />
                 {needsConnection && (
                   <Pick
                     label="Connection" value={srcConn} onChange={setSrcConn} wide
@@ -882,9 +956,15 @@ export default function ReportDesigner({
                 )}
                 {srcKind === 'mongo' && <Txt label="Collection" value={srcCollection} onChange={setSrcCollection} wide />}
                 <label className={`${styles.field} ${styles.wide}`}>
-                  <span>Script</span>
+                  <span>{srcKind === 'json' ? 'JSON' : 'Script'}</span>
                   <textarea className="input" rows={4} spellCheck={false} value={srcCode} onChange={(e) => setSrcCode(e.target.value)} />
                 </label>
+                {srcKind === 'json' && (
+                  <label className={`${styles.field} ${styles.wide}`}>
+                    <span>JSON file</span>
+                    <input type="file" accept=".json,application/json" onChange={openJson} />
+                  </label>
+                )}
               </div>
               <div className={styles.hint}>{SOURCE_HINTS[srcKind]}</div>
               <button className="btn" onClick={runSource} disabled={srcBusy}><Play size={13} /> {srcBusy ? 'Running…' : 'Run'}</button>
@@ -988,6 +1068,13 @@ export default function ReportDesigner({
                   </span>
                 </div>
                 <iframe className={styles.previewFrame} title="Designed report preview" sandbox="" srcDoc={preview.html} />
+                {preview.profile.scriptErrors.length > 0 && (
+                  <ul className={styles.problems} aria-label="Script errors">
+                    {preview.profile.scriptErrors.map((x, i) => (
+                      <li key={i}>{x.name}{x.row == null ? '' : `, row ${x.row + 1}`}: {x.message}</li>
+                    ))}
+                  </ul>
+                )}
                 <RenderProfile profile={preview.profile} />
               </div>
             )}

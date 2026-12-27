@@ -92,7 +92,7 @@ describe('ProjectManager', () => {
     await waitFor(() => expect(loadProjects(localStorage)).toHaveLength(2))
     const [first, second] = loadProjects(localStorage)
     expect(second.id).not.toBe(first.id)
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/already uses that id/), 'warning')
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/already uses that id/), 'warn')
   })
 
   it('refuses a pasted file that is not a project, and stores nothing', async () => {
@@ -128,6 +128,6 @@ describe('ProjectManager', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Rename Shared work' })).toBeInTheDocument())
     expect(screen.getByText('connection (1)')).toBeInTheDocument()
     expect(localStorage.getItem('bbf_projects')).not.toContain('hunter2')
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Credentials are never imported/), 'warning')
+    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/Credentials are never imported/), 'warn')
   })
 })

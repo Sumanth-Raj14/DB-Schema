@@ -3,6 +3,7 @@ import { fork, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
+import { createPrintReport } from './printReport.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -226,15 +227,17 @@ function createWindow() {
   });
 }
 
-// The report dialog logs which printer each print went to. Read-only on
-// purpose: names and the default flag, nothing that can print or change a
-// printer. Electron 42's PrinterInfo no longer carries isDefault, so it is
+// The report dialog logs which printer each print went to: names and the
+// default flag. Electron 42's PrinterInfo no longer carries isDefault, so it is
 // passed through only where the runtime still provides it — a guessed default
 // would put the wrong printer in the log.
+const printReport = createPrintReport({ createWindow: (o) => new BrowserWindow(o) });
 ipcMain.handle('printers:list', async (event) => {
   const list = await event.sender.getPrintersAsync();
   return list.map((p) => ({ name: p.name, displayName: p.displayName || p.name, isDefault: p.isDefault === true }));
 });
+
+ipcMain.handle('printers:print', (event, job) => printReport(event.sender, job));
 
 app.whenReady().then(() => {
   applySecurityHardening();

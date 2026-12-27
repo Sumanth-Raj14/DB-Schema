@@ -102,10 +102,10 @@ wrong six times out of twenty-five.
   EXPECT: feature presence verified
   EVIDENCE: automatic-evidence=v1; definition-sha256=3c0949af24de3fda29088883843c006e87770e1427af07f8d54a71f82468f5c6; exit=0; EXPECT=matched; output-sha256=c3a0167673c14e9b1c173ccbb544a88fa86fcb0c180412b3de7812f2cf5e342b; output-bytes=57; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=ed20e8ada670/67 entries
 
-- [ ] P14: the whole suite stays green — lint, node tests, component tests, production build
+- [x] P14: the whole suite stays green — lint, node tests, component tests, production build
   CHECK: node scripts/verify-build-gate.mjs
   EXPECT: BUILD GATE OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=67065d6b14dc944709527b7b54fe64e1ab5856c50f4a274227bb20c7489f9a75; exit=0; EXPECT=matched; output-sha256=155957588a629b5995a8f7209b877981f71b598e92754e6439724c53d4bf77e6; output-bytes=413; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] F1: every row of the owner's vendor feature list is accounted for — implemented with named evidence, or tracked as a gate, a decision, an abandonment or a reasoned exclusion
   CHECK: node scripts/verify-feature-coverage.mjs
@@ -169,8 +169,10 @@ wrong six times out of twenty-five.
   EXPECT: /^\W*fail 0\s*$/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=e97ef3c1eede563ab44d4ab745561ad2032abc097a5b100917b0a867c6a8f07d; exit=0; EXPECT=matched; output-sha256=a1392368b29b97103e7505a25189dafc36740d981411949a28ed916e4706c0f0; output-bytes=3454; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=ed20e8ada670/67 entries
 
-- [ ] B43: the rendered report puts every control at its own x/y position, and draws every detail part of a multi-part report, not only the first
-  EVIDENCE: pending
+- [x] B43: the rendered report puts every control at its own x/y position, and draws every detail part of a multi-part report, not only the first
+  CHECK: node --test --test-name-pattern=B43 test/reportLayout.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=5c94755d6ba8c061965a6d31513565bb336a4e0ce17d8248903cb328716cd69a; exit=0; EXPECT=matched; output-sha256=1524358caf6ad0d697511c81c3434770ddc3b2c02f631663a7f094f41e18cb15; output-bytes=280; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B39: visual report designer — drag and drop controls and fields, part tabs reordered by dragging, convert a control's type from a context menu, multi-select copy/paste/delete of parameters, reachable from the report dialog
   CHECK: node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B39
@@ -187,25 +189,35 @@ wrong six times out of twenty-five.
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=5bb11a31eb68fbdeee48251b78e64fdfe0428ca517c82ecb5e5b7a36b32ca85b; exit=0; EXPECT=matched; output-sha256=66846d2413c81edbcf54b76e238b5885d1d9f51825c8bed5a92197d06154d370; output-bytes=884; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=ed20e8ada670/67 entries
 
-- [ ] B44: in the desktop app the logged printer is the printer the job really went to — the picker's list comes from Electron's own printer list over the preload bridge, and the job is sent to the chosen printer instead of being re-chosen, unseen, in the system print dialog
-  EVIDENCE: pending
+- [x] B44: in the desktop app the logged printer is the printer the job really went to — the picker's list comes from Electron's own printer list over the preload bridge, and the job is sent to the chosen printer instead of being re-chosen, unseen, in the system print dialog
+  CHECK: node --test test/printReport.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B44
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=0777d546539c6ce8e6ca7ae2191cd7bc622aef874ad29a2396d0a4928840a983; exit=0; EXPECT=matched; output-sha256=3bf5a9df3c1042d439da4dfa3264992d50d19cd911fd3bd268047c595a8f7801; output-bytes=642; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B42: report profiling — render cost per region counted in draws, and where regions split across pages (region, row and starting page), shown under the designer's preview (the time per region is B45)
   CHECK: node --test test/reportRender.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B42
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=f1c54c5c413d21ed48370f4d54578bc972dd93b5d49d99038047fe46f51f7da8; exit=0; EXPECT=matched; output-sha256=5a922fd0854b8fb84b32106df92953f9157cbb740fa7ceb13484a23144557c33; output-bytes=2366; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=ed20e8ada670/67 entries
 
-- [ ] B45: report profiling measures render time per region — a region that is costlier to draw reports more milliseconds than a cheap one, and the designer shows that measured time
-  EVIDENCE: pending
+- [x] B45: report profiling measures render time per region — a region that is costlier to draw reports more milliseconds than a cheap one, and the designer shows that measured time
+  CHECK: node --test --test-name-pattern=B45 test/reportLayout.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B45
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7dbe14f70b23729866834e4e079e3f733705754f5a33914df730b78c9c0268bf; exit=0; EXPECT=matched; output-sha256=8eabd2070dc57fec4a8045535b748340f1f5da318f1e40378c4418db6f71c5a1; output-bytes=463; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] B46: report objects support JavaScript — a control or part carries its own script or JavaScript expression over fields and parameters, evaluated in the sandboxed worker when the report renders
-  EVIDENCE: pending
+- [x] B46: report objects support JavaScript — a control or part carries its own script or JavaScript expression over fields and parameters, evaluated in the sandboxed worker when the report renders
+  CHECK: node --test --test-name-pattern=B46 test/reportScripts.test.mjs test/reportLayout.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B46
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=58cf8cbdffa0844ef5844a16164e5aa9b4acef0f0c0892057ea29b9569c45b5d; exit=0; EXPECT=matched; output-sha256=b469fc956d6127ba4d6243feb2135655286ab63b956ef557b0b6345884526bbb; output-bytes=962; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] B47: a report can be generated from JSON data — a JSON document of rows, pasted or opened from a file, is a report data source alongside JavaScript, SQL and MongoDB
-  EVIDENCE: pending
+- [x] B47: a report can be generated from JSON data — a JSON document of rows, pasted or opened from a file, is a report data source alongside JavaScript, SQL and MongoDB
+  CHECK: node --test --test-name-pattern=B47 test/reportScripts.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B47
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1645dc67330683d666aa275256044a6f2c21de35dfc7d28bde928eca0d866bef; exit=0; EXPECT=matched; output-sha256=5e975908983aa256d1eff983304bf1a940bd8f84c36d1505c4858e3ed686ca87; output-bytes=493; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] B48: multi-column report layout — detail rows flow into several columns, filled across or down, with column header and column footer regions, while the page header and footer still print
-  EVIDENCE: pending
+- [x] B48: multi-column report layout — detail rows flow into several columns, filled across or down, with column header and column footer regions, while the page header and footer still print
+  CHECK: node --test --test-name-pattern=B48 test/reportLayout.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B48
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=99f0080d19798ba3b4fe0df11357ae165665400a1a9ce2061fa00db093399478; exit=0; EXPECT=matched; output-sha256=99ed55ff7ed7c17343b7c52eb66b796d1bde9428c82f7e9f911a0b9538836386; output-bytes=815; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [ ] B12: Forms designer and runtime — visual control layout, subforms, object dictionary, the built-in control set, and forms bound to queries with parameters
   EVIDENCE: pending
@@ -338,8 +350,10 @@ wrong six times out of twenty-five.
 
 ## Needs an owner decision before it can be built honestly
 
-- [ ] X5: a server-side dump store, so dumps can be listed, filtered and restored without the user tracking files themselves
-  EVIDENCE: pending
+- [x] X5: a server-side dump store, so dumps can be listed, filtered and restored without the user tracking files themselves
+  CHECK: node --test test/dumpStore.test.mjs && npx vitest run test/ui/RestoreModal.test.jsx
+  EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+1 passed/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b5f36f8307c61ea03166c09a8dfac7eca482866307b32baf1bdc2c2cb5f9563a; exit=0; EXPECT=matched; output-sha256=5d0f80477803a529728bdb4b6e68ae851c893cb3381a6d6053baa9558edc5828; output-bytes=654; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [ ] X6: Python report scripts — needs either Pyodide in the browser (a large new dependency) or Python executed by the server (a code-execution surface on the machine holding your database credentials)
   EVIDENCE: pending

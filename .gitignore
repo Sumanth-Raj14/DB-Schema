@@ -6,10 +6,8 @@ dist/
 dist-electron/
 
 # Local databases and app state — these are a user's real data, not source.
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/*.sqlite
+/data/
+/server/data/
 
 # Secrets: the server generates an encryption key on first run.
 .encryption-key
@@ -29,12 +27,6 @@ out.txt
 Thumbs.db
 .idea/
 .vscode/
-
-# Downloaded JDBC driver jars (fetched on demand from Maven Central)
-data/jdbc-drivers/
-
-# Script repository used by the VCS feature (its own git repo)
-data/sql-repo/
 
 # Local tooling and internal company material — this repository is public.
 .claude/

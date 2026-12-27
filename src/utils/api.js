@@ -374,10 +374,17 @@ export const api = {
   // Load a .sql dump back. Deliberately strict server-side: writes must be
   // enabled AND `confirm` must equal the connection name, because this is the
   // most destructive thing the product can do.
-  restoreDump: ({ connectionId, sql, database, confirm, continueOnError }) =>
+  // Dumps kept on the server: list and filter, save, read, delete.
+  listDumps: (connectionId, q = '') => request(`/backup/dumps?${new URLSearchParams({ connectionId, q })}`, { allowFailure: true }),
+  saveDump: ({ connectionId, database = '', name = '', sql, incomplete = '' }) =>
+    request(`/backup/dumps?${new URLSearchParams({ connectionId, database, name, incomplete })}`, { method: 'POST', body: sql, headers: { 'Content-Type': 'text/plain' }, allowFailure: true }),
+  readDump: (id) => request(`/backup/dumps/${id}`, { allowFailure: true }),
+  deleteDump: (id) => request(`/backup/dumps/${id}`, { method: 'DELETE', allowFailure: true }),
+
+  restoreDump: ({ connectionId, sql, dumpId, database, confirm, continueOnError }) =>
     request('/backup/restore', {
       method: 'POST', allowFailure: true,
-      body: JSON.stringify({ connectionId, sql, database, confirm, continueOnError }),
+      body: JSON.stringify({ connectionId, ...(dumpId ? { dumpId } : { sql }), database, confirm, continueOnError }),
     }),
 
   // Database users/roles/privileges - the accounts INSIDE the database, as

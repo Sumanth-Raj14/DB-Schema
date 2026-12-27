@@ -479,7 +479,7 @@ function safeName(name) {
 
 /**
  * Fetch every table's rows from the live connection, build a full dump, and
- * download it. Rows per table are capped at `opts.maxRows` (default 5000); a
+ * download it. Rows per table are capped at `opts.maxRows` (default DUMP_ROW_CAP); a
  * truncated table is annotated in the SQL with a NOTE comment.
  *
  * @param {string|number} connectionId  Live connection id.
@@ -490,6 +490,17 @@ function safeName(name) {
  */
 /** The server's own per-request ceiling (routes/data.js clamps pageSize here). */
 export const SERVER_PAGE_CAP = 1000;
+
+// A backup should be whole; this only stops one table from exhausting the
+// browser's memory, and a table that reaches it is reported as incomplete.
+export const DUMP_ROW_CAP = 1_000_000;
+
+/** What to tell the user about a finished dump: missing rows are never "success". */
+export function dumpMessage(r, done) {
+  return r.incomplete.length
+    ? [`${done}, but these tables are not complete in it: ${r.incomplete.join(', ')}`, 'warn']
+    : [`${done} (${r.rows} rows, ${r.tables} tables)`, 'success'];
+}
 
 /**
  * Read a whole table by PAGING, up to `maxRows`.
@@ -519,11 +530,12 @@ export async function readAllRows(fetchRows, args, maxRows, pageCap = SERVER_PAG
   return { rows, capped, error };
 }
 
-export async function downloadSqlDump(connectionId, model, opts = {}) {
+/** Read every table and build the dump text, without downloading it. */
+export async function buildSqlDump(connectionId, model, opts = {}) {
   const m = model || {};
   const engine = opts.engine || m.engine;
   const database = opts.database || m.database || 'database';
-  const maxRows = opts.maxRows ?? 5000;
+  const maxRows = opts.maxRows ?? DUMP_ROW_CAP;
   const includeSystem = !!opts.includeSystem;
 
   const schemas = (m.schemas || []).filter((s) => includeSystem || !s.system);
@@ -569,9 +581,17 @@ export async function downloadSqlDump(connectionId, model, opts = {}) {
     errorTables,
   });
 
-  const filename = `${safeName(database)}_dump.sql`;
-  triggerDownload(sql, filename);
-  return { success: true, tables: tables.length, rows: totalRows, filename };
+  return {
+    success: true, sql, tables: tables.length, rows: totalRows, filename: `${safeName(database)}_dump.sql`,
+    // Tables whose rows are not all in the dump, so a caller can say so.
+    incomplete: [...new Set([...Object.keys(truncatedTables), ...Object.keys(errorTables)])],
+  };
+}
+
+export async function downloadSqlDump(connectionId, model, opts = {}) {
+  const { sql, ...result } = await buildSqlDump(connectionId, model, opts);
+  triggerDownload(sql, result.filename);
+  return result;
 }
 
 /**

@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { ensureHistoryTable } from './vcs.js';
 import { ensureJobTables } from './scheduler.js';
+import { ensureDumpTable } from './dumpStore.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -229,6 +230,7 @@ export function getDb() {
     ensureHistoryTable(db);
     // Scheduled jobs and their run history.
     ensureJobTables(db);
+    ensureDumpTable(db);
   }
   return db;
 }

@@ -12,7 +12,8 @@
  *   have      implemented. MUST name a file and a pattern; a bare "have" is
  *             rejected, because an unevidenced claim is the thing this exists
  *             to prevent.
- *   gate      not built, tracked as a B-gate in GATES.md.
+ *   gate      proven by a gate in GATES.md: implemented once that gate is met
+ *             there, still to build until then.
  *   decision  buildable once the owner supplies something (X-gate).
  *   abandon   cannot be built here at all (Z-gate), with a reason.
  *   na        deliberately not applicable, with a reason.
@@ -37,7 +38,7 @@ const LIST_DIR = join(ROOT, 'docs', 'vendor-features');
 
 /** have(file, pattern) - implemented, and here is the code that does it. */
 const have = (file, pattern) => ({ verdict: 'have', file, pattern });
-/** gate(id) - a to-build gate in GATES.md. */
+/** gate(id) - decided by a gate in GATES.md. */
 const gate = (id) => ({ verdict: 'gate', id });
 /** decision(id) - blocked on an owner input. */
 const decision = (id) => ({ verdict: 'decision', id });
@@ -80,9 +81,9 @@ const RULES = {
   'Reports: Report Controls / Controls: Rotation': have('src/utils/reportRender.js', /transform:rotate\(\$\{rot\}deg\)/),
   'Reports: Report Controls / Controls: Text Controls Support Justified Alignment': have('src/utils/reportRender.js', /text-align-last:justify/),
   'Reports: Report Controls / Controls: Text Controls fill_in Property': have('src/utils/reportRender.js', /c\.fillIn/),
-  // Not proven by B11: a second detail part is never drawn-tested (B43); Valentina's
-  // "Report from JSON" is JSON *data* as the source (B47); the label half of the
-  // last row (across/down, gaps) is built, the multi-column report half is not (B48).
+  // Each has its own gate, with drawn output or a run as the evidence. Valentina's
+  // "Report from JSON" is JSON *data* as the source. Labels and multi-column
+  // reports share the across/down setting.
   'Reports: Reports Editor / Parts: Multi-Part Reports Editing': gate('B43'),
   'Reports: Reports Editor / Report from JSON': gate('B47'),
   'Reports: Reports Editor / Horizontal and Vertical Options for Column and Label Editing': gate('B48'),
@@ -92,12 +93,12 @@ const RULES = {
   'Reports: Reports Editor / Parts: Reorder by Dragging Tabs': have('src/components/ReportDesigner.jsx', /movePartTo\(from, i\)/),
   'Reports: Reports Editor / Copy | Paste | Delete Multiple Report Parameters': have('src/components/ReportDesigner.jsx', /duplicateParameters\(def, clip\)/),
   'Reports: Report Controls / Controls: Convert Report Control Type to different Type via Context Menu': have('src/components/ReportDesigner.jsx', /convertControl\(old, type\)/),
-  // B40 — report data-source scripts. Per-object scripts are not built (B46).
+  // B40 — report data-source scripts; B46 — scripts on parts and controls.
   'Reports: Reports Editor / Script: Create / Run / Log Script - Javascript': have('src/utils/reportScripts.js', /export async function runJsScript/),
   'Reports: Reports Editor / Script: Create / Run / Log Script - SQL': have('src/utils/reportScripts.js', /export async function runSqlScript/),
   'Reports: Reports Editor / Query Editor for Reports (MongoDB): JSON and JavaScript': have('src/utils/reportScripts.js', /export async function parseMongoQuery/),
   'Reports: Reports Editor / Objects Support JavaScript': gate('B46'),
-  // B41 logs the picker's printer; that it is the printer used is B44.
+  // B41 logs the picker's printer; B44 sends the job to that printer.
   'Reports: Reports Editor / Log Printer Name and Options': gate('B44'),
   // B42 — region splits are proven; per-region time is B45.
   'Reports: Reports Editor / Report Profiling for Region Splitting': have('src/utils/reportRender.js', /profile\.splits\.push/),
@@ -122,7 +123,7 @@ const RULES = {
   'Database Dump / Load / Create / Load Dump (PostgreSQL)': have('server/routes/backup.js', /pg_dump/),
   'Database Dump / Load / Create / Load Dump (SQLite)': have('src/utils/sqlDumpExport.js', /export async function downloadSqlDump/),
   'Database Dump / Load / Create / Load Dump (ValentinaDB)': abandon('Z1', Z1),
-  'Database Dump / Load / Dump List Filter': decision('X5'),
+  'Database Dump / Load / Dump List Filter': gate('X5'),
 
   /* ── Error look-up ───────────────────────────────────────────────────── */
   'Error Look Up / MS SQL Server': have('src/components/SqlEditor.jsx', /lookupError\(engineKind/),
@@ -379,6 +380,8 @@ const textOf = (rel) => {
   return fileCache.get(rel);
 };
 
+const metGates = new Set([...readFileSync(join(ROOT, 'GATES.md'), 'utf8').matchAll(/^- \[x\] (\w+):/gm)].map((m) => m[1]));
+
 const files = readdirSync(LIST_DIR).filter((f) => f.endsWith('.txt')).sort();
 const problems = [];
 const tally = { have: 0, gate: 0, decision: 0, abandon: 0, na: 0 };
@@ -395,7 +398,7 @@ for (const file of files) {
 
     rows += 1;
     const key = `${section} / ${line}`;
-    const rule = RULES[key] ?? RULES[`${section} / *`];
+    let rule = RULES[key] ?? RULES[`${section} / *`];
 
     if (!rule) { problems.push(`UNCLASSIFIED  ${key}`); continue; }
 
@@ -406,6 +409,7 @@ for (const file of files) {
       if (!rule.pattern.test(text)) { problems.push(`NO LONGER THERE  ${key} -> ${rule.file} !~ ${rule.pattern}`); continue; }
     }
 
+    if (rule.verdict === 'gate' && metGates.has(rule.id)) rule = { verdict: 'have' };
     tally[rule.verdict] += 1;
     if (rule.verdict !== 'have') {
       const id = rule.id || 'n/a';

@@ -1,8 +1,9 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { spawn } from 'child_process';
 import { getDb } from '../db.js';
 import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd } from '../drivers.js';
 import { decryptConnSecrets } from '../crypto.js';
+import { saveDump, listDumps, readDump, deleteDump, MAX_DUMP_BYTES } from '../dumpStore.js';
 
 // Native backup via the database vendor's own dump tool (pg_dump / mysqldump).
 // These produce a fully-fidelity dump but require the binary to be installed on
@@ -103,6 +104,41 @@ router.post('/native', async (req, res) => {
   }
 });
 
+// ── dumps kept on the server ──────────────────────────────────────────
+const failed = (res, err) => res.status(err.status || 500).json({ success: false, error: err.message });
+
+router.get('/dumps', (req, res) => {
+  try { res.json({ success: true, dumps: listDumps({ connectionId: req.query.connectionId, q: req.query.q || '' }) }); }
+  catch (err) { failed(res, err); }
+});
+
+// The SQL is the body itself, not JSON, so a large dump is not escaped and
+// parsed twice and is not held to the 10 MB limit on JSON requests.
+router.post('/dumps', express.text({ type: 'text/plain', limit: MAX_DUMP_BYTES }), async (req, res) => {
+  try {
+    const conn = getDb().prepare('SELECT id, name, type FROM connections WHERE id=?').get(req.query.connectionId);
+    if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
+    if (typeof req.body !== 'string') return res.status(400).json({ success: false, error: 'Send the SQL as text/plain.' });
+    const dump = await saveDump({ conn, database: req.query.database || '', name: req.query.name || '', sql: req.body, incomplete: req.query.incomplete || '', user: req.user?.username || '' });
+    res.json({ success: true, dump });
+  } catch (err) { failed(res, err); }
+});
+
+router.get('/dumps/:id', async (req, res) => {
+  try {
+    const sql = await readDump(req.params.id);
+    if (sql === null) return res.status(404).json({ success: false, error: 'Dump not found' });
+    res.json({ success: true, sql });
+  } catch (err) { failed(res, err); }
+});
+
+router.delete('/dumps/:id', async (req, res) => {
+  try {
+    if (!await deleteDump(req.params.id)) return res.status(404).json({ success: false, error: 'Dump not found' });
+    res.json({ success: true });
+  } catch (err) { failed(res, err); }
+});
+
 /**
  * POST /restore — run a .sql dump against a connection.
  *
@@ -118,9 +154,9 @@ router.post('/native', async (req, res) => {
  *   - it stops at the first error by default; continuing past one is opt-in
  */
 router.post('/restore', async (req, res) => {
-  const { connectionId, sql, database, confirm, continueOnError } = req.body || {};
-  if (!connectionId || !sql) {
-    return res.status(400).json({ success: false, error: 'connectionId and sql are required' });
+  const { connectionId, dumpId, database, confirm, continueOnError } = req.body || {};
+  if (!connectionId || !(req.body.sql || dumpId)) {
+    return res.status(400).json({ success: false, error: 'connectionId and sql (or dumpId) are required' });
   }
   if (process.env.ALLOW_DB_WRITES !== '1') {
     return res.status(403).json({
@@ -146,6 +182,9 @@ router.post('/restore', async (req, res) => {
   const target = database ? { ...conn, database } : conn;
 
   try {
+    // A stored dump is read here, so what runs is exactly what was stored.
+    const sql = dumpId ? await readDump(dumpId) : req.body.sql;
+    if (sql === null) return res.status(404).json({ success: false, error: 'Dump not found' });
     const { splitStatements } = await import('../../src/utils/sqlInspect.js');
     const statements = splitStatements(String(sql))
       .filter((st) => st.masked.trim())          // skip comment-only chunks

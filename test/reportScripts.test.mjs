@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { Worker as NodeWorker } from 'node:worker_threads';
 import {
   runJsScript, prepareSqlScript, runSqlScript, parseMongoQuery, createScriptLog,
-  READ_ONLY_EXECUTION, mongoStages, runReportSource,
+  READ_ONLY_EXECUTION, mongoStages, runReportSource, parseJsonRows, evaluateObjectScripts,
 } from '../src/utils/reportScripts.js';
+import { createReport, createPart, createControl } from '../src/utils/reportModel.js';
+import { renderReport } from '../src/utils/reportRender.js';
 import { readOnlyStatement } from '../src/utils/readOnlySql.js';
 
 /**
@@ -26,7 +28,7 @@ const vm = require('node:vm');
 globalThis.self = globalThis;
 Object.getPrototypeOf(globalThis).importScripts = function importScripts() { return 'loaded'; };
 globalThis.postMessage = (m) => parentPort.postMessage(m);
-parentPort.on('message', (m) => self.onmessage({ data: m }));
+parentPort.on('message', (m) => self.onmessage?.({ data: m }));   // unset when the script did not compile
 try {
   vm.runInThisContext(workerData, { filename: 'worker.js' });
 } catch (e) {
@@ -34,6 +36,10 @@ try {
   parentPort.postMessage({ __workerError: true, message: e.message, lineno: at ? Number(at[1]) : undefined });
 }
 `;
+
+// The limit covers starting the thread, which takes seconds on a busy machine.
+// Tests that are not about the limit get a generous one.
+const RUN = { timeoutMs: 30000, spawn: (src) => threadSpawn(src) };
 
 let spawned = 0;
 function threadSpawn(source) {
@@ -176,12 +182,12 @@ test('a JS script gets rows and params and returns plain data', async () => {
 test('a JS script finds fetch and importScripts gone', async () => {
   const r = await runJsScript(
     'return [typeof fetch, typeof importScripts, typeof self.fetch, typeof self.importScripts, typeof XMLHttpRequest];',
-    { spawn: threadSpawn },
+    RUN,
   );
   assert.equal(r.ok, true, r.error);
   assert.deepEqual(r.value, ['undefined', 'undefined', 'undefined', 'undefined', 'undefined']);
 
-  const call = await runJsScript("return fetch('http://example.invalid/');", { spawn: threadSpawn });
+  const call = await runJsScript("return fetch('http://example.invalid/');", RUN);
   assert.equal(call.ok, false);
   assert.match(call.error, /not a function/);
 });
@@ -199,13 +205,13 @@ test('a runaway JS script times out and its thread is terminated', async () => {
 });
 
 test('a syntax error reports the user\'s own line, not the prefix\'s', async () => {
-  const r = await runJsScript('var a = 1;\nreturn (;', { spawn: threadSpawn });
+  const r = await runJsScript('var a = 1;\nreturn (;', RUN);
   assert.equal(r.ok, false);
   assert.equal(r.line, 2);
 });
 
 test('a function return value is an error, not silent text', async () => {
-  const r = await runJsScript('return function () {};', { spawn: threadSpawn });
+  const r = await runJsScript('return function () {};', RUN);
   assert.equal(r.ok, false);
   assert.match(r.error, /cannot leave the sandbox/);
 });
@@ -214,7 +220,7 @@ test('a function return value is an error, not silent text', async () => {
 
 test('a Mongo JSON query is parsed as JSON without touching a worker', async () => {
   const before = spawned;
-  const r = await parseMongoQuery('{ "status": "open", "qty": { "$gt": 5 } }', { spawn: threadSpawn });
+  const r = await parseMongoQuery('{ "status": "open", "qty": { "$gt": 5 } }', RUN);
   assert.deepEqual(r, { ok: true, kind: 'json', query: { status: 'open', qty: { $gt: 5 } }, error: '' });
   const pipe = await parseMongoQuery('[{ "$match": {} }]');
   assert.equal(pipe.ok, true);
@@ -247,11 +253,11 @@ test('a Mongo JavaScript query runs in the worker and sees params', async () => 
 });
 
 test('a Mongo JavaScript query that returns nothing, throws, or loops is an error', async () => {
-  const none = await parseMongoQuery('var q = { a: 1 };', { spawn: threadSpawn });
+  const none = await parseMongoQuery('var q = { a: 1 };', RUN);
   assert.equal(none.ok, false);
   assert.match(none.error, /forget "return"/);
 
-  const thrown = await parseMongoQuery("throw new Error('bad date');", { spawn: threadSpawn });
+  const thrown = await parseMongoQuery("throw new Error('bad date');", RUN);
   assert.equal(thrown.ok, false);
   assert.equal(thrown.error, 'bad date');
 
@@ -315,7 +321,7 @@ test('a JavaScript data source must return rows, and sees the current rows and p
   assert.deepEqual(r.rows, [{ item: 'Bolt', min: 2 }]);
   assert.deepEqual(r.columns, ['item', 'min']);
 
-  const notRows = await runReportSource('js', 'return 42;', { spawn: threadSpawn });
+  const notRows = await runReportSource('js', 'return 42;', RUN);
   assert.equal(notRows.ok, false);
   assert.match(notRows.error, /array of objects/);
   assert.match((await runReportSource('perl', 'x')).error, /Unknown data source/);
@@ -350,4 +356,72 @@ test('report SQL is checked with the connection engine the server will use', asy
   const r = await runReportSource('sql', tsql, { engineKind: 'mssql', execute: async (s) => { seen.push(s); return { success: true, rows: [{ p: 'a/b' }] }; } });
   assert.equal(r.ok, true, r.error);
   assert.deepEqual(seen, [tsql]);
+});
+
+// --- B47: rows from a JSON document ---
+
+test('B47: a JSON document of rows is a data source', async () => {
+  const r = await runReportSource('json', '\uFEFF[{"item":"Bolt","qty":3},{"item":"Nut","note":null}]');
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.rows, [{ item: 'Bolt', qty: 3 }, { item: 'Nut', note: null }]);
+  assert.deepEqual(r.columns, ['item', 'qty', 'note']);
+  assert.deepEqual(parseJsonRows('{"total":2,"data":[{"a":1},{"a":2}]}').rows, [{ a: 1 }, { a: 2 }], 'the usual API reply');
+  assert.deepEqual(parseJsonRows('{"a":1}').rows, [{ a: 1 }]);
+  assert.deepEqual(parseJsonRows('[]'), { ok: true, rows: [], error: '' });
+});
+
+test('B47: JSON that is not rows says what is wrong', () => {
+  for (const [text, why] of [['', /no JSON/], ['[1,2]', /array of objects/], ['"x"', /array of objects/], ['[{"a":1},]', /not valid JSON/], ['{"a":[{"x":1}],"b":[{"y":1}]}', /several lists of rows \(a, b\)/]]) {
+    const r = parseJsonRows(text);
+    assert.equal(r.ok, false, text);
+    assert.match(r.error, why);
+  }
+});
+
+// --- B46: scripts on report objects, on a real thread ---
+
+const scriptedDef = (partScript, ...scripts) => {
+  const detail = createPart('detail');
+  detail.script = partScript;
+  detail.controls = scripts.map((script, i) => createControl('field', { id: `c${i}`, field: 'qty', script }));
+  return { ...createReport(), parts: [detail] };
+};
+const textOf = (html, id) => [...html.matchAll(new RegExp(`data-control="${id}"[^>]*><div[^>]*>([^<]*)<`, 'g'))].map((m) => m[1]);
+const data = [{ qty: 3, price: 2 }, { qty: 0, price: 9 }, { qty: 5, price: 1.5 }];
+
+test('B46: an expression or a function body over fields and parameters is what the control prints', async () => {
+  const def = scriptedDef('', 'row.qty * row.price * params.rate', 'const total = rows.reduce((s, r) => s + r.qty, 0);\nreturn `${index + 1}/${rows.length} of ${total}`;');
+  const s = await evaluateObjectScripts(def, data, { rate: 10 }, RUN);
+  assert.deepEqual(s.errors, []);
+  const { html } = renderReport(def, data, { rate: 10 }, s);
+  assert.deepEqual(textOf(html, 'c0'), ['60', '0', '75']);
+  assert.deepEqual(textOf(html, 'c1'), ['1/3 of 8', '2/3 of 8', '3/3 of 8']);
+});
+
+test('B46: a script can restyle or hide its control, and a part script leaves rows out', async () => {
+  const def = scriptedDef('row.qty > 0', '({ value: row.qty, foreground: row.qty > 4 ? "#ff0000" : "#0000ff" })', '({ visible: row.qty > 4 })');
+  const s = await evaluateObjectScripts(def, data, {}, RUN);
+  const { html } = renderReport(def, data, {}, s);
+  assert.deepEqual([...html.matchAll(/data-row="(\d)"/g)].map((m) => m[1]), ['0', '2']);
+  assert.equal((html.match(/color:#0000ff/g) || []).length, 1);
+  assert.equal((html.match(/color:#ff0000/g) || []).length, 1);
+  assert.equal((html.match(/data-control="c1"/g) || []).length, 1);
+});
+
+test('B46: one broken script is named and does not stop the others', async () => {
+  const def = scriptedDef('', 'row.qty +', 'row.qty + 1', 'row.missing.deep', '(() => 1)');
+  const s = await evaluateObjectScripts(def, data, {}, RUN);
+  assert.deepEqual(s.errors.map((e) => e.id).sort(), ['c0', 'c2', 'c3']);
+  const { html, profile } = renderReport(def, data, {}, s);
+  assert.deepEqual(textOf(html, 'c1'), ['4', '1', '6']);
+  assert.deepEqual(textOf(html, 'c0'), ['3', '0', '5'], 'a failed one prints as designed');
+  assert.equal(profile.scriptErrors.length, 3);
+});
+
+test('B46: object scripts have no network and cannot hang the report', async () => {
+  const net = await evaluateObjectScripts(scriptedDef('', 'typeof fetch + typeof importScripts'), data, {}, RUN);
+  assert.equal(net.values.get('c0')[0].value, 'undefinedundefined');
+  const loop = await evaluateObjectScripts(scriptedDef('', 'while (true) {} return 1'), data, {}, { spawn: threadSpawn, timeoutMs: 300 });
+  assert.equal(loop.values.size, 0);
+  assert.match(loop.errors[0].message, /longer than 300 ms/);
 });

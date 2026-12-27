@@ -12,7 +12,7 @@ import {
 import styles from './TableEditorTabs.module.css';
 import { schemaToSQL } from '../utils/ddlGenerate';
 import { downloadDbDocs } from '../utils/dbDocsGenerate';
-import { downloadSqlDump } from '../utils/sqlDumpExport';
+import { downloadSqlDump, dumpMessage } from '../utils/sqlDumpExport';
 import { relationalToModel } from '../utils/formats/fromRelational';
 import { isSystemSchema } from '../utils/relationalModel';
 // The barrel exports download-WRAPPERS (exportPrisma…); the pure generators
@@ -345,10 +345,7 @@ export function LiveCommandsView({ model, connection, toast }) {
     try {
       toast?.('Building SQL dump…', 'info');
       const r = await downloadSqlDump(connection.id, model, { engine, database: connection?.database });
-      toast?.(
-        r?.success ? `SQL dump downloaded (${r.rows} rows, ${r.tables} tables)` : 'Dump failed',
-        r?.success ? 'success' : 'error',
-      );
+      toast?.(...dumpMessage(r, 'SQL dump downloaded'));
     } catch (e) {
       toast?.(`Dump failed: ${e.message}`, 'error');
     }

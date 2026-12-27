@@ -106,7 +106,7 @@ export default function ProjectManager({ close }) {
     const { project, errors } = importProject(store, transfer);
     // Errors are shown even when the import succeeded: a dropped item or a
     // stripped password is exactly what the user must not find out later.
-    for (const e of errors) toast?.(e, project ? 'warning' : 'error');
+    for (const e of errors) toast?.(e, project ? 'warn' : 'error');
     if (!project) return;
     refresh();
     setSelectedId(project.id);
