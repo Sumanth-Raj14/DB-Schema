@@ -254,7 +254,7 @@ wrong six times out of twenty-five.
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^FORM PROGRAMS OK\s*$)/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=89dd3eb9ecedc9ba6ef226e55258fd559d229e2e049a4029abe8463f999681a4; exit=0; EXPECT=matched; output-sha256=56a7f9a5e966acb983753caee0779a7c3362b061c85023d67115174fd23bed10; output-bytes=414; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [x] B56: the built app, not the dev server — behind sign-in as the network mode serves it, and from file:// under the desktop policy — starts in German and runs a JavaScript and a Python form with no console error
+- [x] B56: the built app, not the dev server — behind sign-in as the network mode serves it, and from file:// under the desktop policy — starts in German and runs a JavaScript and a Python form with no console error other than the blocked web font
   CHECK: node node_modules/electron/cli.js scripts/verify-production.mjs
   EXPECT: /^PRODUCTION OK\s*$/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=1045bb8225f7b3ff2386e5945a86b0ccfb94071cc693c0002bdfa5477b8dec01; exit=0; EXPECT=matched; output-sha256=ec754e0ac55454082d20425db8d704e3632d17da2b35503f93b2833488a74086; output-bytes=463; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
@@ -397,7 +397,7 @@ wrong six times out of twenty-five.
   EXPECT: PYTHON SCRIPTS OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=13c9055aebb29135e573be637ac48727c0f94d8d35403d3fe62e8caf404bf621; exit=0; EXPECT=matched; output-sha256=33aaed3480dbb709728a15582bf01d8c36e86821c39a9a2978ab7a44414d8c60; output-bytes=410; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [x] X1: the interface in French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian — text written in the interface components is translated with its values kept, and in a real browser every tab opens in each language without overlaps and no translated text reaches the server or saved data (the user guide, lessons, SQL reference cards, long error explanations, starter model and server messages stay in English)
+- [x] X1: the interface in French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian — text written in the interface components is translated with its values kept, and in a real browser every tab opens in each language without overlaps and none was saved or sent to the server in the 144-screen sweep (the user guide, lessons, SQL reference cards and function hints, long error explanations, starter model, AI replies, achievements, form-script errors, some notices and server messages stay in English)
   CHECK: node --test --test-name-pattern=X1 test/i18n.test.mjs && node node_modules/vitest/vitest.mjs run --config vitest.pseudo.config.js && echo TEXT SWEEP OK && node scripts/verify-sync-languages.mjs
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^TEXT SWEEP OK\s*$)(?=[\s\S]*^SYNC AND LANGUAGES OK\s*$)/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=08ff6e2563c6fcc1d51fca0c09aa4d58c9df18905d8615677850e0a927069f6b; exit=0; EXPECT=matched; output-sha256=5bca121d2827ff6562a850f30db2043b35c825ae83368277f21e0220acf87bb9; output-bytes=2114; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
