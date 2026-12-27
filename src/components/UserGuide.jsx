@@ -840,7 +840,7 @@ export default function UserGuide() {
               <thead><tr><th></th><th>ODBC</th><th>JDBC</th></tr></thead>
               <tbody>
                 <tr><td><strong>Driver format</strong></td><td>Installed system-wide, listed in the ODBC panel</td><td>A <code>.jar</code> file you download and point at</td></tr>
-                <tr><td><strong>Needs</strong></td><td>Nothing extra on Windows; unixODBC on Linux/macOS</td><td>A Java runtime (JDK 17+) on the machine running the server</td></tr>
+                <tr><td><strong>Needs</strong></td><td>Nothing extra on Windows; unixODBC on Linux/macOS</td><td>A Java runtime (Java 8 or newer) on the machine running the server</td></tr>
                 <tr><td><strong>You enter</strong></td><td>A DSN name, or a full connection string</td><td>A <code>jdbc:</code> URL, plus the driver jar path(s)</td></tr>
                 <tr><td><strong>Best when</strong></td><td>The driver is already installed, or it is a file source (Excel, Access, CSV)</td><td>The vendor ships a jar, or you need the exact driver a Java shop already uses</td></tr>
               </tbody>

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { classifyConnectionError } from './connectionErrors.js';
+import { schemaName } from './lazyModel.js';
 import { mapPostgresCatalog, mapCatalog } from './introspectPg.js';
 import { inferMongoSchema } from './introspectMongo.js';
 import { resolveConnEnv } from './connEnv.js';
@@ -1048,6 +1049,14 @@ async function execSqlite(conn, sql, readOnly = true, params = []) {
 export async function introspectSchema(conn, opts = {}) {
   const result = await withConn(conn, (c) => runIntrospect(c, opts));
   if (!result.success && !result.diagnostics) result.diagnostics = classifyConnectionError(result.error, conn);
+  // Only Postgres can read part of a catalogue. Every other engine always
+  // returns the whole thing, so say so: without it the client takes a complete
+  // model for a partial one and offers to load schemas it already has.
+  if (result.success && result.partial === undefined) {
+    result.level = 'full';
+    result.partial = false;
+    result.loadedSchemas = (result.schemas || []).map(schemaName);
+  }
   return result;
 }
 

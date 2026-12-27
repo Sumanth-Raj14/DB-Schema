@@ -40,6 +40,7 @@ import { incomingReferences } from '../utils/references';
 import { normalizeVfks, mergeWithReal } from '../utils/virtualLinks';
 import DataDictionaryModal from './DataDictionaryModal';
 import DashboardView from './DashboardView';
+import { askConfirm } from '../utils/dialogs';
 import { loadOverlay } from '../utils/descriptions';
 import { downloadDbDocs } from '../utils/dbDocsGenerate';
 import { downloadSqlDump } from '../utils/sqlDumpExport';
@@ -379,11 +380,11 @@ export default function DatabaseBrowser() {
     const check = requireComplete(schema, operation);
     if (check.ok) return schema;
     const n = check.missing.length;
-    if (!window.confirm(
-      `${check.error}
-
-Load ${n} more schema${n === 1 ? '' : 's'} now?`,
-    )) return null;
+    if (!await askConfirm({
+      title: `Load ${n} more schema${n === 1 ? '' : 's'}?`,
+      message: check.error,
+      confirmLabel: 'Load',
+    })) return null;
     const next = await loadSchemaDetail(check.missing);
     if (!isComplete(next)) { toast?.('Some schemas could not be loaded.', 'error'); return null; }
     return next;

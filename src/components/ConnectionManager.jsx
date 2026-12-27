@@ -345,7 +345,7 @@ export default function ConnectionManager() {
                       onChange={e => updateField('jdbcDriver', e.target.value)}
                     />
                     <span className={styles.formHint}>
-                      Needs a Java runtime (JDK 17+) on the machine running the server.
+                      Needs a Java runtime (Java 8 or newer) on the machine running the server.
                       Any JDBC driver works: Db2, Informix, Teradata, Sybase, SAP HANA,
                       Vertica, Trino, Hive, Firebird…
                     </span>

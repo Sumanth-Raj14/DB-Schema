@@ -50,7 +50,7 @@
     "electron": "cross-env NODE_ENV=production electron electron/main.js",
     "electron:dev": "concurrently -n vite,electron -c blue,magenta \"vite\" \"cross-env NODE_ENV=development electron electron/main.js\"",
     "start": "npm run dev:all",
-    "jdbc:build": "javac -d server/jdbc server/jdbc/Bridge.java"
+    "jdbc:build": "javac --release 8 -d server/jdbc server/jdbc/Bridge.java"
   },
   "keywords": [
     "plc",

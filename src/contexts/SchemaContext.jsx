@@ -338,7 +338,8 @@ export function SchemaProvider({ children }) {
       if (isValidRows(data.rows)) setRows(data.rows);
       if (isValidConfig(data.config)) setConfig(data.config);
       // Clear the hash so a refresh doesn't re-import over local edits.
-      history.replaceState(null, '', window.location.pathname + window.location.search);
+      // window.history, not the undo ref of the same name in this scope.
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch (e) {
       console.warn('[Schema] Failed to load shared schema from URL:', e.message);
     }

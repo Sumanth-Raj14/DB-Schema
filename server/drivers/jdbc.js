@@ -43,7 +43,7 @@ function startBridge() {
   if (proc) return proc;
   if (!existsSync(join(BRIDGE_DIR, 'Bridge.class'))) {
     throw new Error(
-      'The JDBC bridge is not compiled. Run:  javac -d server/jdbc server/jdbc/Bridge.java',
+      'The JDBC bridge is not compiled. Run:  npm run jdbc:build',
     );
   }
   const child = spawn('java', ['-cp', BRIDGE_DIR, 'Bridge'], { stdio: ['pipe', 'pipe', 'pipe'] });
@@ -51,14 +51,19 @@ function startBridge() {
   child.on('error', (err) => {
     // The most common cause by far: no JVM on PATH.
     const msg = /ENOENT/.test(err.message)
-      ? 'Java was not found on PATH. JDBC connections need a Java runtime (JDK 17+).'
+      ? 'Java was not found on PATH. JDBC connections need a Java runtime (Java 8 or newer).'
       : err.message;
     queue.splice(0).forEach((q) => q.reject(new Error(msg)));
     proc = null;
   });
 
-  child.on('exit', () => {
-    queue.splice(0).forEach((q) => q.reject(new Error('The JDBC bridge stopped unexpectedly.')));
+  let stderr = '';
+  // 'close', not 'exit': stderr has been read in full by then.
+  child.on('close', () => {
+    const msg = /UnsupportedClassVersionError/.test(stderr)
+      ? 'The JDBC bridge was compiled for a newer Java than the one on PATH. Run:  npm run jdbc:build'
+      : 'The JDBC bridge stopped unexpectedly.';
+    queue.splice(0).forEach((q) => q.reject(new Error(msg)));
     proc = null;
   });
 
@@ -82,7 +87,7 @@ function startBridge() {
   });
 
   // Driver warnings land here; keep them out of the protocol entirely.
-  child.stderr.resume();
+  child.stderr.on('data', (d) => { if (stderr.length < 4000) stderr += d; });
 
   proc = child;
   return child;

@@ -43,8 +43,8 @@ vi.mock('../../src/utils/api', () => {
     getConnections: async () => ({ success: true, connections: all }),
     listDatabases: async () => ({ success: true, databases: ['app', 'postgres'] }),
     listVirtualFks: async () => ({ success: true, vfks: [] }),
-    // The shapes server/drivers.js really returns: Postgres marks a full read
-    // complete, the other engines name their schemas and nothing more.
+    // The shapes server/drivers.js really returns: every full read is
+    // marked complete, whichever engine it came from.
     introspectSchema: async (id) => {
       const conn = all.find((c) => c.id === id) || CONN
       if (conn.type === 'postgresql') {
@@ -55,7 +55,7 @@ vi.mock('../../src/utils/api', () => {
         }
       }
       const schema = conn.type === 'sqlite' ? 'main' : String(conn.database)
-      return { success: true, engine: conn.type, schemas: [schema], defaultSchema: schema, routines: [], database: conn.database, tables: tables(schema) }
+      return { success: true, engine: conn.type, schemas: [schema], defaultSchema: schema, routines: [], database: conn.database, tables: tables(schema), level: 'full', loadedSchemas: [schema], partial: false }
     },
     // Row reads: fields are names, as server/drivers.js maps them.
     executeQuery: async () => ({ success: true, rows: ROWS, fields: ['id', 'name'], rowCount: ROWS.length, ms: 1 }),
