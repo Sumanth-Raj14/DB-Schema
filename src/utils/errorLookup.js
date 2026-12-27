@@ -586,7 +586,7 @@ export const ERROR_TABLE = {
     SQLITE_NOTADB: {
       title: 'File is not a database',
       meaning: 'The header does not look like SQLite. The file is something else, is truncated to nothing, or is encrypted with a key this build does not have.',
-      whatToDo: 'Check you opened the right path and that the file is not empty or zero-length from a failed download.',
+      whatToDo: 'If it is a SQLCipher file, enter its encryption key in the connection. Otherwise check you opened the right path and that the file is not empty or zero-length from a failed download.',
       severity: 'critical',
     },
     SQLITE_PERM: {

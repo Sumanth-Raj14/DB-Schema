@@ -59,6 +59,13 @@ export const api = {
   testConnection: (id) => request(`/connections/test/${id}`, { method: 'POST', allowFailure: true }),
   testConnectionData: (conn) => request('/connections/test', { method: 'POST', body: JSON.stringify(conn), allowFailure: true }),
 
+  // SQLCipher: whether a SQLite file is encrypted, and encrypt / re-key / decrypt.
+  sqliteEncryption: (id) => request(`/connections/${id}/encryption`, { allowFailure: true }),
+  setSqliteEncryption: (id, body) => request(`/connections/${id}/encryption`, { method: 'POST', body: JSON.stringify(body), allowFailure: true }),
+
+  // Servers announced on the network or running beside the API.
+  discoverServers: () => request('/discover', { allowFailure: true }),
+
   // Query (allowFailure so callers can read structured errors/diagnostics)
   executeQuery: (connectionId, sql, opts = {}) =>
     request('/query', { method: 'POST', body: JSON.stringify({ connectionId, sql, allowWrite: !!opts.allowWrite, ...(opts.params?.length ? { params: opts.params } : {}), ...(opts.database ? { database: opts.database } : {}), ...(opts.cancelToken ? { cancelToken: opts.cancelToken } : {}) }), allowFailure: true }),

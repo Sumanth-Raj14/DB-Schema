@@ -25,7 +25,7 @@ export const EXPORT_VERSION = 1;
 /** Columns that are secret. Everything here is stripped unless asked for. */
 export const SECRET_FIELDS = [
   'password', 'ssh_password', 'ssh_private_key', 'connection_string',
-  'proxy_password', 'ssl_key_password',
+  'proxy_password', 'ssl_key_password', 'aws_secret_access_key',
 ];
 
 /** Columns that are local machine state and mean nothing elsewhere. */

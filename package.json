@@ -69,6 +69,7 @@
     "@uiw/react-codemirror": "^4.25.11",
     "animejs": "^3.2.2",
     "better-sqlite3": "^11.8.1",
+    "better-sqlite3-multiple-ciphers": "^12.11.1",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "html2canvas": "^1.4.1",

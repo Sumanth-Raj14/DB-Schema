@@ -8,6 +8,7 @@ import { sshEnabled, openTunnel } from './sshTunnel.js';
 import { proxyEnabled, openProxyTunnel } from './proxyTunnel.js';
 import { acquirePool, poolKey } from './pool.js';
 import { readFileSync } from 'node:fs';
+import { openSqlite } from './sqliteCipher.js';
 import { sslOptions, allowsPlaintextFallback } from './sslConfig.js';
 import { writesAllowed, readOnlyRefusal, readOnlyStatement, statementCount, sessionSafe } from './writeGate.js';
 import { CATALOG } from '../src/utils/engineCatalog.js';
@@ -52,7 +53,7 @@ async function withConn(rawConn, fn) {
   finally { tunnel.close(); }
 }
 
-let mysql2, tedious, sqlite3;
+let mysql2, tedious;
 
 // Resolve connection timeout (ms) from the saved connection, with a floor/ceiling.
 function timeoutMs(conn, fallback = 5000) {
@@ -174,11 +175,6 @@ async function lazyLoadTedious() {
   return tedious;
 }
 
-async function lazyLoadSqlite() {
-  if (!sqlite3) sqlite3 = await import('better-sqlite3');
-  return sqlite3.default || sqlite3;
-}
-
 // An empty path makes better-sqlite3 open an anonymous temp DB, which then dies
 // with the nonsense "In-memory/temporary databases cannot be readonly" (or
 // silently creates a temp DB on writes). Reject it up front with a clear error.
@@ -187,6 +183,10 @@ function sqliteFile(conn) {
   if (!p) throw new Error('No database file selected — choose a .db/.sqlite file');
   return p;
 }
+
+// A SQLite connection has no server password; that field holds the file's
+// encryption key, used only when the file is encrypted.
+const openSqliteConn = async (conn, options) => openSqlite(sqliteFile(conn), conn.password, options);
 
 let oracledbMod, mongoMod;
 async function lazyLoadOracle() {
@@ -297,10 +297,9 @@ async function testMssql(conn) {
 
 async function testSqlite(conn) {
   try {
-    const Database = await lazyLoadSqlite();
     // readonly also means "never create": a missing file surfaces SQLITE_CANTOPEN
     // ("unable to open database file") → classified FILE_NOT_FOUND.
-    const db = new Database(sqliteFile(conn), { readonly: true, timeout: 5000 });
+    const db = await openSqliteConn(conn, { readonly: true, timeout: 5000 });
     db.close();
     return { success: true };
   } catch (err) {
@@ -399,13 +398,12 @@ async function mysqlTransaction(conn, statements) {
 }
 
 async function sqliteTransaction(conn, statements) {
-  const Database = await lazyLoadSqlite();
   // Open inside the try: sqliteFile() throws on an empty path, and that must
   // return a classified {success:false} result (executeTransaction attaches
   // FILE_NOT_FOUND diagnostics), not reject through withConn as a bare 500.
   let db;
   try {
-    db = new Database(sqliteFile(conn));
+    db = await openSqliteConn(conn);
     const run = db.transaction((stmts) => {
       let affected = 0;
       for (const s of stmts) { const info = db.prepare(s.sql).run(...(s.params || [])); affected += info.changes || 0; }
@@ -528,10 +526,9 @@ export async function openTxnSession(rawConn, { readOnly = false } = {}) {
       if (readOnly) await client.query('START TRANSACTION READ ONLY');
       else await client.beginTransaction();
     } else {
-      const Database = await lazyLoadSqlite();
       // Writable only when the session may commit; a read-only session opens the
       // file with SQLITE_OPEN_READONLY, so no statement in it can write.
-      client = new Database(sqliteFile(conn), { timeout: 10000, readonly: readOnly, fileMustExist: readOnly });
+      client = await openSqliteConn(conn, { timeout: 10000, readonly: readOnly, fileMustExist: readOnly });
       // ponytail: BEGIN IMMEDIATE takes RESERVED up front, so the busy_timeout above
       // applies HERE instead of at the first write. Plain (deferred) BEGIN defers the
       // lock to the shared→reserved upgrade, the one acquisition SQLite refuses to run
@@ -1025,8 +1022,7 @@ function sqliteRunStmt(db, sql, params = []) {
 
 async function execSqlite(conn, sql, readOnly = true, params = []) {
   try {
-    const Database = await lazyLoadSqlite();
-    const db = new Database(sqliteFile(conn), { readonly: readOnly, timeout: 10000 });
+    const db = await openSqliteConn(conn, { readonly: readOnly, timeout: 10000 });
     try {
       return sqliteRunStmt(db, sql, params);
     } finally {
@@ -1553,8 +1549,7 @@ const sqliteIdent = (name) => '"' + String(name).replaceAll('"', '""') + '"';
 
 async function introspectSqlite(conn, opts = {}) {
   try {
-    const Database = await lazyLoadSqlite();
-    const db = new Database(sqliteFile(conn), { readonly: true, timeout: 10000 });
+    const db = await openSqliteConn(conn, { readonly: true, timeout: 10000 });
     try {
     const wantRowCounts = opts.rowCounts !== false;
 

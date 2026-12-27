@@ -361,14 +361,20 @@ wrong six times out of twenty-five.
 - [ ] X1: localization into French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian
   EVIDENCE: pending
 
-- [ ] X2: SQLCipher encrypt / decrypt / rekey for SQLite databases
-  EVIDENCE: pending
+- [x] X2: SQLCipher encrypt / decrypt / rekey for SQLite databases
+  CHECK: node --test test/sqliteCipher.test.mjs && npx vitest run test/ui/EncryptionModal.test.jsx
+  EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+2 passed/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a4c698d4e20fbaf98881404556213429da184ee5d88f729c820e0bf2645ebb55; exit=0; EXPECT=matched; output-sha256=e482a92dd16dc9e2d4e9f676d52cedf9ea423ce437c96c2a5bc6263ffd39925b; output-bytes=794; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] X3: Bonjour / mDNS discovery of database servers on the local network
-  EVIDENCE: pending
+- [x] X3: Bonjour / mDNS discovery of database servers on the local network
+  CHECK: node --test test/discovery.test.mjs && npx vitest run test/ui/DiscoveryModal.test.jsx
+  EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+2 passed/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7af9c567c781e5fe812904c6136a6d3ddd210a33ffa77ff2c2448be88b1bbe20; exit=0; EXPECT=matched; output-sha256=5bdb3e2e334bec26e4374c157a834219d9841a5c1ad76e212df77df4bfaec181; output-bytes=716; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] X4: synchronise bookmarks and snippets through Google Drive or Dropbox
-  EVIDENCE: pending
+- [x] X4: synchronise bookmarks and snippets through Google Drive or Dropbox
+  CHECK: node --test test/cloudSync.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1ef9af5bc954f0899cb36ea0aba352374a9b57f2ec3eef693af8040885c10574; exit=0; EXPECT=matched; output-sha256=d079fe8e388c1a8f042713e780dbd922985aa195dd0056b3629d4d51afc165fe; output-bytes=720; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Cannot be built here
 

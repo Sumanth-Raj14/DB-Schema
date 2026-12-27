@@ -26,6 +26,7 @@ import SessionMonitor from './SessionMonitor';
 import UserAdminModal from './UserAdminModal';
 import DbRolesModal from './DbRolesModal';
 import RestoreModal from './RestoreModal';
+import EncryptionModal from './EncryptionModal';
 import ObjectEditorModal from './ObjectEditorModal';
 import DbHealthModal from './DbHealthModal';
 import {
@@ -87,6 +88,7 @@ export default function DatabaseBrowser() {
   const [showSessions, setShowSessions] = useState(false); // session/process monitor
   const [userAdminOpen, setUserAdminOpen] = useState(false); // user/role administration
   const [dbRolesOpen, setDbRolesOpen] = useState(false); // roles INSIDE the database, not this app's own accounts
+  const [encryptionOpen, setEncryptionOpen] = useState(false); // SQLCipher encrypt / change key / decrypt
   const [restoreOpen, setRestoreOpen] = useState(false); // load a .sql dump back — the other half of Backup
   const [objEditOpen, setObjEditOpen] = useState(false); // views/routines/triggers/sequences
   const [healthOpen, setHealthOpen] = useState(false); // blocking chain + perf reports
@@ -673,6 +675,11 @@ export default function DatabaseBrowser() {
                       <Code size={14} /> MongoDB tools (aggregate, validate, edit)
                     </button>
                   )}
+                  {activeConn.type === 'sqlite' && (
+                    <button className={styles.moreItem} onClick={() => { setMoreOpen(false); setEncryptionOpen(true); }}>
+                      <KeyRound size={14} /> Database encryption
+                    </button>
+                  )}
                   {activeConn.type === 'redis' && (
                     <button className={styles.moreItem} onClick={() => { setMoreOpen(false); setRedisOpen(true); }}>
                       <KeyRound size={14} /> Redis keys &amp; slow log
@@ -897,6 +904,9 @@ export default function DatabaseBrowser() {
           onDone={() => loadSchema(true)}
           toast={toast}
         />
+      )}
+      {encryptionOpen && activeConn && (
+        <EncryptionModal connection={activeConn} onClose={() => setEncryptionOpen(false)} onDone={() => loadSchema(true)} toast={toast} />
       )}
       <RestoreModal
         open={restoreOpen}

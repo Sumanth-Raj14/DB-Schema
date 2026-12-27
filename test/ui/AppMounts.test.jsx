@@ -333,6 +333,7 @@ describe("every dialog and pane in the Databases tab's More menu mounts", () => 
     'Generate test data (whole schema)': /Generate test data for the whole schema/,
     'Data dictionary': /Data dictionary — shop/,
     'Stored dumps and restore': /Stored dumps and restore/,
+    'Database encryption': /Database encryption/,
     'Session monitor': /Active sessions/,
     'Blocking & performance': /Blocking & performance/,
     'User administration': /Users & roles/,
@@ -503,6 +504,14 @@ describe('the connection manager dialogs mount', () => {
     await mount({ tab: 'database' })
     await vi.waitFor(() => expect(mainText()).toMatch(/\d+ connections/), { timeout: 10000 })
   }
+  it('Find servers…', opts, async () => {
+    await manager()
+    await opens(/Find database servers/, () => fireEvent.click(screen.getByTitle('Find database servers on your network or this computer')))
+  })
+  it('Sync…', opts, async () => {
+    await manager()
+    await opens(/Sync between computers/, () => fireEvent.click(screen.getByTitle(/^Sync snippets, bookmarks/)))
+  })
   it('Cloud…', opts, async () => {
     await manager()
     await opens(/AWS|Azure/, () => fireEvent.click(screen.getByTitle('List managed databases in AWS, Google Cloud or Azure')))

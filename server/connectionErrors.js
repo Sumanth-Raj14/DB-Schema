@@ -53,6 +53,12 @@ export function classifyConnectionError(error, conn = {}) {
         'Verify the API server process has permission to read the file.',
       ]);
     }
+    if (/encryption key|it is encrypted/.test(m)) {
+      return D('ENCRYPTED', 'The database is encrypted, or is not a database', [
+        'Edit the connection and enter the encryption key (SQLCipher).',
+        'If it is not meant to be encrypted, check that the path points at a SQLite file.',
+      ]);
+    }
     if (/readonly|read-only|attempt to write/.test(m)) {
       return D('READ_ONLY', 'The database file is read-only', [
         'The file or its folder is not writable by the server process.',

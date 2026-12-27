@@ -21,6 +21,7 @@ import vcsRouter from './routes/vcs.js';
 import jobsRouter, { jobDeps } from './routes/jobs.js';
 import debugRouter from './routes/debug.js';
 import cloudRouter from './routes/cloud.js';
+import discoverRouter from './routes/discover.js';
 import { webModeEnabled, checkWebConfig, mountWebMode, describeWebConfig } from './webMode.js';
 import backupRouter from './routes/backup.js';
 import rolesRouter from './routes/roles.js';
@@ -135,6 +136,7 @@ app.use('/api/jobs', requireAuth, auditMutations, jobsRouter);
 app.use('/api/debug', requireAuth, auditMutations, debugRouter);
 // Cloud discovery is read-only: it can list managed databases, never change them.
 app.use('/api/cloud', requireAuth, cloudRouter);
+app.use('/api/discover', requireAuth, discoverRouter);
 app.use('/api/search', requireAuth, searchRouter);
 // The learning sandboxes need sign-in like everything else once REQUIRE_AUTH=1
 // (requireAuth is a no-op otherwise, so the desktop app is unchanged): they run

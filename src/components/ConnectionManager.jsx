@@ -3,10 +3,12 @@ import { api } from '../utils/api';
 import DriverManagerModal from './DriverManagerModal';
 import ConnectionPortability from './ConnectionPortability';
 import CloudDiscoveryModal from './CloudDiscoveryModal';
+import DiscoveryModal from './DiscoveryModal';
+import SyncModal from './SyncModal';
 import { useSchema } from '../contexts/SchemaContext';
 import { SSL_MODES, labelMode, describeMode, modeStrength, authenticatesServer } from '../utils/sslModes';
 import styles from './ConnectionManager.module.css';
-import { Database, Plus, Plug, Trash2, RefreshCw, Terminal, X, Loader, AlertTriangle, Save, Star, Pencil, Copy, Shield, CheckCircle2, Clock, FolderClosed, Network, Zap, ChevronDown, ChevronRight, Cloud } from 'lucide-react';
+import { Database, Plus, Plug, Trash2, RefreshCw, Terminal, X, Loader, AlertTriangle, Save, Star, Pencil, Copy, Shield, CheckCircle2, Clock, FolderClosed, Network, Zap, ChevronDown, ChevronRight, Cloud, Radar } from 'lucide-react';
 import { ENGINES, ENGINE_LABELS, ENGINE_BY_TYPE, ENGINE_GROUPS, SUPPORT_NOTE, NATIVE_COUNT, chipCode, defaultPortFor, isFileBased } from '../utils/engines';
 import { loadFavorites, toggleFavorite, loadRecent, pushRecent, pruneMissing } from '../utils/connectionPrefs';
 import { envOf, isProduction } from '../utils/environment';
@@ -48,6 +50,8 @@ export default function ConnectionManager() {
   const [testingId, setTestingId] = useState(null);
   const [driverMgrOpen, setDriverMgrOpen] = useState(false);
 
+  const [discoverOpen, setDiscoverOpen] = useState(false); // servers on the network or this machine
+  const [syncOpen, setSyncOpen] = useState(false); // snippets, bookmarks, connections via a cloud folder
   const [cloudOpen, setCloudOpen] = useState(false); // list managed databases in a cloud account
   const [testResult, setTestResult] = useState(null); // { id, success, diagnostics, error }
   const [error, setError] = useState(null);
@@ -150,7 +154,8 @@ export default function ConnectionManager() {
       body.ssl = m !== 'disable' && m !== 'allow';
       body.sslRejectUnauthorized = authenticatesServer(m);
       if (isFileBased(body.type)) {
-        body.host = ''; body.port = 0; body.database = ''; body.username = ''; body.password = '';
+        body.host = ''; body.port = 0; body.database = ''; body.username = '';
+        if (body.type !== 'sqlite') body.password = '';   // SQLite keeps it: the encryption key
       } else {
         body.filepath = '';
       }
@@ -250,6 +255,8 @@ export default function ConnectionManager() {
 
   return (
     <>
+    {discoverOpen && <DiscoveryModal onUse={openFromCloud} onSaved={loadConnections} onClose={() => setDiscoverOpen(false)} toast={toast} />}
+    {syncOpen && <SyncModal onClose={() => setSyncOpen(false)} onDone={loadConnections} toast={toast} />}
     {cloudOpen && <CloudDiscoveryModal onUse={openFromCloud} onClose={() => setCloudOpen(false)} />}
     <div className={styles.page}>
       <div className={styles.column}>
@@ -261,8 +268,14 @@ export default function ConnectionManager() {
             </span>
           </div>
           <div className={styles.pageActions}>
+            <button className="btn" onClick={() => setDiscoverOpen(true)} title="Find database servers on your network or this computer">
+              <Radar size={14} /> Find servers…
+            </button>
             <button className="btn" onClick={() => setCloudOpen(true)} title="List managed databases in AWS, Google Cloud or Azure">
               <Cloud size={14} /> Cloud…
+            </button>
+            <button className="btn" onClick={() => setSyncOpen(true)} title="Sync snippets, bookmarks and connections through Google Drive, Dropbox or OneDrive">
+              <RefreshCw size={14} /> Sync…
             </button>
             <ConnectionPortability onImported={loadConnections} toast={toast} />
             <button className="btn" onClick={loadConnections} disabled={loading} title="Refresh connections">
@@ -428,6 +441,12 @@ export default function ConnectionManager() {
                   <span className={styles.formLabel}>File Path</span>
                   <input className={styles.formInput} placeholder="e.g. C:/data/mydb.db" value={form.filepath} onChange={e => updateField('filepath', e.target.value)} />
                 </label>
+                {form.type === 'sqlite' && (
+                  <label className={styles.formField}>
+                    <span className={styles.formLabel}>Encryption key (SQLCipher)</span>
+                    <input className={styles.formInput} type="password" autoComplete="new-password" placeholder={editingId ? 'Unchanged' : 'Only if the file is encrypted'} value={form.password} onChange={e => updateField('password', e.target.value)} />
+                  </label>
+                )}
               </div>
             ) : (
               <>

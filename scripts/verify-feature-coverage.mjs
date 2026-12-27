@@ -134,7 +134,7 @@ const RULES = {
   'SQL Search / Open Found in Schema Editor': have('src/components/SearchAllModal.jsx', /searchResults/),
   'SQL Search / Result Object Browser': have('src/utils/searchResults.js', /groupByObject/),
   'SQL Search / Result Path Browser': have('src/utils/searchResults.js', /groupByPath/),
-  'SQL Search / Search via Open Connection | Bonjour | Bookmark': decision('X3'),
+  'SQL Search / Search via Open Connection | Bonjour | Bookmark': gate('X3'),
   'SQL Search / Search Filter Constructor': have('src/utils/searchResults.js', /buildFilter/),
 
   /* ── Utility ─────────────────────────────────────────────────────────── */
@@ -144,7 +144,7 @@ const RULES = {
   'Utility / ODBC Import': have('src/components/ImportDataModal.jsx', /export default function ImportDataModal/),
   'Utility / Feedback Dialog via the Help Menu': have('src/components/TopNav.jsx', /setActiveModal\('feedback'\)/),
   'Utility / Import Wizard: Save | Load Mapping': have('src/utils/importMappings.js', /export function saveMapping/),
-  'Utility / SQLCipher Encrypt | Decrypt | Modify': decision('X2'),
+  'Utility / SQLCipher Encrypt | Decrypt | Modify': gate('X2'),
   'Utility / SQLite DB Diagnose | Compact': have('server/routes/admin.js', /integrity_check/),
   'Utility / SQLite DB to Valentina DB Converter': abandon('Z1', Z1),
   'Utility / SSH / SSL Secure Connection': have('server/sshTunnel.js', /openTunnel/),
@@ -153,12 +153,12 @@ const RULES = {
   'Utility / Generate Database Documentation (MSSQL, MYSQL, PostgreSQL, SQLite, ValentinaDB)': have('src/utils/dbDocsGenerate.js', /downloadDbDocs/),
 
   /* ── Productivity ────────────────────────────────────────────────────── */
-  'Productivity: Bookmarks / Add To Bookmarks sub-menu on Bonjour Discovered Items': decision('X3'),
+  'Productivity: Bookmarks / Add To Bookmarks sub-menu on Bonjour Discovered Items': gate('X3'),
   'Productivity: Bookmarks / Add To Bookmarks sub-menu on Live Connection in Schema Editor': have('src/utils/connectionPrefs.js', /export function toggleFavorite/),
   'Productivity: Bookmarks / Auto-sort by Name on Start Page': have('src/utils/connectionPrefs.js', /export function loadFavorites/),
   'Productivity: Bookmarks / Import / Export (Connections)': have('src/components/ConnectionPortability.jsx', /export default function ConnectionPortability/),
-  'Productivity: Bookmarks / Start Page: Discover Localhost Servers Option on Column': decision('X3'),
-  'Productivity: Bookmarks / Synchronize via Cloud (Google Drive, Dropbox)': decision('X4'),
+  'Productivity: Bookmarks / Start Page: Discover Localhost Servers Option on Column': gate('X3'),
+  'Productivity: Bookmarks / Synchronize via Cloud (Google Drive, Dropbox)': gate('X4'),
 
   'Productivity: Tips and Tooltips / Tips on Start Up': have('src/components/Tour.jsx', /export default function Tour/),
   'Productivity: Tips and Tooltips / Tooltips': have('src/components/TopNav.jsx', /title=/),
@@ -171,7 +171,7 @@ const RULES = {
 
   'Productivity: Snippets / Snippets: Associate with Specific Databases': have('src/components/SnippetPicker.jsx', /snippetsFor\(engine/),
   'Productivity: Snippets / Snippets: Display Number of Hidden Snippets': have('src/components/SnippetPicker.jsx', /hidden > 0 &&/),
-  'Productivity: Snippets / Snippets: Synchronize via Cloud (Google Drive, Dropbox)': decision('X4'),
+  'Productivity: Snippets / Snippets: Synchronize via Cloud (Google Drive, Dropbox)': gate('X4'),
 
   'Productivity: Workspaces / Save Open Tabs to Workspace': have('src/utils/workspaces.js', /bbf_sql_tabs_/),
   'Productivity: Workspaces / Save Open Windows to Workspace': have('src/utils/workspaces.js', /bbf_active_tab/),

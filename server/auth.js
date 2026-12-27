@@ -97,6 +97,7 @@ const ADMIN_ROUTES = [
   { methods: 'write', path: /^\/api\/backup\/restore\/?$/i },
   { methods: 'delete', path: /^\/api\/backup\/dumps(\/|$)/i },
   { methods: 'any', path: /^\/api\/audit(\/|$)/i },
+  { methods: 'any', path: /^\/api\/discover(\/|$)/i },   // looks around the server's own network
 ];
 export const needsAdmin = (method, path) => ADMIN_ROUTES.some((r) =>
   (r.methods === 'any' || (r.methods === 'delete' ? method === 'DELETE' : !['GET', 'HEAD', 'OPTIONS'].includes(method))) && r.path.test(path));

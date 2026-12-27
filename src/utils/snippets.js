@@ -339,6 +339,9 @@ function save(list) {
   return list;
 }
 
+/** Replace the whole list, after a sync. */
+export const replaceSnippets = (list) => save(list);
+
 /** Add or replace one. Returns the new list. */
 export function saveSnippet(snippet) {
   if (!snippet?.prefix?.trim()) throw new Error('A snippet needs a prefix to type.');

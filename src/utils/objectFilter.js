@@ -159,6 +159,9 @@ function save(list) {
   return list;
 }
 
+/** Replace the whole list, after a sync. */
+export const replaceBookmarks = (list) => save(list);
+
 /** Add or remove one. Returns the new list. */
 export function toggleBookmark(connectionId, obj) {
   const id = bookmarkId(connectionId, obj?.schema, obj?.name);

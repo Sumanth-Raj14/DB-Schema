@@ -5,6 +5,8 @@ import { encryptSecret, decryptSecret, decryptConnSecrets } from '../crypto.js';
 import { maskOdbcSecret, unmaskOdbcSecret, hasOdbcSecret } from '../drivers/odbc.js';
 import { existsSync } from 'node:fs';
 import { validateInitSql, parseDriverProps } from '../sessionSettings.js';
+import { resolveConnEnv } from '../connEnv.js';
+import { changeSqliteKey, sqliteFileKind } from '../sqliteCipher.js';
 import { checkSsl } from '../sslConfig.js';
 import { buildExport, parseImport, planImport, missingPaths, describePlan } from '../connectionPortability.js';
 import { ddlKind } from '../../src/utils/objectDdl.js';
@@ -49,7 +51,7 @@ router.get('/', (req, res) => {
     // so the UI can show whether a password is set without leaking the secret.
     const rows = db.prepare('SELECT * FROM connections ORDER BY updated_at DESC').all();
     // Never expose stored secrets (db password or SSH credentials) to the client.
-    const connections = rows.map(({ password, ssh_password, ssh_private_key, proxy_password, ...rest }) => {
+    const connections = rows.map(({ password, ssh_password, ssh_private_key, proxy_password, ssl_key_password, aws_secret_access_key, ...rest }) => {
       // An ODBC connection string can carry the password inline (PWD=secret) —
       // return it masked so the UI can still show and edit the rest of it.
       const cs = decryptSecret(rest.connection_string || '');
@@ -59,6 +61,8 @@ router.get('/', (req, res) => {
         hasPassword: !!password,
         hasSshSecret: !!(ssh_password || ssh_private_key),
         hasProxySecret: !!proxy_password,
+        hasSslKeySecret: !!ssl_key_password,
+        hasAwsSecret: !!aws_secret_access_key,
         hasConnectionSecret: hasOdbcSecret(cs),
       };
     });
@@ -266,7 +270,7 @@ router.post('/import', (req, res) => {
       'init_sql', 'keep_alive', 'driver_props',
       'ssl_mode', 'ssl_ca', 'ssl_cert', 'ssl_key', 'ssl_server_name',
     ];
-    const ENCRYPTED = ['password', 'ssh_password', 'ssh_private_key', 'connection_string', 'proxy_password', 'ssl_key_password'];
+    const ENCRYPTED = ['password', 'ssh_password', 'ssh_private_key', 'connection_string', 'proxy_password', 'ssl_key_password', 'aws_secret_access_key'];
 
     let created = 0;
     let overwritten = 0;
@@ -313,6 +317,44 @@ router.delete('/:id', (req, res) => {
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── SQLCipher: is the file encrypted, and encrypt / change key / decrypt ──────
+function sqliteConn(req, res) {
+  const row = getDb().prepare('SELECT * FROM connections WHERE id=?').get(req.params.id);
+  if (!row) { res.status(404).json({ success: false, error: 'Connection not found' }); return null; }
+  if (row.type !== 'sqlite') { res.status(400).json({ success: false, error: 'Encryption is for SQLite files only.' }); return null; }
+  return resolveConnEnv(decryptConnSecrets(row));
+}
+
+router.get('/:id/encryption', (req, res) => {
+  try {
+    const conn = sqliteConn(req, res);
+    if (!conn) return;
+    const kind = sqliteFileKind(conn.filepath);
+    if (kind === 'missing') return res.json({ success: false, error: 'The database file does not exist or is empty.' });
+    res.json({ success: true, encrypted: kind !== 'plain' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+router.post('/:id/encryption', async (req, res) => {
+  try {
+    if (process.env.ALLOW_DB_WRITES !== '1') {
+      return res.status(403).json({ success: false, code: 'READ_ONLY', error: 'This rewrites the database file. Start the server with ALLOW_DB_WRITES=1 to allow it.' });
+    }
+    const conn = sqliteConn(req, res);
+    if (!conn) return;
+    const { newKey = '', confirm } = req.body || {};
+    if (typeof newKey !== 'string') return res.status(400).json({ success: false, error: 'newKey must be text' });
+    if (confirm !== conn.name) return res.status(400).json({ success: false, code: 'CONFIRM_REQUIRED', error: `Type "${conn.name}" to confirm.` });
+    await changeSqliteKey(conn.filepath, conn.password, newKey);
+    getDb().prepare("UPDATE connections SET password=?, updated_at=datetime('now') WHERE id=?").run(encryptSecret(newKey), conn.id);
+    res.json({ success: true, encrypted: !!newKey });
+  } catch (err) {
+    res.json({ success: false, error: err.message });
   }
 });
 
