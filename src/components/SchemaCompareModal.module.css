@@ -1,0 +1,184 @@
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: min(1100px, 92vw); height: 82vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); overflow: hidden;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.45);
+}
+
+/* ── Header ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.spacer { flex: 1; }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm);
+  cursor: pointer; flex: none;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+.mono { font-family: 'Fira Code', monospace; color: var(--text-main); }
+.muted { color: var(--text-muted); }
+.sectionLabel {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.07em; color: var(--text-dim);
+}
+
+/* ── Config row: source ⇄ target → compare ── */
+.config {
+  display: flex; align-items: flex-end; gap: 12px;
+  padding: 12px 14px 14px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+  flex-wrap: wrap;
+}
+.endpoint { display: flex; flex-direction: column; gap: 6px; min-width: 240px; }
+.endpointRow { display: flex; gap: 6px; }
+.connSelect { width: 100%; }
+.dbField { flex: 1; min-width: 0; }
+.schemaSelect { flex: 1; min-width: 0; }
+.swapBtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; margin-bottom: 2px; flex: none;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer;
+}
+.swapBtn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-main); }
+.swapBtn:disabled { opacity: 0.45; cursor: default; }
+
+/* ── Body / states ── */
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  flex: 1; color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
+}
+.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 440px; }
+.errorWrap { padding: 14px; overflow: auto; }
+.errorSide { font-size: 12px; color: var(--tint-red-text); margin-bottom: 8px; }
+
+/* ── Split: diff tree | DDL ── */
+.split { flex: 1; min-height: 0; display: flex; }
+.diffPane {
+  flex: 1; min-width: 0; overflow: auto;
+  padding: 12px 14px; border-right: 1px solid var(--border-color);
+}
+.sqlPane { flex: 1.2; min-width: 0; display: flex; flex-direction: column; padding: 12px 14px; }
+
+.inSync {
+  display: flex; align-items: center; gap: 7px;
+  padding: 10px 12px; margin-bottom: 10px;
+  font-size: 12.5px; color: var(--tint-green-text);
+  border: 1px solid color-mix(in srgb, var(--tint-green-text) 35%, var(--border-color));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tint-green-text) 8%, var(--bg-surface));
+}
+
+.section { margin-bottom: 12px; }
+.sectionHead {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 4px 0 6px;
+}
+.headAdded { color: var(--tint-green-text); }
+.headRemoved { color: var(--tint-red-text); }
+.headChanged { color: var(--tint-orange-text); }
+
+.row, .rowToggle {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 4px 8px; font-size: 12px; text-align: left;
+  border: none; background: transparent; color: var(--text-main);
+  border-radius: var(--radius-sm);
+}
+.rowToggle { cursor: pointer; }
+.rowToggle:hover { background: var(--bg-hover); }
+.rowNote { margin-left: auto; font-size: 11px; color: var(--text-dim); text-align: right; }
+.chevron { color: var(--text-dim); transition: transform 0.12s ease; flex: none; }
+.chevronOpen { transform: rotate(90deg); }
+.tAdded { color: var(--tint-green-text); flex: none; }
+.tRemoved { color: var(--tint-red-text); flex: none; }
+.tChanged { color: var(--tint-orange-text); flex: none; }
+
+.detail {
+  margin: 2px 0 6px 20px; padding-left: 8px;
+  border-left: 1px solid var(--border-color);
+}
+.detailRow {
+  display: flex; align-items: baseline; gap: 7px;
+  padding: 3px 6px; font-size: 11.5px;
+}
+.detailRow .mono { font-size: 11.5px; }
+.detailRow > span:first-child {
+  font-size: 10px; font-weight: 600; min-width: 40px; flex: none;
+  font-family: 'Fira Code', monospace;
+}
+
+.identical { padding: 6px 8px; font-size: 11px; color: var(--text-dim); font-style: italic; }
+
+/* ── DDL pane ── */
+.sqlHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sqlHead :global(.btn) { padding: 5px 10px; font-size: 11.5px; }
+.lineCount { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.destLabel {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 11.5px; color: var(--tint-red-text);
+  margin-bottom: 8px; cursor: pointer; user-select: none;
+}
+.destLabel input { accent-color: var(--tint-red-text); cursor: pointer; }
+.destHidden { color: var(--text-dim); }
+
+.applyResults {
+  max-height: 120px; overflow: auto; margin-bottom: 8px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+.applyRow {
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 8px; font-size: 11px;
+  border-bottom: 1px solid var(--border-color);
+}
+.applyRow:last-child { border-bottom: none; }
+.applySql {
+  font-family: 'Fira Code', monospace; color: var(--text-main);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0;
+}
+.applyErr { color: var(--tint-red-text); flex: none; }
+
+.sql {
+  flex: 1; min-height: 0; overflow: auto; margin: 0;
+  padding: 10px 12px; background: var(--bg-main);
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  color: var(--text-main); font-family: 'Fira Code', monospace; font-size: 11.5px;
+  line-height: 1.6; white-space: pre; tab-size: 2;
+}
+.applyNote { font-size: 10.5px; color: var(--text-dim); margin-top: 7px; }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  .split { flex-direction: column; }
+  .diffPane { border-right: none; border-bottom: 1px solid var(--border-color); }
+}
+
+/* Jump from the diff list to the diagram, tinted by what changed. */
+.showOnDiagram {
+  display: block;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--accent-primary, #b5bc38);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent-primary, #b5bc38) 12%, transparent);
+  color: var(--text-primary, #e8e8e8);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.showOnDiagram:hover { background: color-mix(in srgb, var(--accent-primary, #b5bc38) 22%, transparent); }

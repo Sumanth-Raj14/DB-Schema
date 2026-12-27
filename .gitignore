@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-electron/
+
+# Local databases and app state — these are a user's real data, not source.
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.sqlite
+
+# Secrets: the server generates an encryption key on first run.
+.encryption-key
+*.key
+.env
+.env.local
+
+# Compiled JDBC bridge (rebuild with: npm run jdbc:build)
+server/jdbc/*.class
+
+# A launcher script once looped and produced a 1.7 GB log; never commit it.
+out.txt
+*.log
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Downloaded JDBC driver jars (fetched on demand from Maven Central)
+data/jdbc-drivers/
+
+# Script repository used by the VCS feature (its own git repo)
+data/sql-repo/
+
+# Local tooling and internal company material — this repository is public.
+.claude/
+.rtk/
+.unlazy/
+.unlazy-hook-state.json
+CLAUDE.md
+graphify-out/
+bbf-branding.skill
+bbf-branding-extracted/
+docs/audit/SECURITY.md
+file.png

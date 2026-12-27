@@ -1,0 +1,153 @@
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: 92vw; max-width: 1180px; height: 82vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.spacer { flex: 1; }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm);
+  cursor: pointer; flex: none;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* ── Body ── */
+.body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+
+.mono { font-family: 'Fira Code', monospace; }
+.muted { color: var(--text-muted); }
+
+/* Section headers — uppercase, dim, tracked */
+.sectionLabel {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.07em; color: var(--text-dim); margin-bottom: 6px;
+}
+
+/* ── Config row: source → target → compare ── */
+.config {
+  display: flex; align-items: flex-end; gap: 14px;
+  padding: 14px 14px 16px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+  flex-wrap: wrap;
+}
+.endpoint { display: flex; flex-direction: column; min-width: 220px; }
+.flowArrow { color: var(--text-dim); flex: none; margin-bottom: 8px; }
+
+.srcCard {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 11px; background: var(--bg-panel);
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  color: var(--text-main); font-size: 12.5px;
+}
+.srcName { font-family: 'Fira Code', monospace; }
+.pkLine { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+.pkLine .mono { color: var(--text-main); }
+.pkMissing { display: inline-flex; align-items: center; gap: 4px; color: var(--tint-orange-text); }
+
+.targetFields { display: flex; flex-direction: column; gap: 7px; }
+.targetRow { display: flex; gap: 7px; }
+.targetRow .input { flex: 1; min-width: 0; }
+.config .select { min-width: 220px; }
+
+/* ── Errors / notes ── */
+.errWrap {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px; font-size: 11.5px; color: var(--tint-red-text);
+  background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
+}
+.capNote {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px; font-size: 11.5px; color: var(--tint-orange-text);
+  background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
+}
+
+/* ── Summary counts ── */
+.summary {
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 14px; border-bottom: 1px solid var(--border-color);
+}
+.count {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.cAdded { color: var(--tint-green-text); }
+.cRemoved { color: var(--tint-red-text); }
+.cChanged { color: var(--tint-orange-text); }
+.totals { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* ── Split: diff list | SQL ── */
+.split { flex: 1; min-height: 0; display: flex; }
+.diffPane {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  padding: 12px 14px; border-right: 1px solid var(--border-color);
+}
+.sqlPane { flex: 1.15; min-width: 0; display: flex; flex-direction: column; padding: 12px 14px; }
+
+.diffList {
+  flex: 1; min-height: 0; overflow: auto;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+}
+.diffRow {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 10px; border-bottom: 1px solid var(--border-color);
+  font-size: 11.5px;
+}
+.diffRow:last-child { border-bottom: none; }
+.diffPk { font-family: 'Fira Code', monospace; color: var(--text-main); white-space: nowrap; }
+.diffNote { color: var(--text-dim); font-size: 11px; margin-left: auto; text-align: right; }
+
+/* Type badges — tinted text on neutral surface, never a second filled accent */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--border-color); background: var(--bg-panel);
+  font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--text-muted); min-width: 74px; justify-content: center;
+}
+.bAdded { color: var(--tint-green-text); border-color: color-mix(in srgb, var(--tint-green-text) 45%, var(--border-color)); }
+.bRemoved { color: var(--tint-red-text); border-color: color-mix(in srgb, var(--tint-red-text) 45%, var(--border-color)); }
+.bChanged { color: var(--tint-orange-text); border-color: color-mix(in srgb, var(--tint-orange-text) 45%, var(--border-color)); }
+
+.moreNote { padding: 7px 10px; font-size: 11px; color: var(--text-dim); font-style: italic; }
+
+/* ── SQL preview ── */
+.sqlHead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.sqlHead .btn { padding: 5px 10px; font-size: 11.5px; }
+.sql {
+  flex: 1; min-height: 0; overflow: auto; margin: 0;
+  padding: 10px 12px; background: var(--snippet-bg);
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  color: var(--text-main); font-family: 'Fira Code', monospace; font-size: 11.5px;
+  line-height: 1.6; white-space: pre; tab-size: 2;
+}
+.applyNote { font-size: 10.5px; color: var(--text-dim); margin-top: 7px; }
+
+/* ── Empty / center states ── */
+.center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  flex: 1; height: 100%; color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
+}
+.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 440px; }
+.okIcon { color: var(--tint-green-text); }
+
+.spin { animation: spin 1s linear infinite; }
+
+@media (max-width: 760px) {
+  .split { flex-direction: column; }
+  .diffPane { border-right: none; border-bottom: 1px solid var(--border-color); }
+}

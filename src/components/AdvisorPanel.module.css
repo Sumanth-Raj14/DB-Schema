@@ -1,0 +1,71 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-color);
+  overflow: hidden;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+.headerIcon { color: var(--accent-primary); }
+.headerTitle { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.counts { margin-left: auto; display: flex; gap: 8px; font-size: 11px; }
+.warn { color: var(--accent-orange); }
+.info { color: var(--accent-blue); }
+
+.list { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.card {
+  border: 1px solid var(--border-color);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  background: var(--bg-surface);
+}
+.cardWarn { border-left-color: var(--accent-orange); }
+.cardInfo { border-left-color: var(--accent-blue); }
+.cardHead { display: flex; align-items: flex-start; gap: 7px; }
+.warnIcon { color: var(--accent-orange); flex-shrink: 0; margin-top: 2px; }
+.infoIcon { color: var(--accent-blue); flex-shrink: 0; margin-top: 2px; }
+.cardTitle { font-size: 12.5px; font-weight: 600; color: var(--text-main); line-height: 1.35; }
+.cardDetail { font-size: 11.5px; color: var(--text-muted); margin: 5px 0 0; line-height: 1.45; }
+.sqlRow { display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; }
+.sql {
+  flex: 1;
+  font-family: 'Fira Code', monospace;
+  font-size: 10.5px;
+  color: var(--text-main);
+  background: var(--snippet-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.copyBtn {
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px;
+  background: var(--bg-main); border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  color: var(--text-muted); cursor: pointer;
+}
+.copyBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+.clean {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 24px; text-align: center;
+  color: var(--text-main); font-size: 13px;
+}
+.cleanIcon { color: var(--accent-green); }
+.cleanSub { font-size: 11.5px; color: var(--text-dim); max-width: 240px; }
+
+.applyConfirm { background: var(--accent-orange) !important; border-color: var(--accent-orange) !important; color: #fff !important; }

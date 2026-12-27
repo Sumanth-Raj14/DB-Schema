@@ -1,0 +1,339 @@
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
+
+:root,
+[data-theme="dark"] {
+  --bg-main: #0d1117;
+  --bg-panel: #161b24;
+  --bg-surface: #1d2536;
+  --bg-hover: #21293a;
+  --bg-raised: #283040;
+  
+  --border-color: #2b3548;
+  --border-light: #334155;
+  
+  --text-main: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  
+  --accent-blue: #3b82f6;
+  --accent-green: #10b981;
+  --accent-orange: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-purple: #8b5cf6;
+
+  /* Blackbox Factories brand */
+  --brand-lime: #b5bc38;
+  --brand-lime-hover: #c8cf48;
+  --brand-orange: #dc6621;
+  --brand-orange-hover: #e87a3a;
+  --accent-primary: var(--brand-lime);
+  --on-primary: #0d1117;          /* dark text reads on lime */
+
+  --scrollbar-track: var(--bg-main);
+  --scrollbar-thumb: #334155;
+  --scrollbar-thumb-hover: #475569;
+
+  /* Elevation + shape scale */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.35);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,0.5);
+  --ring: 0 0 0 3px rgba(181, 188, 56, 0.28);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --toast-info: rgba(29, 78, 216, 0.92);
+  --toast-success: rgba(5, 150, 105, 0.92);
+  --toast-error: rgba(185, 28, 28, 0.92);
+  --toast-warn: rgba(180, 83, 9, 0.92);
+
+  --snippet-bg: #0f172a;
+  --input-bg: #0d1117;
+  --bg-deep: var(--bg-main);
+  --text-base: var(--text-main);
+  --text-heading: var(--text-main);
+  --primary-color: var(--accent-primary);
+
+  /* Quiet-button tints: colored text on neutral surface, never filled */
+  --tint-green-text: #34d399;
+  --tint-blue-text: #7ab3f7;
+  --tint-orange-text: #f0a35e;
+  --tint-red-text: #f87171;
+  --label-tracking: 0.08em;
+}
+
+[data-theme="light"] {
+  --bg-main: #f8fafc;
+  --bg-panel: #ffffff;
+  --bg-surface: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-raised: #cbd5e1;
+  
+  --border-color: #d1d5db;
+  --border-light: #e5e7eb;
+  
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --text-dim: #94a3b8;
+  
+  --accent-blue: #2563eb;
+  --accent-green: #059669;
+  --accent-orange: #d97706;
+  --accent-red: #dc2626;
+  --accent-purple: #7c3aed;
+
+  /* Blackbox Factories brand (darkened for contrast on light surfaces) */
+  --brand-lime: #6f7519;
+  --brand-lime-hover: #5c6113;
+  --brand-orange: #c9551a;
+  --brand-orange-hover: #b04711;
+  --accent-primary: var(--brand-lime);
+  --on-primary: #ffffff;
+
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+
+  --toast-info: rgba(37, 99, 235, 0.92);
+  --toast-success: rgba(5, 150, 105, 0.92);
+  --toast-error: rgba(220, 38, 38, 0.92);
+  --toast-warn: rgba(217, 119, 6, 0.92);
+
+  --snippet-bg: #ffffff;
+  --input-bg: #ffffff;
+  --bg-deep: #f1f5f9;
+  --text-base: var(--text-main);
+  --text-heading: var(--text-main);
+  --primary-color: var(--accent-primary);
+
+  --tint-green-text: #047857;
+  --tint-blue-text: #1d4ed8;
+  --tint-orange-text: #b4530a;
+  --tint-red-text: #b91c1c;
+  --label-tracking: 0.08em;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  line-height: 1.5;
+  overflow: hidden; /* App deals with its own scrolling */
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+/* Global Utilities */
+.mono {
+  font-family: 'Fira Code', monospace;
+}
+
+.btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 7px 15px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease),
+              box-shadow 0.18s var(--ease), transform 0.06s var(--ease);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-light);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.btn-primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+.btn-primary:hover {
+  background: var(--brand-lime-hover);
+  border-color: var(--brand-lime-hover);
+  box-shadow: 0 2px 12px rgba(181, 188, 56, 0.32);
+}
+
+/* Success reads as a quiet confirmation, not a second filled accent */
+.btn-success {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--tint-green-text);
+}
+.btn-success:hover {
+  background: var(--bg-hover);
+  border-color: var(--tint-green-text);
+}
+
+/* Ghost: chrome-level utilities (toolbars, panel headers) */
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.btn-ghost:hover {
+  background: var(--bg-hover);
+  border-color: transparent;
+  color: var(--text-main);
+}
+
+.btn-danger {
+  background: var(--accent-red);
+  border-color: var(--accent-red);
+  color: #fff;
+}
+.btn-danger:hover {
+  background: #dc2626;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+}
+
+.input, .select {
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  padding: 7px 11px;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.input:hover, .select:hover {
+  border-color: var(--border-light);
+}
+
+.input:focus, .select:focus {
+  border-color: var(--accent-primary);
+  box-shadow: var(--ring);
+}
+
+/* Animations Container */
+.anime-slide-up {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+/* ── Toast Notifications ── */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  animation: toastIn 0.3s ease-out;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toast-icon {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.toast-info {
+  background: var(--toast-info);
+  border: 1px solid rgba(59, 130, 246, 0.5);
+}
+
+.toast-success {
+  background: var(--toast-success);
+  border: 1px solid rgba(16, 185, 129, 0.5);
+}
+
+.toast-error {
+  background: var(--toast-error);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.toast-warn {
+  background: var(--toast-warn);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Additional button variants ──
+   One filled accent per screen (.btn-primary). These legacy color variants
+   are deliberately quiet: neutral surface, tinted text, tinted border on hover.
+   Filled red survives only behind .btn-danger for destructive confirms. */
+.btn-g {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--tint-green-text);
+}
+.btn-g:hover { background: var(--bg-hover); border-color: var(--tint-green-text); }
+
+.btn-b {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--tint-blue-text);
+}
+.btn-b:hover { background: var(--bg-hover); border-color: var(--tint-blue-text); }
+
+.btn-y {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--tint-orange-text);
+}
+.btn-y:hover { background: var(--bg-hover); border-color: var(--tint-orange-text); }
+
+.btn-r {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+  color: var(--tint-red-text);
+}
+.btn-r:hover { background: var(--bg-hover); border-color: var(--tint-red-text); }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

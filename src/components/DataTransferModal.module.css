@@ -1,0 +1,116 @@
+/* DataTransferModal — copy rows from a source table to a target table on any
+   connection. Chrome mirrors DataModal.module.css: CSS vars only, one lime
+   accent (the primary Transfer button), both themes. */
+
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: 92vw; max-width: 680px; max-height: 88vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
+  flex: none;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* ── Body ── */
+.body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
+.section { margin-bottom: 16px; }
+.section:last-child { margin-bottom: 0; }
+.sectionLabel {
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-dim); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+}
+.stepNum {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bg-raised); color: var(--text-muted); font-size: 9px; font-weight: 700; letter-spacing: 0;
+}
+
+/* Source card (read-only) */
+.srcCard {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; background: var(--bg-surface);
+  border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  font-size: 12px; color: var(--text-main);
+}
+.srcMeta { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* Field rows */
+.fieldGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.fieldLabel { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+.select, .input {
+  width: 100%;
+  background: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-main);
+  border-radius: var(--radius-sm); padding: 6px 9px; font-size: 12px; outline: none;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.select { cursor: pointer; }
+.select:focus, .input:focus { border-color: var(--accent-primary); box-shadow: var(--ring); }
+.select:disabled, .input:disabled { opacity: 0.55; cursor: not-allowed; }
+.loadingRow { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-dim); padding: 2px 0; }
+
+/* ── Column mapping ── */
+.mapGrid { display: flex; flex-direction: column; gap: 6px; }
+.mapRow { display: grid; grid-template-columns: 1fr 22px 1fr; align-items: center; gap: 8px; }
+.mapSource {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 12px; color: var(--text-main);
+}
+.mapColName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapType { font-size: 10px; color: var(--text-dim); font-family: 'Fira Code', monospace; }
+.pkIcon { color: var(--accent-primary); flex: none; }
+.arrow { color: var(--text-dim); display: inline-flex; justify-content: center; }
+.selectSkip { color: var(--text-dim); }
+
+/* ── Options ── */
+.optsRow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.check {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none;
+}
+.check input { accent-color: var(--accent-primary); cursor: pointer; }
+.warnText { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--tint-orange-text); }
+.limitField { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
+.limitInput { width: 120px; }
+
+/* ── Result ── */
+.result {
+  display: flex; flex-direction: column; gap: 8px; align-items: center;
+  padding: 20px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  background: var(--bg-surface); text-align: center;
+}
+.okIcon { color: var(--tint-green-text); }
+.errIcon { color: var(--tint-red-text); }
+.resultBig { font-size: 24px; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.resultSub { font-size: 12px; color: var(--text-muted); }
+.resultErr { font-size: 12px; color: var(--tint-red-text); font-family: 'Fira Code', monospace; margin-top: 4px; }
+
+/* ── Footer ── */
+.footer {
+  display: flex; align-items: center; gap: 8px; justify-content: flex-end;
+  padding: 9px 12px; border-top: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.footInfo { margin-right: auto; font-size: 11px; color: var(--text-dim); }
+
+.hint { font-size: 11.5px; color: var(--text-dim); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

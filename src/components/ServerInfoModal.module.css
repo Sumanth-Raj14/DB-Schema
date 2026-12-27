@@ -1,0 +1,48 @@
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.modal {
+  width: min(1000px, 96vw); height: min(640px, 92vh);
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+.header {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.spacer { flex: 1; }
+.tabs { display: flex; gap: 3px; margin-left: 8px; flex-wrap: wrap; }
+.tab {
+  padding: 3px 9px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--text-dim); background: transparent; border: 1px solid transparent;
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.tab:hover { background: var(--bg-hover); color: var(--text-main); }
+.tabOn { color: var(--text-main); background: var(--bg-panel); border-color: var(--accent-primary); }
+.tool { padding: 5px 8px; }
+.iconBtn {
+  display: inline-flex; padding: 5px; color: var(--text-muted);
+  background: transparent; border: none; border-radius: var(--radius-sm); cursor: pointer;
+}
+.iconBtn:hover { color: var(--text-main); background: var(--bg-hover); }
+.body { flex: 1; min-height: 0; overflow: auto; }
+.center { display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; color: var(--text-dim); font-size: 13px; }
+.table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12px; }
+.table th {
+  position: sticky; top: 0; z-index: 1; text-align: left; white-space: nowrap;
+  padding: 7px 10px; background: var(--bg-surface); color: var(--text-dim);
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+}
+.table td {
+  padding: 6px 10px; color: var(--text-main); border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+  max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.table tr:hover td { background: var(--bg-hover); }
+.spin { animation: srvspin 1s linear infinite; }
+@keyframes srvspin { to { transform: rotate(360deg); } }

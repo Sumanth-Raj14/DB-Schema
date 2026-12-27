@@ -1,0 +1,25 @@
+import process from 'node:process'
+import pkg from './package.json' with { type: 'json' }
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  // Relative asset URLs. The default ('/') emits <script src="/assets/...">,
+  // which Electron's packaged build loads over file:// — where a leading slash
+  // means the FILESYSTEM ROOT, not the app folder. The window came up blank.
+  base: './',
+  // The app version, from package.json, so a bug report can state which build
+  // it came from. Stringified because define does a raw text substitution.
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/api': {
+        // Overridable so a throwaway API (a test store, a scratch database) can be
+        // pointed at without editing this file.
+        target: process.env.API_TARGET || 'http://localhost:3042',
+        changeOrigin: true,
+      },
+    },
+  },
+})

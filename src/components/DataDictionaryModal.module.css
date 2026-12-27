@@ -1,0 +1,116 @@
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: color-mix(in srgb, var(--bg-main) 60%, transparent);
+  backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: 860px; max-width: 94vw; height: 78vh; max-height: 640px;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); overflow: hidden;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--bg-main) 70%, transparent);
+}
+
+.header {
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  padding: 11px 14px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.title { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--text-main); }
+.title svg { color: var(--accent-primary); }
+.closeBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
+}
+.closeBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+.body { flex: 1; display: flex; min-height: 0; }
+
+/* ── Left rail ─────────────────────────────────────────────────────────── */
+.rail {
+  width: 240px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0;
+  border-right: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.searchWrap { position: relative; padding: 8px; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+.searchIcon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; }
+.search {
+  width: 100%; background: var(--bg-main); border: 1px solid var(--border-color); color: var(--text-main);
+  border-radius: var(--radius-sm); padding: 5px 8px 5px 26px; font-size: 12px; outline: none;
+}
+.search:focus { border-color: var(--accent-primary); }
+.search::placeholder { color: var(--text-dim); }
+
+.tableList { flex: 1; overflow-y: auto; padding: 4px; }
+.noMatch { padding: 12px 10px; font-size: 12px; color: var(--text-dim); }
+.tableRow {
+  display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+  padding: 5px 8px; background: transparent; border: none; border-radius: var(--radius-sm);
+  color: var(--text-main); font-size: 12px; cursor: pointer;
+}
+.tableRow:hover { background: var(--bg-hover); }
+.tableRowActive { background: color-mix(in srgb, var(--accent-primary) 14%, transparent); }
+.tableRowActive:hover { background: color-mix(in srgb, var(--accent-primary) 18%, transparent); }
+.kindIcon { color: var(--text-dim); flex-shrink: 0; }
+.tableName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colCount { font-size: 10.5px; color: var(--text-dim); flex-shrink: 0; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-primary); flex-shrink: 0; }
+
+/* ── Right detail ──────────────────────────────────────────────────────── */
+.detail { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 16px; overflow-y: auto; }
+.detailHead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.detailName { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.detailMeta { font-size: 11px; color: var(--text-dim); }
+
+.fieldLabel {
+  display: block; font-size: 10.5px; color: var(--text-muted);
+  margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em;
+}
+.tableDesc {
+  width: 100%; resize: vertical; margin-bottom: 14px;
+  background: var(--bg-main); border: 1px solid var(--border-color); color: var(--text-main);
+  border-radius: var(--radius-sm); padding: 7px 10px; font-size: 12.5px; line-height: 1.45;
+  font-family: inherit; outline: none;
+}
+.tableDesc:focus { border-color: var(--accent-primary); }
+.tableDesc::placeholder { color: var(--text-dim); }
+
+.grid { display: flex; flex-direction: column; gap: 3px; }
+.gridRow { display: flex; align-items: center; gap: 8px; }
+.colName {
+  flex: 0 0 150px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; color: var(--text-main);
+}
+.colType {
+  flex: 0 0 110px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'Fira Code', monospace; font-size: 10.5px; color: var(--text-dim);
+}
+.colDesc {
+  flex: 1; min-width: 0;
+  background: var(--bg-main); border: 1px solid var(--border-color); color: var(--text-main);
+  border-radius: var(--radius-sm); padding: 4px 8px; font-size: 12px; outline: none;
+}
+.colDesc:focus { border-color: var(--accent-primary); }
+.colDesc::placeholder { color: var(--text-dim); }
+
+/* "local" tag: effective value lives in the browser overlay, not the DB. */
+.localTag {
+  flex-shrink: 0; margin-left: 6px; padding: 0 4px;
+  font-size: 9.5px; line-height: 14px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text-dim); border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+}
+
+/* ── Footer / empty ────────────────────────────────────────────────────── */
+.footer {
+  display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-shrink: 0;
+  padding: 10px 14px; border-top: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.status { font-size: 11.5px; color: var(--text-muted); margin-right: auto; }
+.spin { animation: ddspin 1s linear infinite; }
+@keyframes ddspin { to { transform: rotate(360deg); } }
+
+.empty {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--text-muted); font-size: 13px;
+}
+.empty svg { color: var(--text-dim); }
+.emptyHint { font-size: 11.5px; color: var(--text-dim); }

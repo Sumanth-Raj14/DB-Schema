@@ -1,0 +1,166 @@
+.root {
+  height: 100%; overflow: auto;
+  padding: 14px 16px 24px;
+  background: var(--bg-main);
+}
+
+/* ── Section headers ── */
+.sectionHead { display: flex; align-items: center; gap: 7px; margin: 4px 0 10px; }
+.sectionGap { margin-top: 26px; }
+.sectionIcon { color: var(--accent-primary); flex: none; }
+.sectionTitle {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--text-dim);
+}
+.liveNote { font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+
+/* ── Health tiles ── */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.tile {
+  min-width: 0;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 10px 12px;
+}
+.tileLabel {
+  font-size: 9.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.07em; color: var(--text-dim);
+}
+.tileValue {
+  margin-top: 2px;
+  font-size: 22px; font-weight: 700; line-height: 1.25;
+  color: var(--text-main); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tileSub { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.spark { display: block; width: 100%; height: 28px; margin-top: 6px; }
+.sparkLine { fill: none; stroke: var(--accent-primary); stroke-width: 1.5; }
+
+.versionLine { margin-top: 8px; font-size: 10.5px; color: var(--text-dim); }
+.unsupported { padding: 4px 0 2px; font-size: 12px; color: var(--text-dim); }
+.loadingLine { padding: 4px 0 2px; font-size: 11.5px; color: var(--text-dim); }
+.healthErr { padding: 4px 0 2px; font-size: 11.5px; color: var(--tint-red-text); }
+.staleNote { margin-top: 6px; font-size: 10.5px; color: var(--tint-orange-text); }
+
+/* ── Maintenance ── */
+.maintCard {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  margin-top: 12px; padding: 8px 12px;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+.maintLabel {
+  margin-right: 3px;
+  font-size: 9.5px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.07em; color: var(--text-dim);
+}
+.maintSelect { max-width: 240px; height: 26px; padding: 0 6px; font-size: 11.5px; }
+.maintBtn { display: inline-flex; align-items: center; gap: 5px; }
+.maintBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.maintDetail { margin-top: 6px; font-size: 10.5px; color: var(--text-muted); word-break: break-word; }
+.maintNotice { margin-top: 6px; font-size: 11px; color: var(--tint-blue-text); word-break: break-word; }
+.maintErr { margin-top: 6px; font-size: 11px; color: var(--tint-red-text); word-break: break-word; }
+
+/* ── Pinned panels ── */
+.panelsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.panel {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+.panelHead {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 7px 6px 11px;
+  border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.panelTitle {
+  flex: 1; min-width: 0;
+  font-size: 12px; font-weight: 600; color: var(--text-main);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.refreshBadge {
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  padding: 1px 6px; border: 1px solid var(--border-color); border-radius: 999px;
+  font-size: 9.5px; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.staleTag {
+  flex: none;
+  font-size: 9px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--tint-orange-text);
+}
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; flex: none;
+  background: transparent; border: none; border-radius: var(--radius-sm);
+  color: var(--text-muted); cursor: pointer;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+.spin { animation: dashSpin 1s linear infinite; }
+@keyframes dashSpin { to { transform: rotate(360deg); } }
+
+.panelErr {
+  padding: 5px 11px;
+  font-size: 11px; color: var(--tint-red-text);
+  background: color-mix(in srgb, var(--tint-red-text) 7%, transparent);
+  border-bottom: 1px solid var(--border-color);
+  word-break: break-word;
+}
+.panelBody { display: flex; flex-direction: column; min-height: 200px; }
+.panelEmpty {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  min-height: 180px; font-size: 12px; color: var(--text-dim);
+}
+
+/* Big-number stat (≤1 row, single numeric column) */
+.statWrap {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; min-height: 180px;
+}
+.statNum {
+  font-size: 40px; font-weight: 700; color: var(--text-main);
+  font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.statLabel {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.07em; color: var(--text-dim);
+}
+
+/* ── Add panel ── */
+.addCard {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 160px;
+  background: transparent; border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md); color: var(--text-muted);
+  font-size: 12px; cursor: pointer;
+}
+.addCard:hover { border-color: var(--accent-primary); color: var(--text-main); background: var(--bg-hover); }
+
+.formCard {
+  display: flex; flex-direction: column; gap: 9px;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 12px;
+}
+.formTitle { font-size: 12px; font-weight: 600; color: var(--text-main); }
+.formLabel {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--text-dim);
+}
+.formInput { width: 100%; min-width: 0; }
+.formRow { display: grid; grid-template-columns: 1fr 1fr 1fr 84px; gap: 8px; }
+.numInput { font-variant-numeric: tabular-nums; }
+.sqlInput {
+  width: 100%; min-height: 64px; resize: vertical;
+  font-family: 'Fira Code', monospace; font-size: 11.5px; line-height: 1.5;
+}
+.formActions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ── Empty state ── */
+.empty {
+  display: flex; flex-direction: column; align-items: center; gap: 9px;
+  padding: 30px 20px;
+  border: 1px dashed var(--border-color); border-radius: var(--radius-md);
+  color: var(--text-dim); font-size: 12.5px; text-align: center;
+}
+.emptyHint { font-size: 11px; color: var(--text-muted); }

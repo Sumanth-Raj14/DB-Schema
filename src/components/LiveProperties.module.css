@@ -1,0 +1,74 @@
+/* LiveProperties — the Database lane's properties rail.
+   Geometry mirrors the PLC properties panel so the two lanes read alike. */
+
+.panel {
+  width: 270px; flex: none;
+  display: flex; flex-direction: column; min-height: 0;
+  border-left: 1px solid var(--border-color);
+  background: var(--bg-panel);
+}
+
+.head {
+  padding: 10px 12px 8px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--text-dim);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 6px;
+  padding: 24px 18px; text-align: center; color: var(--text-dim);
+}
+.emptyTitle { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.emptyText { margin: 0; font-size: 11px; line-height: 1.5; }
+
+.body { flex: 1; overflow-y: auto; padding: 12px; }
+
+.titleRow { display: flex; align-items: center; gap: 6px; }
+.titleIcon { color: var(--accent-primary); flex: none; }
+.title {
+  font-size: 13px; font-weight: 600; color: var(--text-main);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.subtitle { margin: 2px 0 4px 19px; font-size: 10.5px; color: var(--text-dim); }
+
+.section {
+  margin: 14px 0 6px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-dim);
+  border-bottom: 1px solid var(--border-color); padding-bottom: 4px;
+}
+
+.row {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 4px 0; font-size: 11.5px;
+}
+.label { flex: none; width: 92px; color: var(--text-dim); }
+.value { flex: 1; min-width: 0; color: var(--text-main); word-break: break-word; }
+.value code {
+  font-family: 'Fira Code', monospace; font-size: 11px;
+  color: var(--accent-primary);
+}
+
+.flags { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; }
+.flag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 6px; border-radius: 3px;
+  background: var(--bg-raised); color: var(--text-muted);
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+}
+.flagPk { color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 16%, transparent); }
+.flagFk { color: var(--accent-blue); background: color-mix(in srgb, var(--accent-blue) 16%, transparent); }
+
+.link {
+  padding: 0; border: 0; background: none;
+  color: var(--accent-blue); font-size: 11.5px; cursor: pointer;
+  font-family: 'Fira Code', monospace;
+}
+.link:hover { text-decoration: underline; }
+
+.dim { color: var(--text-dim); font-size: 11px; }
+.warn { color: var(--accent-orange); }
+.danger { color: var(--accent-red); font-weight: 600; }
+.comment { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--text-muted); }

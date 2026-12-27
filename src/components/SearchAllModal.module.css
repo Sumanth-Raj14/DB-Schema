@@ -1,0 +1,127 @@
+/* SearchAllModal — mirrors the SessionMonitor modal idiom. One filled accent
+   only (.btn-primary Search); everything else is neutral chrome. */
+
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: 90vw; max-width: 1120px; height: 78vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.spacer { flex: 1; }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
+  flex: none;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* ── Search bar ── */
+.searchBar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.field { flex: 1; }
+.searchBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ── Results summary line ── */
+.resultHead {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px;
+  padding: 8px 12px; border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+}
+.resultCount { color: var(--text-main); font-weight: 600; }
+.resultMeta { color: var(--text-muted); }
+.resultNote { color: var(--tint-orange-text); font-size: 11.5px; }
+
+/* ── Error banner (matches SessionMonitor) ── */
+.errWrap {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px; font-size: 11.5px; color: var(--tint-red-text);
+  background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
+}
+
+/* ── Body ── */
+.body { flex: 1; min-height: 0; overflow: auto; padding: 0; }
+.center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  height: 100%; color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
+}
+.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 380px; }
+.muted { color: var(--text-muted); }
+.nullTag { color: var(--text-dim); font-style: italic; font-size: 11px; }
+
+/* ── Match sections ── */
+.sections { display: flex; flex-direction: column; }
+.section { border-bottom: 1px solid var(--border-color); }
+.sectionHead {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; background: var(--bg-surface);
+}
+.sectionHead:hover { background: var(--bg-hover); }
+.toggle {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+  background: transparent; border: none; cursor: pointer; text-align: left; padding: 3px 0;
+  color: var(--text-main);
+}
+.chevron { color: var(--text-muted); flex: none; transition: transform 0.15s var(--ease); }
+.chevronOpen { transform: rotate(90deg); }
+.secTitle { font-family: 'Fira Code', monospace; font-size: 12.5px; font-weight: 600; color: var(--text-main); flex: none; }
+.secCount {
+  font-size: 10px; font-weight: 600; color: var(--text-muted);
+  padding: 1px 7px; border: 1px solid var(--border-color); border-radius: 999px;
+  background: var(--bg-panel); white-space: nowrap; flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.secCols {
+  font-size: 11px; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.openBtn { padding: 4px 10px !important; font-size: 11.5px !important; flex: none; }
+
+.emptyRows { padding: 10px 14px; font-size: 11.5px; color: var(--text-dim); font-style: italic; }
+
+/* ── Result table (matches SessionMonitor table styling) ── */
+.tableWrap { overflow: auto; max-height: 320px; border-top: 1px solid var(--border-color); }
+.table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.table thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--bg-surface);
+  text-align: left; white-space: nowrap;
+  border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+  padding: 7px 10px;
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-dim);
+}
+.table thead th:last-child { border-right: none; }
+.table td {
+  padding: 5px 10px; border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+  color: var(--text-main); vertical-align: top;
+  font-family: 'Fira Code', monospace; font-size: 12px;
+  max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.table td:last-child { border-right: none; }
+.table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-surface) 45%, transparent); }
+.table tbody tr:hover td { background: var(--bg-hover); }
+
+/* Highlighted search hit — tinted, never a second filled accent */
+.hit {
+  background: color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  padding: 0 1px;
+}
+
+.spin { animation: spin 1s linear infinite; }

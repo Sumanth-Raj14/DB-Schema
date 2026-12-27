@@ -1,0 +1,474 @@
+# Valentina Studio feature list, as supplied by the owner, verbatim.
+# One feature per line. '##' is a section heading, '#' a comment.
+# The edition/version columns from the source table are dropped; only the
+# feature name matters for coverage.
+#
+# verify-feature-coverage.mjs reads THIS file. Every line must be classified in
+# that script. An unclassified line is a failing check, not a silent omission.
+
+## Database Continuous Integration
+Schema Snapshot
+Source Control
+SQLDIFF
+
+## Database Dump / Load
+Create / Load Dump (DuckDB)
+Create / Load Dump (MS SQL Server)
+Create / Load Dump (MySQL)
+Create / Load Dump (PostgreSQL)
+Create / Load Dump (SQLite)
+Create / Load Dump (ValentinaDB)
+Dump List Filter
+
+## Error Look Up
+MS SQL Server
+ValentinaDB
+
+## SQL Search
+Advanced Pattern Matching
+Open Found in Schema Editor
+Result Object Browser
+Result Path Browser
+Search via Open Connection | Bonjour | Bookmark
+Search Filter Constructor
+
+## Utility
+CLI Print Reports via Terminal or Script
+Data Transfer
+Data Transfer Records in Batches
+ODBC Import
+Feedback Dialog via the Help Menu
+Import Wizard: Save | Load Mapping
+SQLCipher Encrypt | Decrypt | Modify
+SQLite DB Diagnose | Compact
+SQLite DB to Valentina DB Converter
+SSH / SSL Secure Connection
+ValentinaDB Diagnose | Clone | Compact | Defragment
+Virtual Links
+Generate Database Documentation (MSSQL, MYSQL, PostgreSQL, SQLite, ValentinaDB)
+
+## Productivity: Bookmarks
+Add To Bookmarks sub-menu on Bonjour Discovered Items
+Add To Bookmarks sub-menu on Live Connection in Schema Editor
+Auto-sort by Name on Start Page
+Import / Export (Connections)
+Start Page: Discover Localhost Servers Option on Column
+Synchronize via Cloud (Google Drive, Dropbox)
+
+## Productivity: Tips and Tooltips
+Tips on Start Up
+Tooltips
+Tooltips: Styled for Links
+Tooltips: Warn about broken ObjectPtr-links (ValentinaDB)
+
+## Productivity: Keyboard
+Keyboard Shortcuts
+Keyboard Shortcuts Sets / Warnings
+Prefs: Enable | Disable Examples
+
+## Productivity: Snippets
+Snippets: Associate with Specific Databases
+Snippets: Display Number of Hidden Snippets
+Snippets: Synchronize via Cloud (Google Drive, Dropbox)
+
+## Productivity: Workspaces
+Save Bookmarks to Workspace
+Save Open Tabs to Workspace
+Save Open Windows to Workspace
+Save Recent Databases to Workspace
+Save Recent SQL Queries to Workspace
+Save SQL Snippets to Workspace
+
+## Productivity: Other
+UI Toolbar | Tabs | Property Inspectors
+Contextual Menus
+macOS Dark Theme
+
+## Productivity: Localization
+French
+German
+Italian
+Japanese
+Korean
+Polish
+Russian
+Spanish
+Ukrainian
+
+## Server Management: Microsoft SQL Server
+Administration: Microsoft SQL Server
+Disconnect User
+Edit Server Parameters
+Field Type: RowVersion
+Preferences: NO_BROWSETABLE option
+SQL Editor: Edit the result records
+SQL Server Add | Drop | Alter User
+SQL Server State
+View Logs
+
+## Server Management: MySQL
+Administration: MySQL
+Disconnect User
+Edit Server Parameters
+Filter-out command DELIMITER delim
+MySQL Add | Drop | Alter User
+MySQL Server State
+View Logs
+
+## Server Management: MariaDB
+Administration: MariaDB
+MariaDB Server (Connect via MySQL)
+MariaDB Keywords (52)
+
+## Server Management: MongoDB
+Administration: MongoDB (manage users, databases, etc)
+MongoDB Schema Editor
+Command Editor (similar to SQL Editor)
+Command Editor Templates (Basic)
+Command Editor Templates (Aggregation, Query and Write Operation)
+Collection Editor (Data Editor)
+Collection Editor (Data Editor) - Restore Last Selected View Mode (List or Columns)
+MongoDB Diagramming
+
+## Server Management: PostgreSQL
+Administration: PostgreSQL
+PostgreSQL Add | Drop | Alter User
+PostgreSQL Server State
+Disconnect User
+Edit Server Parameters
+View Logs
+Notification Channels in Schema Editor
+Domains in Schema Editor
+User Defined Type (UDT) in Schema Editor
+Use pg_dump binaries, Auto-Update pg_dump binaries
+Edit RESULT of VIEW for PostgreSQL
+Edit category property (FUNCTION or PROCEDURE)
+Display readable function arguments in DROP confirmation dialog
+Extended SSL Parameters in Connect Dialog
+Display Default paths to SSL keys
+Method Fields (generated columns) Support (added in PostgreSQL 12)
+Identity Fields Support
+SQL Editor: Typing $$ adds another pair $$, to support dollar-quoted-literals of PostgreSQL
+
+## Server Management: ValentinaDB Server
+Administration: ValentinaDB Server
+ValentinaDB Server Add | Drop | Alter User
+Valentina Server State
+Valentina Server State Live Mode Tab
+Display App_Name in Connections List
+Disconnect User (ValentinaDB)
+Edit Server Parameters (ValentinaDB)
+Browse | Remove | Observe (TAIL) Server Log
+View | Register | Unregister Database
+View | Register | Unregister Project
+Notification Channels (Schema Editor, ValentinaDB)
+Manage Valentina Server License, Status
+Backup list display from Valentina Server
+Backup Drop from Valentina Server
+Backup Restore to Valentina Server
+
+## Server Management: Valentina DuckDB Server
+Administration: DuckDB Server
+Backup list display from Valentina DuckDB Server
+Backup Drop from Valentina DuckDB Server
+Backup Restore to Valentina DuckDB Server
+Blocksize Parameter Option
+Display App_Name in Connections List (DuckDB Server)
+Storage Version Parameter Option
+
+## Server Management: Valentina SQLite Server
+Administration: SQLite Server
+SQLite Server Add | Drop | Alter User
+Display App_Name in Connections List (SQLite Server)
+
+## Server Management: Server Utility
+Display, edit properties of Valentina Server INI file
+
+## SQL Editor
+Artificial Intelligence with Studio AI in SQL Editor
+Auto-complete objects and types
+Auto-complete table aliases
+Auto-complete list of fields, list of bindings
+Auto-complete REGEX style
+Auto-complete Smart Suggestions include keywords of lower priority
+Auto-complete Smart Suggestions suggests fields for SELECT tblAlias. FROM TBL tblAlias
+Auto-complete Smart Suggestions with Lamp icon
+Auto-complete Smart Suggestions for SET within an INSERT
+Auto-refresh schema if SQL Editor executes some DDL command (CREATE/DROP/ALTER)
+Cancel long query execution
+Choose Shown Columns dialog
+Copy Snippet Code to Editor and Execute
+Cursors, multiple. Insert or modify text in several lines or positions at once
+Default Schema Menu: MySQL
+Default Schema Menu: MS SQL Server
+Drag | Drop Multiple SQL Objects with Selector Panel
+Edit RESULT of VIEW for PostgreSQL, MySQL, ValentinaDB and SQLite
+Edit Query Result, then Update Records
+Enable | Disable Unresolved Line Indents on Import
+Execute (only) Selected SQL Code
+Expanded Command Keys for Recent | Tabs | Duplicating
+Export to Excel XLSX with Images
+Find | Replace in Selection Option
+Format SQL using SQLGlot + Preferences
+Format SQL using sqlparse + Preferences
+Format: SQL All | Selected
+From Code Quotes and Escapes Clean Up
+Highlight | Tooltip Value-List corresponded field in FIELD-list
+Highlight syntax in multiline dollar-string literals
+Info Button: Display keyboard commands for the editor
+SQL Function Browser
+Placeholders in SQL Text
+Theme Support
+View Query Result
+Log | Output | Warnings | Tune Tabs
+Display Progress | Cancel SQL Export
+Advanced Edit Commands Move Line | Statement | Element
+Visual SQL Format Bar
+Visual SQL Parameters Panel
+Errors Console Panel
+Warning Unsafe Commands
+Display INSERT error if the number of items in FIELD-list and VALUE-list not the same
+Virtual Links Supported in Auto-Completion
+
+## Data Editor
+Data Editor
+Data Editor Layouts
+Data Editor Transaction Mode
+Data Formatting Options
+Data Formatting Options: Currency Formatting for float, double, decimal, money
+Data Formatting Options: Text Alignment in Grid
+Display current range with pop-up menu to navigate between data pages
+Filter / Search for multiple values in a column
+Info Button: Display keyboard commands for the data editor
+View | Create | Modify | Delete | Search | Sort Records
+Related Table Editor Link Kind | Cardinality | Set | Mode
+Text Editor (Extended)
+Text Editor Search for long texts in a text field
+Transactions Manager: DuckDB, MySQL, Microsoft SQL Server, PostgreSQL, SQLite
+Transactions Manager: Valentina DuckDB Server, Valentina SQLite Server, ValentinaDB Server
+Value Editor Pop Up Option in Cell
+Metadata JSON Editor with cell detection highlighting
+Metadata HTML Editor with cell detection highlighting
+Image Extended Editor
+Preview | Drag / Drop Images
+Go to Parent Record
+Update Multiple Rows
+Set for All | Filtered Records
+Microsoft Excel: Copy From Data Editor in Excel Format
+Microsoft Excel: Paste Table Data into Data Editor
+Virtual Links in Data Editor
+
+## Data Editor: Import / Export
+Export Button: visible set of rows to CSV
+Export Button: visible set of rows to Excel
+Export Button: visible set of rows to HTML
+Export Button: visible set of rows to JSON
+Export Button: visible set of rows to SQL
+
+## Data Editor: Database Specific Data Editors
+Array (PostgreSQL)
+Array (ValentinaDB)
+Binary (MS SQL Server)
+Date (ValentinaDB, MySQL)
+Date (MS SQL Server)
+Date (PostgreSQL)
+DateTime (MS SQL Server)
+DateTime2 (MS SQL Server)
+DateTimeOffset (MS SQL Server)
+Enum (PostgreSQL)
+Geometry (PostgreSQL)
+Image (MS SQL Server)
+KeyValue (ValentinaDB)
+SmallDateTime (MS SQL Server)
+SQL_Variant (ValentinaDB, MySQL)
+Time (ValentinaDB, MySQL)
+Time (MS SQL Server)
+Time Stamp (PostgreSQL)
+UniqueIdentifier (MS SQL Server)
+VarBinary (MS SQL Server)
+
+## Schema Editor and Diagramming
+Mode: Column Mode: Number of Databases | Create, Search, Options Gizmos
+Mode: Tree Mode | Column Mode | Diagram Mode
+Mode: Tree Mode: Tabs with Child List Items
+Mode: Tree Mode: Open | Close Preview Panel
+Show | Hide Some | All Foreign Key Relations
+Mode: Diagram Mode: Add All Existing Tables to Diagram Option
+Drag | Drop Add Multiple Table and Other Objects
+Drag-create objects in and between databases
+Save / Restore Schema Cache
+Create Events for Projects
+Upload files (license, Valentina DB, SQLite, Project) to Valentina Server
+Create Tab: Generate Query for Temporary or RAM based Table
+Virtual Links in Schema Editor
+
+## Diagramming
+Diagrams: Forward Engineering (Generate Scripts)
+Diagrams: Import Diagrams MySQL Workbench
+Diagrams: Middle Button Navigation / Mouse Wheel Zoom
+Diagrams: Reverse Engineering
+Diagrams: Tooltips
+
+## Schema Editor Inspector
+Property Inspector: Set color and font for each sub item
+Property Inspector: Set default font for diagram
+Property Inspector: Paper format and orientation for PDF export
+Property Inspector: Link Count property for links
+
+## Query Editor and Visual Query Builder
+Drag Create Queries with Visual Builder
+Save / Copy+Paste Queries
+Execute SQL / Display Results
+Generate DELETE Queries
+Generate INSERT Queries
+Generate SELECT Queries
+Generate UPDATE Queries
+Live Diagramming
+Open Query in SQL Editor
+Duplicate Queries
+Composite foreign keys in the Query Editor
+Virtual Links in Query Editor
+
+## Script Editor
+JavaScript Editor
+Auto-complete for JavaScript classes and objects
+Recursive Imports
+Auto-completion for Imports
+Show Code Templates in Scripts
+
+## Project Management
+Project Manager List View
+Project Manager Icon View
+Project Manager Preview Report
+Project Manager Preview Form
+Single Click Edit of JavaScript
+Create | Edit | Share | Delete Local Project
+Create | Edit | Share | Delete Project on Valentina Server
+Create | Edit | Delete Datasource
+Create | Edit | Delete Report
+Preview Report (General)
+Create | Edit | Delete Resource
+Create | Edit | Delete | Execute | Log Script
+Prefs: Options to manage click behavior for Reports and Forms
+
+## Reports: Report Viewer
+Export Reports to HTML
+Export Reports to PDF
+Export Reports to PostScript
+Export Reports to Open Document Text (.odt)
+Print Reports to Local Printer
+Print Reports via Valentina Server attached Printer
+Display Report Preview with Datasources connected via SSH with Key Authentication
+
+## Reports: Reports Editor
+Report Visual Designer
+Conditional Formatting
+Copy | Paste | Delete Multiple Report Parameters
+Save Report to Disk
+Query Editor for Reports (MongoDB): JSON and JavaScript
+Watermarks for Reports
+Visual Drag | Drop Controls and Fields Tabs
+Select Alpha | Opacity Text
+Select Alpha | Opacity Borders
+Objects Support JavaScript
+Report from JSON
+Report Parameters
+Report Profiling for Region Splitting
+Script: Create / Run / Log Script - Javascript
+Script: Create / Run / Log Script - SQL
+Script: Create / Run / Log Script - Python
+Script: Create / Run / Log Script - Python - Built in Modules
+Script: Create / Run / Log Script - Python - Custom and Third Party Modules
+Log Printer Name and Options
+Styles: Conditional Equal To, Less Than and Greater Than
+Parts: Last Page Footer Editor
+Parts: Multi-Part Reports Editing
+Parts: Reorder by Dragging Tabs
+Labels: Double-sided Labels Editing
+Horizontal and Vertical Options for Column and Label Editing
+
+## Reports: Report Controls
+Controls: Convert Report Control Type to different Type via Context Menu
+Controls: Background and Foreground in Control Instance
+Controls: Rotation
+Controls: Text Controls Support Justified Alignment
+Controls: Text Controls fill_in Property
+
+## Forms: Form Entry
+Open | Data Entry Forms in Local Projects
+Open | Data Entry Forms on Valentina Server
+EDIT records of a VIEW for PostgreSQL, MySQL, ValentinaDB and SQLite
+
+## Forms: Form Editor
+Form Visual Designer
+Form Object Dictionary (Enums, Globals, etc)
+Navigate Form Objects in a Form using keyboard
+Visual Drag | Drop Controls
+Visual Drag | Drop Layouts
+Save Forms to Local Projects
+Run Forms from a command line
+Aliases can use scripts as source data
+Select / Edit / Modify Multiple Controls
+Save Forms to Server Registered Projects
+Create / Attach / Execute JavaScript to Controls
+Create / Attach / Execute JavaScript to Layouts
+Form Script: Create / Run / Log Script - Python
+Form Script: Python - Built in Modules
+Form Script: Python - Custom and Third Party Modules
+Code Templates: Importing Forms
+Code Templates: Importing Scripts
+Code Templates: Sort Records using Javascript
+Custom Titles for the table view
+Importing Forms: Code Completion (partial)
+Importing Scripts: Code Completion (partial)
+Start Up Scripts Start on opening Project
+Non-Modal Forms
+Log Unhandled Exceptions
+Form / Subform / TableView change records by script
+Actions on Add / Remove Filter
+Forms based on SQL Query
+Forms use Query with Parameters
+Fill Lists from Queries
+Sub Forms based on Table / View / Query
+Display Related Records using Map of Fields
+Display Related Records using Map of Parameters
+Records Property for Form / Subform / TableView
+TableView currentRow and currentColumn properties
+Reload Records Action
+Controls: Line Edit Control Mode Property (specialized inputs)
+Controls: returnedPress Slot for Line Editors
+Controls: TextEdit widget property Accept Rich Text
+Methods: Clear Filters Method for Cursors
+Methods: Form / Subform / TableView queryParameterValue
+Methods: Form / Subform / TableView setQueryParameterValue
+Objects: application.sessionStorage to store, pass data in single session
+Printing: Get | Set Parameters programmatically for printing using Windows default print dialog
+Specify a Field to sort data from a Field
+Generate Reports from JavaScript (VProject, VReport)
+Generate Reports from Python (VProject, VReport)
+QProcess: Execute bash scripts
+QProcess: Execute AppleScript scripts (macOS)
+QProcess: Execute Python scripts
+QProcess: Execute JavaScript
+QProcess: Execute Powershell scripts (Windows)
+QProcess: Execute Command Line Applications
+QSysInfo: Return OS, Version of OS
+QProcess Signals: Control asynchronous applications
+QCoreApplication.processEvents() static method for loops
+Methods: project.getItemByName() to change the datasource definition in code
+Property: report.showPrintDialog add ability to pass default options
+
+## Forms: Signals
+QObject: Added preCreate signal
+
+## Forms: Built in Controls
+Button Object
+Checkbox Object
+Combobox Object
+ImageField Object
+Label Object
+LineEdit Object
+ListView Object
+SpinBox Object
+TextEdit Object
+Toolbutton Object

@@ -1,0 +1,660 @@
+/* ================================================================ */
+/*  Diagram – ER-style canvas with pan/zoom, minimap, annotations   */
+/* ================================================================ */
+
+/* ---- wrapper ---- */
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+
+/* ---- toolbar (flex child, not absolute) ---- */
+.toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--bg-panel) 85%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
+  z-index: 10;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.toolbarLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+  margin-right: 8px;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 20px;
+  background: var(--border-color);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.toolbarBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.toolbarBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.zoomValue {
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 38px;
+  text-align: center;
+  font-family: 'Fira Code', monospace;
+}
+
+.helpText {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* ---- canvas area ---- */
+.canvas {
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+  position: relative;
+}
+.canvas.grabbing {
+  cursor: grabbing;
+}
+
+/* ---- inner pannable / zoomable container ---- */
+.inner {
+  transform-origin: 0 0;
+  min-width: 5000px;
+  min-height: 5000px;
+  position: relative;
+  background-image: radial-gradient(circle, var(--border-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* ---- SVG connection layer ---- */
+.svgLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 8000px;
+  height: 8000px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ---- entity box ---- */
+.ebox {
+  position: absolute;
+  width: 280px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+  cursor: move;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  z-index: 5;
+  transition: box-shadow 0.2s;
+}
+.ebox:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.eboxSelected {
+  border-color: var(--accent-primary) !important;
+}
+
+/* ---- box header (neutral surface; group color = top rail + dot) ---- */
+.ebHdr {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 5px 5px 0 0;
+  cursor: move;
+}
+
+.ebDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.ebName {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-main);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ebCnt {
+  font-size: 10px;
+  font-family: 'Fira Code', monospace;
+  color: var(--text-dim);
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  padding: 1px 7px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+/* ---- subtitle ---- */
+.ebSub {
+  padding: 2px 12px 6px;
+  font-size: 10px;
+  color: var(--text-dim);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ebSubTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 9px;
+  color: var(--accent-orange);
+}
+
+.ebEdit {
+  margin-left: auto;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  color: var(--text-muted);
+  transition: opacity 0.15s;
+}
+
+.ebSub:hover .ebEdit {
+  opacity: 0.7;
+}
+
+.ebEdit:hover {
+  opacity: 1 !important;
+  color: var(--accent-blue);
+}
+
+/* ---- fields container ---- */
+.ebFields {
+  padding: 4px 0;
+  max-height: 800px;
+  overflow-y: auto;
+}
+
+/* custom scrollbar for fields */
+.ebFields::-webkit-scrollbar {
+  width: 4px;
+}
+.ebFields::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ebFields::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 2px;
+}
+.ebFields::-webkit-scrollbar-thumb:hover {
+  background: var(--text-dim);
+}
+
+/* ---- field row ---- */
+.efRow {
+  display: flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 11px;
+  border-left: 2px solid transparent;
+  transition: background 0.1s, border-left-color 0.1s;
+  cursor: pointer;
+  position: relative;
+}
+.efRow:hover {
+  background: var(--bg-hover);
+  border-left-color: var(--accent-primary);
+}
+
+/* ---- badge pills ---- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  margin-right: 4px;
+  font-weight: 600;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.badgePK {
+  composes: badge;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--tint-orange-text);
+}
+
+.badgeFK {
+  composes: badge;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--tint-red-text);
+}
+
+.badgeNN {
+  composes: badge;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--tint-blue-text);
+}
+
+.badgeUQ {
+  composes: badge;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--accent-purple);
+}
+
+.badgeTag {
+  composes: badge;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--tint-orange-text);
+}
+
+/* ---- field key ---- */
+.efKey {
+  color: var(--text-main);
+  flex: 1;
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- dtype ---- */
+.efDt {
+  color: var(--text-muted);
+  margin-right: 6px;
+  min-width: 30px;
+  text-align: right;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* dtype color coding — theme-aware tints */
+.dtFloat  { color: var(--tint-orange-text); }
+.dtInt    { color: var(--tint-blue-text); }
+.dtBit    { color: var(--accent-purple); }
+.dtString { color: var(--accent-purple); }
+
+/* ---- influx type ---- */
+.efIt {
+  color: var(--text-dim);
+  font-size: 10px;
+  width: 10px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ---- port circle ---- */
+.port {
+  position: absolute;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  border: 2px solid var(--bg-panel);
+  opacity: 0;
+  cursor: crosshair;
+  transition: opacity 0.15s;
+  z-index: 10;
+}
+.efRow:hover .port {
+  opacity: 1;
+}
+.port:hover {
+  transform: scale(1.3);
+}
+
+/* ---- more indicator ---- */
+.moreIndicator {
+  padding: 3px 10px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* ================================================================ */
+/*  Tags box                                                         */
+/* ================================================================ */
+
+.tagsBox {
+  position: absolute;
+  min-width: 200px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-top: 3px solid var(--accent-blue);
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+  cursor: move;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  z-index: 5;
+}
+
+.tagsHdr {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 5px 5px 0 0;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.tagsHdrDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: var(--accent-blue);
+}
+
+.tagsHdrName {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-main);
+  flex: 1;
+}
+
+.tagsField {
+  display: flex;
+  align-items: center;
+  padding: 5px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  gap: 6px;
+}
+
+.tagsField .efKey {
+  color: var(--tint-blue-text);
+}
+
+/* ================================================================ */
+/*  Minimap                                                          */
+/* ================================================================ */
+
+.minimap {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 160px;
+  height: 110px;
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 20;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.minimapCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+/* ================================================================ */
+/*  Annotations                                                      */
+/* ================================================================ */
+
+.annotation {
+  position: absolute;
+  min-width: 120px;
+  max-width: 200px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--tint-orange-text);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--tint-orange-text);
+  box-shadow: var(--shadow-sm);
+  cursor: move;
+  user-select: none;
+  z-index: 6;
+  word-wrap: break-word;
+  line-height: 1.4;
+}
+
+.annotationDel {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  color: #fff;
+  font-size: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+  border: none;
+  padding: 0;
+  line-height: 1;
+}
+.annotation:hover .annotationDel {
+  opacity: 1;
+}
+
+/* ================================================================ */
+/*  FK drag preview line                                             */
+/* ================================================================ */
+
+.fkDragLine {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* ================================================================ */
+/*  Multi-Paradigm Visualizer Styles                                 */
+/* ================================================================ */
+
+/* Toolbar Select Paradigm */
+.paradigmSelect {
+  margin-left: auto;
+  margin-right: 16px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Graph Nodes (Neo4j) */
+.graphNode {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: move;
+  user-select: none;
+  z-index: 5;
+  color: white;
+  border: 2px solid rgba(255,255,255,0.2);
+  transition: transform 0.2s;
+}
+.graphNodeLabel {
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+  padding: 0 10px;
+  word-break: break-word;
+}
+.graphNodeProps {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-top: 4px;
+  background: rgba(0,0,0,0.3);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+.graphNodeSelected {
+  border-color: #ffffff;
+  transform: scale(1.05);
+}
+
+/* Document Nodes (MongoDB) */
+.docNode {
+  position: absolute;
+  width: 340px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sm);
+  cursor: move;
+  user-select: none;
+  z-index: 5;
+  font-family: 'Fira Code', 'Consolas', monospace;
+  font-size: 12px;
+  color: var(--text-main);
+}
+.docHeader {
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  border-radius: 6px 6px 0 0;
+  font-weight: 600;
+}
+.docBody {
+  padding: 12px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+.docBody::-webkit-scrollbar { width: 4px; }
+.docBody::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 2px; }
+.docProp {
+  padding: 2px 0 2px 16px;
+}
+.docKey {
+  color: var(--tint-blue-text);
+}
+.docVal {
+  color: var(--tint-orange-text);
+}
+.docFooter {
+  padding: 6px 12px 10px;
+  color: var(--text-main);
+}
+
+/* Time-Series Elements (InfluxDB) */
+.tsNode {
+  position: absolute;
+  width: 320px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-left-width: 4px;
+  border-radius: 4px;
+  box-shadow: var(--shadow-sm);
+  cursor: move;
+  user-select: none;
+  z-index: 5;
+}
+.tsHeader {
+  padding: 10px 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+}
+.tsProtocolLabel {
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-right: 8px;
+  color: var(--text-muted);
+  font-family: 'Fira Code', monospace;
+}
+.tsBody {
+  display: flex;
+  flex-direction: column;
+}
+.tsBlock {
+  padding: 12px;
+  border-bottom: 1px dashed var(--border-light);
+}
+.tsBlock:last-child {
+  border-bottom: none;
+}
+.tsBlock strong {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.tsItem {
+  font-family: 'Fira Code', monospace;
+  font-size: 11px;
+  color: var(--text-main);
+  padding: 2px 0;
+}

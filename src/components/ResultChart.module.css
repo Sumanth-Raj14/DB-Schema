@@ -1,0 +1,84 @@
+.panel {
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* ── Control bar ── */
+.controls {
+  display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px;
+  padding: 10px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.group { display: flex; flex-direction: column; gap: 5px; }
+.groupLabel {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.07em; color: var(--text-dim);
+}
+.segmented { display: inline-flex; gap: 4px; }
+.seg { padding: 6px 11px !important; font-size: 11.5px !important; }
+.select { min-width: 130px; max-width: 220px; }
+.spacer { flex: 1; }
+.note {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; color: var(--tint-orange-text);
+  text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap;
+}
+
+/* ── Body ── */
+.body {
+  flex: 1; min-height: 0; overflow: auto; padding: 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+.center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
+}
+.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 360px; }
+.muted { color: var(--text-muted); }
+
+/* ── Cartesian SVG (bar / line / area) ── */
+.svg { width: 100%; height: auto; max-height: 100%; display: block; }
+.grid { stroke: var(--border-color); stroke-width: 1; opacity: 0.4; }
+.axis { stroke: var(--border-color); stroke-width: 1.2; }
+.tick { fill: var(--text-dim); font-size: 10px; font-family: 'Fira Code', monospace; }
+.bar { fill: var(--accent-primary); transition: fill 0.15s var(--ease); }
+.bar:hover { fill: var(--brand-lime-hover); }
+.line { fill: none; stroke: var(--accent-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.area { fill: var(--accent-primary); opacity: 0.16; stroke: none; }
+.dot { fill: var(--accent-primary); }
+
+/* ── Pie ── */
+.pieWrap {
+  display: flex; align-items: center; justify-content: center;
+  gap: 22px; flex-wrap: wrap; width: 100%;
+}
+.pieSvg { width: 280px; max-width: 100%; height: auto; flex: 0 0 auto; }
+.slice { stroke: var(--bg-panel); stroke-width: 1.5; transition: opacity 0.15s var(--ease); }
+.slice:hover { opacity: 0.85; }
+.legend {
+  list-style: none; margin: 0; padding: 0;
+  flex: 1 1 200px; min-width: 180px; max-height: 260px; overflow: auto;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.legendItem {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11.5px; color: var(--text-main); padding: 2px 0;
+}
+.swatch {
+  width: 11px; height: 11px; border-radius: 3px; flex: none;
+  border: 1px solid var(--border-color);
+}
+.legendLabel {
+  flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'Fira Code', monospace;
+}
+.legendVal { color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

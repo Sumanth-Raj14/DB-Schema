@@ -1,0 +1,209 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { diffTableToDDL, foreignKeyDDL, splitStatements, createIndexDDL } from '../src/utils/ddlGenerate.js';
+
+test('createIndexDDL: composite + unique + dialect quoting + auto-name', () => {
+  assert.equal(
+    createIndexDDL('orders', { name: 'idx_orders_cust', columns: ['customer_id', 'status'] }, 'postgresql'),
+    'CREATE INDEX "idx_orders_cust" ON "orders" ("customer_id", "status");',
+  );
+  assert.equal(
+    createIndexDDL('users', { columns: ['email'], unique: true }, 'mysql'),
+    'CREATE UNIQUE INDEX `idx_users_email` ON `users` (`email`);', // auto-named, mysql backticks
+  );
+  assert.equal(createIndexDDL('t', { columns: [] }), ''); // no columns → skipped
+});
+
+const before = {
+  name: 'customers',
+  columns: [
+    { name: 'id', type: 'integer', nullable: false },
+    { name: 'email', type: 'varchar(255)', nullable: true },
+    { name: 'temp', type: 'text', nullable: true },
+  ],
+};
+
+test('no edits → no statements', () => {
+  const edited = { name: 'customers', columns: before.columns.map((c) => ({ ...c, originalName: c.name })) };
+  assert.deepEqual(diffTableToDDL(before, edited, 'postgresql'), []);
+});
+
+test('postgres: rename table, rename+retype column, set not null, add, drop', () => {
+  const edited = {
+    name: 'clients', // table rename
+    columns: [
+      { name: 'id', type: 'bigint', nullable: false, originalName: 'id' },             // retype
+      { name: 'email_address', type: 'varchar(255)', nullable: false, originalName: 'email' }, // rename + not null
+      { name: 'created_at', type: 'timestamp', nullable: false },                       // add
+      // 'temp' dropped
+    ],
+  };
+  const ddl = diffTableToDDL(before, edited, 'postgresql');
+  const joined = ddl.join('\n');
+  assert.match(joined, /ALTER TABLE "customers" RENAME TO "clients";/);
+  assert.match(joined, /ALTER TABLE "clients" ALTER COLUMN "id" TYPE bigint;/);
+  assert.match(joined, /RENAME COLUMN "email" TO "email_address";/);
+  assert.match(joined, /ALTER COLUMN "email_address" SET NOT NULL;/);
+  assert.match(joined, /ADD COLUMN "created_at" timestamp NOT NULL;/);
+  assert.match(joined, /DROP COLUMN "temp";/);
+});
+
+test('mysql: folds rename+type into a single CHANGE', () => {
+  const edited = { name: 'customers', columns: [
+    { name: 'email_address', type: 'varchar(320)', nullable: false, originalName: 'email' },
+    { name: 'id', type: 'integer', nullable: false, originalName: 'id' },
+    { name: 'temp', type: 'text', nullable: true, originalName: 'temp' },
+  ] };
+  const ddl = diffTableToDDL(before, edited, 'mysql').join('\n');
+  assert.match(ddl, /ALTER TABLE `customers` CHANGE `email` `email_address` varchar\(320\) NOT NULL;/);
+});
+
+test('sqlite: notes unsupported type change, still renames + adds', () => {
+  const edited = { name: 'customers', columns: [
+    { name: 'id', type: 'integer', nullable: false, originalName: 'id' },
+    { name: 'email', type: 'text', nullable: true, originalName: 'email' }, // type change → comment
+    { name: 'temp', type: 'text', nullable: true, originalName: 'temp' },
+    { name: 'note', type: 'text', nullable: true }, // add
+  ] };
+  const ddl = diffTableToDDL(before, edited, 'sqlite').join('\n');
+  assert.match(ddl, /-- SQLite cannot ALTER column type for email/);
+  assert.match(ddl, /ADD COLUMN "note" text;/);
+});
+
+test('splitStatements: separates statements, drops comments/blanks', () => {
+  const sql = `-- a comment\nALTER TABLE "t" RENAME TO "u";\n\n-- SQLite note\nCREATE INDEX idx ON u(x);`;
+  assert.deepEqual(splitStatements(sql), ['ALTER TABLE "t" RENAME TO "u"', 'CREATE INDEX idx ON u(x)']);
+  assert.deepEqual(splitStatements('-- only a comment'), []);
+});
+
+test('foreignKeyDDL: postgres ADD CONSTRAINT with cascade rules', () => {
+  const sql = foreignKeyDDL({ fromTable: 'orders', fromColumns: ['customer_id'], toTable: 'customers', toColumns: ['id'], onDelete: 'CASCADE' }, 'postgresql');
+  assert.match(sql, /ALTER TABLE "orders" ADD CONSTRAINT "fk_orders_customer_id" FOREIGN KEY \("customer_id"\) REFERENCES "customers" \("id"\) ON DELETE CASCADE;/);
+});
+
+test('foreignKeyDDL: mysql backtick identifiers', () => {
+  const sql = foreignKeyDDL({ fromTable: 'orders', fromColumns: ['customer_id'], toTable: 'customers', toColumns: ['id'] }, 'mysql');
+  assert.match(sql, /ALTER TABLE `orders` ADD CONSTRAINT `fk_orders_customer_id` FOREIGN KEY \(`customer_id`\) REFERENCES `customers` \(`id`\);/);
+});
+
+test('foreignKeyDDL: sqlite explains the ALTER limitation', () => {
+  const sql = foreignKeyDDL({ fromTable: 'orders', fromColumns: ['customer_id'], toTable: 'customers', toColumns: ['id'] }, 'sqlite');
+  assert.match(sql, /SQLite cannot add a foreign key/);
+});
+
+test('mssql: sp_rename for table and column, ALTER COLUMN for type', () => {
+  const edited = { name: 'clients', columns: [
+    { name: 'id', type: 'bigint', nullable: false, originalName: 'id' },
+    { name: 'email', type: 'varchar(255)', nullable: true, originalName: 'email' },
+    { name: 'temp', type: 'text', nullable: true, originalName: 'temp' },
+  ] };
+  const ddl = diffTableToDDL(before, edited, 'mssql').join('\n');
+  assert.match(ddl, /EXEC sp_rename 'customers', 'clients';/);
+  assert.match(ddl, /ALTER COLUMN \[id\] bigint NOT NULL;/);
+});
+
+import { createTableDDL, schemaToSQL, dataQuery } from '../src/utils/ddlGenerate.js';
+
+const relModel = {
+  engine: 'postgresql', database: 'shop', extensions: [],
+  schemas: [{ name: 'public', enums: [], routines: [], sequences: [], views: [],
+    tables: [
+      { schema: 'public', name: 'customers', kind: 'table',
+        columns: [{ name: 'id', type: 'integer', nullable: false }, { name: 'email', type: 'varchar(255)', nullable: false }],
+        primaryKey: ['id'], foreignKeys: [] },
+      { schema: 'public', name: 'orders', kind: 'table',
+        columns: [{ name: 'id', type: 'integer', nullable: false }, { name: 'customer_id', type: 'integer', nullable: false }],
+        primaryKey: ['id'], foreignKeys: [{ columns: ['customer_id'], refTable: 'customers', refColumns: ['id'], onDelete: 'CASCADE' }] },
+    ] }],
+};
+
+test('createTableDDL emits columns + primary key', () => {
+  const t = relModel.schemas[0].tables[0];
+  const sql = createTableDDL(t, 'postgresql');
+  assert.match(sql, /CREATE TABLE "customers" \(/);
+  assert.match(sql, /"id" integer NOT NULL/);
+  assert.match(sql, /PRIMARY KEY \("id"\)/);
+});
+
+test('schemaToSQL emits all tables then FK ALTERs', () => {
+  const sql = schemaToSQL(relModel, 'postgresql');
+  assert.match(sql, /CREATE TABLE "customers"/);
+  assert.match(sql, /CREATE TABLE "orders"/);
+  assert.match(sql, /-- Foreign keys/);
+  assert.match(sql, /ALTER TABLE "orders" ADD CONSTRAINT .* FOREIGN KEY \("customer_id"\) REFERENCES "customers" \("id"\) ON DELETE CASCADE;/);
+});
+
+test('dataQuery paginates per dialect', () => {
+  assert.equal(dataQuery({ name: 't' }, { page: 2, pageSize: 50, dialect: 'postgresql' }), 'SELECT * FROM "t" LIMIT 50 OFFSET 100;');
+  assert.match(dataQuery({ name: 't' }, { dialect: 'mssql' }), /OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY/);
+  assert.equal(dataQuery({ schema: 's', name: 't' }, { dialect: 'postgresql', multi: true }), 'SELECT * FROM "s"."t" LIMIT 100 OFFSET 0;');
+});
+
+import { dropForeignKeyDDL, foreignKeyDDL as fkDDL2 } from '../src/utils/ddlGenerate.js';
+
+test('dropForeignKeyDDL per dialect', () => {
+  assert.equal(dropForeignKeyDDL({ fromTable: 'orders', name: 'fk_x' }, 'postgresql'), 'ALTER TABLE "orders" DROP CONSTRAINT "fk_x";');
+  assert.equal(dropForeignKeyDDL({ fromTable: 'orders', name: 'fk_x' }, 'mysql'), 'ALTER TABLE `orders` DROP FOREIGN KEY `fk_x`;');
+  assert.match(dropForeignKeyDDL({ fromTable: 'orders', name: 'fk_x' }, 'sqlite'), /SQLite cannot drop a foreign key/);
+});
+
+test('before.schema qualifies every statement (search_path cannot pick a sibling table)', () => {
+  const b = { schema: 'sales', name: 'orders', columns: [{ name: 'note', type: 'varchar(20)', nullable: true }] };
+  const ddl = diffTableToDDL(b, { name: 'orders', columns: [
+    { name: 'note', type: 'text', nullable: true, originalName: 'note' },
+    { name: 'x', type: 'int', nullable: true },
+  ] }, 'postgresql');
+  assert.deepEqual(ddl, [
+    'ALTER TABLE "sales"."orders" ALTER COLUMN "note" TYPE text;',
+    'ALTER TABLE "sales"."orders" ADD COLUMN "x" int;',
+  ]);
+  // Dropping a column is qualified too, and a rename carries the schema over.
+  const renamed = diffTableToDDL(b, { name: 'invoices', columns: [] }, 'postgresql');
+  assert.deepEqual(renamed, [
+    'ALTER TABLE "sales"."orders" RENAME TO "invoices";',
+    'ALTER TABLE "sales"."invoices" DROP COLUMN "note";',
+  ]);
+  // No schema → unchanged, unqualified behaviour (EditTableModal's shape).
+  assert.match(diffTableToDDL({ name: 'orders', columns: [] }, { name: 'orders', columns: [{ name: 'x', type: 'int' }] }, 'postgresql')[0],
+    /^ALTER TABLE "orders" ADD COLUMN/);
+});
+
+test('identifiers are escaped, not just quoted — a crafted name cannot stack a statement', () => {
+  const evil = 'x"; DROP TABLE audit_log; --';
+  const [sql] = diffTableToDDL({ name: 'users', columns: [] }, { name: 'users', columns: [{ name: evil, type: 'text' }] }, 'postgresql');
+  assert.equal(sql, 'ALTER TABLE "users" ADD COLUMN "x""; DROP TABLE audit_log; --" text;');
+  assert.equal(splitStatements(sql).length, 1); // one statement, not two
+  assert.equal(createIndexDDL('t', { columns: ['a`b'] }, 'mysql'), 'CREATE INDEX `idx_t_a``b` ON `t` (`a``b`);');
+  assert.match(diffTableToDDL({ name: 't', columns: [] }, { name: 't', columns: [{ name: 'a]b', type: 'int' }] }, 'mssql')[0], /\[a\]\]b\]/);
+});
+
+test('mssql/oracle use their own ADD and MODIFY syntax (ADD COLUMN is a syntax error there)', () => {
+  const b = { name: 'orders', columns: [{ name: 'qty', type: 'int', nullable: true }] };
+  const edited = { name: 'orders', columns: [
+    { name: 'qty', type: 'bigint', nullable: false, originalName: 'qty' },
+    { name: 'x', type: 'int', nullable: true },
+  ] };
+  assert.deepEqual(diffTableToDDL(b, edited, 'mssql'), [
+    'ALTER TABLE [orders] ALTER COLUMN [qty] bigint NOT NULL;',
+    'ALTER TABLE [orders] ADD [x] int;',
+  ]);
+  assert.deepEqual(diffTableToDDL(b, edited, 'oracle'), [
+    'ALTER TABLE "orders" MODIFY ("qty" bigint);',
+    'ALTER TABLE "orders" MODIFY ("qty" NOT NULL);',
+    'ALTER TABLE "orders" ADD ("x" int);',
+  ]);
+});
+
+test('mssql sp_rename escapes its string literals and includes the schema', () => {
+  const b = { schema: 'dbo', name: 'users', columns: [{ name: 'a', type: 'int', nullable: true }] };
+  const ddl = diffTableToDDL(b, { name: "us'ers", columns: [{ name: "b'x", type: 'int', nullable: true, originalName: 'a' }] }, 'mssql');
+  assert.deepEqual(ddl, [
+    "EXEC sp_rename 'dbo.users', 'us''ers';",
+    "EXEC sp_rename 'dbo.us''ers.a', 'b''x', 'COLUMN';",
+  ]);
+});
+
+test('foreignKeyDDL supports composite (multi-column) keys', () => {
+  const sql = fkDDL2({ fromTable: 'order_items', fromColumns: ['order_id', 'product_id'], toTable: 'line', toColumns: ['oid', 'pid'] }, 'postgresql');
+  assert.match(sql, /FOREIGN KEY \("order_id", "product_id"\) REFERENCES "line" \("oid", "pid"\)/);
+});

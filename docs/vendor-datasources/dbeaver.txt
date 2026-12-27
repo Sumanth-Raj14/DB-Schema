@@ -1,0 +1,161 @@
+# DBeaver "Supported Databases", as supplied by the owner.
+# One datasource per line, verbatim. Section headings start with '##'.
+
+## Relational
+MySQL
+MariaDB
+PostgreSQL
+Microsoft SQL Server
+Oracle
+DB2
+SAP® MaxDB®
+Informix
+Sybase®/SAP® ASE
+Mimer SQL
+InterSystems Caché
+Firebird
+Ingres
+Yellowbrick
+Babelfish
+YugabyteDB
+Virtuoso
+CUBRID
+DuckDB
+Apache Calcite Avatica
+Apache Kylin
+RisingWave
+Denodo 8
+Dremio
+EDB
+Google Cloud Spanner
+H2GIS
+HSQLDB
+InterSystems IRIS
+Trino
+CrateDB
+Monetdb
+OceanBase
+HeavyDB (OmniSciDB)
+Openedge
+Pervasive SQL
+Salesforce Data Cloud
+SQream DB
+Fujitsu Enterprise Postgres
+Materialize
+TiDB
+Salesforce
+Kafka (ksqlDB)
+Dameng (DM8)
+Altibase
+GaussDB
+Cloudberry
+GBase 8s
+Amazon Aurora DSQL
+Kingbase
+Greengage
+GizmoSQL
+
+## Analytics
+Greenplum
+Exasol
+Vertica
+Teradata
+SAP® HANA®
+Netezza
+Azure Databricks
+Ocient
+PrestoDB
+ClickHouse
+StarRocks
+Jennifer
+Microsoft Fabric
+Apache Arrow
+VeloDB
+Timeplus
+Apache Doris
+
+## Document-oriented
+MongoDB
+Couchbase
+CouchDB
+FerretDB
+Azure Cosmos DB
+
+## Cloud
+AWS Athena
+AWS Redshift
+AWS DynamoDB
+AWS Aurora
+AWS DocumentDB
+AWS Keyspaces
+AWS Timestream
+Google Bigtable
+Google BigQuery
+Amazon Neptune
+SQL Azure
+Snowflake
+SingleStore
+NuoDB
+Oracle NetSuite
+Oracle Autonomous Data Warehouse
+Oracle Autonomous Transaction Processing
+Oracle Autonomous JSON Database
+Cloud SQL
+AlloyDB
+Firestore
+Databend
+Teiid
+
+## Big Data / Hadoop
+Apache Hive
+Spark Hive
+Apache Drill
+Apache Phoenix
+Apache Impala
+Gemfire XD
+Apache Ignite
+Apache Kyuubi
+Cloudera
+CockroachDB
+SnappyData
+ScyllaDB
+
+## Key Value
+Apache Cassandra
+Redis
+Valkey
+etcd
+
+## Time Series
+Timescale
+InfluxDB
+Machbase
+TDengine
+TimechoDB
+DolphinDB
+GreptimeDB
+
+## Graph
+Neo4j
+OrientDB
+
+## Search engines
+Elasticsearch
+Solr
+OpenSearch
+Open Distro ElasticSearch
+
+## Embedded
+SQLite
+HSQLDB
+H2
+Apache Derby / Java DB
+Microsoft Access
+libSQL
+Windows Management Instrumentation
+DBF
+Raima
+
+## File-based
+DDL
+CSV

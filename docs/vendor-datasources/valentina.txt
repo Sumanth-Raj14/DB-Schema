@@ -1,0 +1,18 @@
+# Valentina Studio "Datasources", as supplied by the owner.
+# One datasource per line, verbatim. Section headings start with '##'.
+
+## Datasources
+DuckDB
+MariaDB
+MongoDB
+MS SQL Server 2000+
+MS Azure
+MySQL 5.0.6+
+Parquet
+PostgreSQL 8.4+
+SQLite File 3.0.7+
+ValentinaDB File (2.X-14.X with conversion)
+Valentina Server: DuckDB Server
+Valentina Server: SQLite Server (3.0.7+)
+Valentina Server: ValentinaDB Server (2.X-14.X with conversion)
+ODBC (Excel, Access, etc)

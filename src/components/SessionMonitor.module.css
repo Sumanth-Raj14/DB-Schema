@@ -1,0 +1,140 @@
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: 90vw; max-width: 1120px; height: 78vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+
+/* ── Header / toolbar ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.tool { padding: 5px 10px !important; font-size: 11.5px !important; }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
+  flex: none;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* Auto-refresh toggle — neutral chrome, tracks accent only when on */
+.autoWrap {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11px; color: var(--text-muted); cursor: pointer; user-select: none;
+  white-space: nowrap;
+}
+.switch {
+  position: relative; width: 30px; height: 16px; flex: none;
+  background: var(--bg-raised); border: 1px solid var(--border-color);
+  border-radius: 999px; transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+.switch::after {
+  content: ''; position: absolute; top: 1px; left: 1px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--text-muted); transition: transform 0.18s var(--ease), background 0.18s var(--ease);
+}
+.switchOn { background: color-mix(in srgb, var(--accent-primary) 45%, transparent); border-color: var(--accent-primary); }
+.switchOn::after { transform: translateX(14px); background: var(--accent-primary); }
+
+/* ── Body ── */
+.body { flex: 1; min-height: 0; overflow: auto; padding: 0; position: relative; }
+.errWrap {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px; font-size: 11.5px; color: var(--tint-red-text);
+  background: var(--bg-surface); border-bottom: 1px solid var(--border-color);
+}
+.center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  height: 100%; color: var(--text-dim); font-size: 13px; text-align: center; padding: 24px;
+}
+.centerSub { font-size: 11.5px; color: var(--text-dim); max-width: 380px; }
+.tableWrap { overflow: auto; height: 100%; }
+
+.table { border-collapse: separate; border-spacing: 0; width: 100%; }
+
+/* Header row — neutral, uppercase, muted */
+.table thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--bg-surface);
+  text-align: left; white-space: nowrap;
+  border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+  padding: 7px 10px;
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-dim);
+}
+.table thead th:last-child { border-right: none; text-align: center; }
+
+/* Body cells */
+.table td {
+  padding: 5px 10px; border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+  color: var(--text-main); vertical-align: top;
+  font-family: 'Fira Code', monospace; font-size: 12px;
+}
+.table td:last-child { border-right: none; }
+.table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-surface) 45%, transparent); }
+.table tbody tr:hover td { background: var(--bg-hover); }
+
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }
+.nowrap { white-space: nowrap; }
+.muted { color: var(--text-muted); }
+.nullTag { color: var(--text-dim); font-style: italic; font-size: 11px; }
+
+/* State pill — tinted text on neutral surface, never a second filled accent */
+.stateBadge {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--border-color); background: var(--bg-surface);
+  font-size: 10px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap;
+  color: var(--text-muted);
+}
+.stActive { color: var(--tint-green-text); border-color: color-mix(in srgb, var(--tint-green-text) 45%, var(--border-color)); }
+.stIdle { color: var(--text-dim); }
+.stWarn { color: var(--tint-orange-text); border-color: color-mix(in srgb, var(--tint-orange-text) 45%, var(--border-color)); }
+
+/* Query cell — truncated one line, click to expand */
+.queryCell { max-width: 380px; }
+.queryBtn {
+  display: block; width: 100%; text-align: left;
+  background: transparent; border: none; color: var(--text-main); cursor: pointer;
+  font-family: 'Fira Code', monospace; font-size: 11.5px; line-height: 1.5;
+  padding: 0;
+}
+.queryBtn:hover { color: var(--accent-primary); }
+.queryTrunc {
+  display: inline-block; vertical-align: bottom; max-width: 360px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.queryFull { display: inline-block; white-space: pre-wrap; word-break: break-word; max-width: 560px; }
+.queryHint { color: var(--text-dim); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 3px; }
+
+/* Kill action */
+.actions { text-align: center; white-space: nowrap; width: 1%; }
+.killBtn { padding: 3px 10px !important; font-size: 11px !important; }
+.killBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.confirm { display: inline-flex; gap: 4px; align-items: center; }
+.confirmYes { padding: 3px 8px !important; font-size: 11px !important; }
+.cancelBtn {
+  display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 8px;
+  background: transparent; border: 1px solid var(--border-color); color: var(--text-muted);
+  border-radius: var(--radius-sm); cursor: pointer; font-size: 11px;
+}
+.cancelBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* ── Footer ── */
+.footer {
+  display: flex; align-items: center; gap: 12px;
+  padding: 7px 12px; border-top: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.footInfo { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.footNote { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+
+.spin { animation: spin 1s linear infinite; }

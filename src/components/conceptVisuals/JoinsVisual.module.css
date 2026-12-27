@@ -1,0 +1,121 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  max-width: 700px;
+}
+
+.pills {
+  display: flex;
+  gap: 6px;
+}
+
+.pill {
+  padding: 4px 10px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.pill:hover {
+  background: var(--bg-hover);
+}
+
+.pillActive {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.caption {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.caption strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.joinLine {
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--text-muted);
+}
+
+.sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.tableLabel {
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+}
+
+.table th {
+  text-align: left;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.table td {
+  padding: 3px 8px;
+  color: var(--text-main);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+.rowKeep {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.rowDrop {
+  opacity: 0.35;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.nullCell {
+  color: var(--text-muted);
+  font-style: italic;
+  font-size: 11px;
+}
+
+.orphan {
+  color: var(--tint-orange-text);
+}
+
+.orphanNote {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--tint-orange-text);
+}

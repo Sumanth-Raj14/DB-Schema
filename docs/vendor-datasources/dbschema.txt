@@ -1,0 +1,117 @@
+# DbSchema "Supported Databases", as supplied by the owner.
+# One datasource per line, verbatim. Section headings start with '##'.
+# verify-datasource-lists.mjs reads THIS file, so a name here that the tool
+# cannot connect to is a failing check rather than a quiet omission.
+
+## Relational
+Access
+Aurora MySql
+Aurora PostgreSQL
+AzureSQL
+Cache
+Cockroach
+CTreeAce
+CUBRID
+DaffodilDb
+Db2
+DBF, FoxPro and xBase
+Derby
+DocumentDB
+EnterpriseDB
+Filemaker
+Firebird
+FrontBase
+Google AlloyDB
+Greenplum
+H2
+HSql
+Informix
+Ingres
+Interbase
+JDataStore
+MariaDb
+MemSQL
+Mimer
+MonetDB
+MySql
+Neon
+NuoDB
+Oracle
+OrientDb
+Pervasive
+PlanetScale
+PointBase
+PostgreSQL
+SAP Adaptive Server
+SAP Hana
+SAP Max DB
+SingleStore
+SnappyData
+SQL Anywhere
+SqlBase
+SQLite
+SqlServer
+Supabase
+Tibero
+TiDB
+TimescaleDB
+Transbase
+Xata
+YugabyteDB
+
+## NoSQL & Document Stores
+Cassandra
+Couchbase
+CrateDB
+DynamoDB
+Elasticsearch
+Kafka
+MarkLogic
+MongoDb
+Neo4j
+Redis
+ScyllaDB
+TarantoolDB
+
+## Cloud Warehouses & Analytics Platforms
+Amazon Athena
+Amazon Timestream
+Azure Synapse
+ClickHouse
+Databricks
+Dataverse
+Exasol
+Fabric Lakehouse
+Firebolt
+GoogleBigQuery
+GoogleCloudSpanner
+Hologres
+QuestDB
+Redshift
+Salesforce
+Snowflake
+Starburst
+ThoughtSpot
+Trino
+Vertica
+Yellowbrick
+
+## Analytics & Big Data
+Apache Drill
+Apache Druid
+Apache Ignite
+Apache Pinot
+Apache Solr
+Dremio
+HBase
+Hive
+Impala
+InfluxDB
+VoltDB
+
+## Embedded & File Databases
+CSV Files
+DuckDB
+
+## All Databases
+Teradata

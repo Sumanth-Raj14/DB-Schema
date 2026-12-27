@@ -1,0 +1,15 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// Component tests only. The 422 node:test files (test/**/*.test.mjs) are run by
+// `npm test` and are deliberately NOT matched here.
+// CSS Modules need no config: Vite compiles them natively, so `styles.foo`
+// resolves to a real class string inside the test run too.
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./test/ui/setup.js'],
+    include: ['test/ui/**/*.test.jsx'],
+  },
+})

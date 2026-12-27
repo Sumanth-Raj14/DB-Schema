@@ -1,0 +1,524 @@
+.subTabs {
+  display: flex;
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0 16px;
+  gap: 16px;
+}
+
+.subTab {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 10px 8px;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s;
+}
+
+.subTab:hover {
+  color: var(--text-base);
+}
+
+.subTabActive {
+  color: var(--primary-color);
+}
+
+.subTabActive::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--primary-color);
+}
+
+.tabContent {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+  background: var(--bg-main);
+}
+
+.cardsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.card {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.card:hover {
+  border-color: var(--primary-color);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.cardDesc {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.4;
+}
+
+/* Info specific */
+.infoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.infoSection {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.infoTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-heading);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.statRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border-color);
+  font-size: 13px;
+}
+
+.statRow:last-child {
+  border-bottom: none;
+}
+
+.statLabel {
+  color: var(--text-dim);
+}
+
+.statValue {
+  color: var(--text-base);
+  font-family: 'Fira Code', monospace;
+  font-weight: 600;
+}
+
+
+.codePreview {
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 12px;
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+  color: #a5b4fc;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  max-height: 300px;
+}
+
+/* Guide specific */
+.guideWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.guideBlock {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 20px 24px;
+  transition: border-color 0.2s;
+}
+
+.guideBlock:hover {
+  border-color: var(--accent-blue);
+}
+
+.guideHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 12px;
+}
+
+.guideHeaderIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.guideText {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.guideText strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.guideText code {
+  background: var(--bg-panel);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Fira Code', monospace;
+  color: #a5b4fc;
+  font-size: 12px;
+}
+
+.guideText em {
+  color: #f59e0b;
+  font-style: normal;
+}
+
+.guideDivider {
+  border: none;
+  border-top: 1px solid var(--bg-panel);
+  margin: 8px 0;
+}
+
+.guideStep {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--bg-main);
+  border-radius: 8px;
+  border-left: 3px solid var(--accent-blue);
+}
+
+.guideStepNum {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #1e3a5f;
+  color: #60a5fa;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.guideStepContent {
+  flex: 1;
+}
+
+.guideStepTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+.guideStepDesc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.guideBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  margin: 0 2px;
+}
+
+.guideBadgeBlue {
+  background: #1e3a5f;
+  color: #93c5fd;
+}
+
+.guideBadgeGreen {
+  background: #064e3b;
+  color: #6ee7b7;
+}
+
+.guideBadgeOrange {
+  background: #78350f;
+  color: #fdba74;
+}
+
+.guideBadgePurple {
+  background: #3b0764;
+  color: #d8b4fe;
+}
+
+.guideBadgeRed {
+  background: #7f1d1d;
+  color: #fca5a5;
+}
+
+.guideTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.guideTable th {
+  text-align: left;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-weight: 600;
+  border-bottom: 2px solid #334155;
+}
+
+.guideTable td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--bg-panel);
+  color: #cbd5e1;
+}
+
+.guideTable tr:hover td {
+  background: #161b24;
+}
+
+.guideTip {
+  background: linear-gradient(135deg, #1e3a5f 0%, #172554 100%);
+  border: 1px solid var(--accent-blue);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 12px 0;
+  font-size: 12px;
+  color: #93c5fd;
+  /* Was flex, which made every inline <strong> and <code> its own flex item and
+     shredded the sentence into columns. Block + a floated icon lets the text
+     flow as one paragraph, whatever inline markup it contains. */
+  display: block;
+  line-height: 1.55;
+}
+.guideTip > svg {
+  float: left;
+  margin: 3px 8px 0 0;
+}
+
+.guideTip strong {
+  color: var(--text-main);
+}
+
+.guideSection {
+  margin-bottom: 32px;
+}
+
+.guideSectionTitle {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guideSectionSub {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+}
+
+/* Welcome banner */
+.guideWelcome {
+  background: linear-gradient(135deg, #161b24 0%, var(--bg-panel) 100%);
+  border: 1px solid var(--accent-blue);
+  border-radius: 16px;
+  padding: 32px;
+  margin-bottom: 32px;
+  text-align: center;
+}
+
+.guideWelcomeTitle {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.guideWelcomeSub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+
+.guideWelcomeBadges {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.guideQuickLinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.guideQuickLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-main);
+  border: 1px solid var(--bg-panel);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.guideQuickLink:hover {
+  border-color: var(--accent-blue);
+  background: #161b24;
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.guideGlossaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+
+.guideGlossaryItem {
+  display: flex;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-main);
+  border-radius: 6px;
+  align-items: flex-start;
+}
+
+.guideGlossaryTerm {
+  font-weight: 600;
+  color: var(--text-main);
+  font-size: 12px;
+  min-width: 100px;
+  font-family: 'Fira Code', monospace;
+}
+
+.guideGlossaryDef {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ── Database-lane Info / Commands (LiveDbTabs) ───────────────────────────── */
+.subTabBar {
+  display: flex; gap: 4px; padding: 6px 14px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.infoHeader {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 600; color: var(--text-main);
+  margin-bottom: 14px;
+}
+.infoSectionTitle {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-dim); margin: 20px 0 8px;
+}
+/* Small stat tiles for the live-database Info tab. Deliberately NOT called
+   .infoGrid: that name is already the PLC Info view's two-column card layout,
+   and this file is one CSS-module namespace — the duplicate silently won. */
+.statGrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.infoStat {
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 10px 12px;
+}
+.infoStatValue {
+  font-size: 20px; font-weight: 700; color: var(--text-main);
+  font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.infoStatLabel {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-dim); margin-top: 3px;
+}
+.infoChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.infoChip {
+  font-size: 11.5px; padding: 2px 8px; border-radius: var(--radius-sm);
+  color: var(--text-muted); background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+}
+.cmdGrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.cmdCard {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  text-align: left; cursor: pointer;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); padding: 10px 12px;
+}
+.cmdCard:hover { background: var(--bg-hover); border-color: var(--accent-primary); }
+.cmdIcon { display: inline-flex; margin-bottom: 4px; }
+.cmdLabel { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.cmdDesc { font-size: 11px; color: var(--text-dim); }
+
+/* Tables-overview list in the live Info card (mirrors the PLC measurements list). */
+.overviewList { display: flex; flex-direction: column; }
+.overviewRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+}
+.overviewRow:last-child { border-bottom: 0; }
+.overviewName {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-main);
+}
+.overviewCount {
+  flex: none;
+  color: var(--text-muted);
+  font-family: 'Fira Code', monospace; font-size: 11px;
+}
+.overviewMore { padding-top: 6px; font-size: 11px; color: var(--text-dim); font-style: italic; }

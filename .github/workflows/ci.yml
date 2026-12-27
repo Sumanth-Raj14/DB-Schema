@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # CI never launches a browser or the desktop shell; skip the ~400MB of
+      # binaries puppeteer/electron would otherwise download on install.
+      PUPPETEER_SKIP_DOWNLOAD: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22+ required: `node --test` only expands glob positional args from
+          # Node 21, and electron declares engines.node >= 22.12.0.
+          node-version: '22'
+          cache: npm
+
+      # package-lock.json is committed, so `npm ci` is the normal path.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests (node:test)
+        run: npm test
+
+      - name: Component tests (vitest)
+        run: npm run test:ui
+
+      - name: Production build
+        run: npm run build

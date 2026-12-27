@@ -1,0 +1,12 @@
+const puppeteer = require('puppeteer'); const path=require('path'),os=require('os');
+const clickText=async(p,t)=>{const h=await p.evaluateHandle((t)=>[...document.querySelectorAll('button,div,span')].find(e=>e.textContent.trim()===t||e.textContent.trim().startsWith(t)),t);const el=h.asElement();if(!el)throw new Error('no '+t);await el.click();};
+(async()=>{const b=await puppeteer.launch({headless:'new',args:['--no-sandbox']});const p=await b.newPage();await p.setViewport({width:1500,height:900});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.goto('http://localhost:5188',{waitUntil:'networkidle2'});await new Promise(r=>setTimeout(r,800));
+await clickText(p,'Databases');await new Promise(r=>setTimeout(r,500));await clickText(p,'Sample Shop');
+await p.waitForFunction(()=>[...document.querySelectorAll('*')].some(e=>e.style&&e.style.width==='232px'),{timeout:12000});
+await clickText(p,'Advisor');await new Promise(r=>setTimeout(r,700));
+await p.screenshot({path:path.join(os.tmpdir(),'advisor.png')});
+const shown=await p.evaluate(()=>document.body.textContent.includes('Schema Advisor'));
+const findings=await p.evaluate(()=>document.body.textContent.match(/CREATE INDEX|no primary key|foreign key/gi)?.length||0);
+await b.close();console.log('Advisor shown:',shown,'| finding-ish matches:',findings,'| errors:',errs.length?errs.slice(0,3):'none');})();

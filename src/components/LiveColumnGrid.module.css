@@ -1,0 +1,122 @@
+/* LiveColumnGrid — every column in the database in one flat grid.
+   Geometry mirrors the PLC field grid so the two lanes feel like one tool. */
+
+/* min-width: 0 matters: without it this pane refuses to shrink and pushes the
+   270px properties rail out of the clipped container, with no scrollbar and no
+   cue that anything is missing. */
+.wrap { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+
+.bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-panel);
+}
+.title { font-size: 13px; font-weight: 600; color: var(--text-main); }
+.spacer { flex: 1; }
+
+/* A warning is a state, not decoration: it is also the filter for that state. */
+.warn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--accent-orange);
+  background: transparent; color: var(--accent-orange);
+  font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.warn:hover { background: rgba(245, 158, 11, 0.12); }
+.warnOn { background: var(--accent-orange); color: #1a1206; }
+
+.searchRow { position: relative; display: flex; align-items: center; }
+.searchIcon { position: absolute; left: 8px; color: var(--text-dim); pointer-events: none; }
+.searchRow { min-width: 0; }
+.search {
+  /* A fixed width becomes an automatic minimum size, so the only way to navigate
+     this grid used to be clipped away on a narrow window. */
+  width: 260px; max-width: 100%; min-width: 90px; height: 26px; padding: 0 8px 0 26px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  background: var(--bg-surface); color: var(--text-main); font-size: 12px;
+}
+.search:focus { outline: none; border-color: var(--accent-primary); }
+
+.gridWrap { flex: 1; min-height: 0; overflow: auto; }
+
+.grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+.grid thead th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 6px 8px; text-align: left;
+  background: var(--bg-surface); color: var(--text-dim);
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--border-color);
+}
+.grid tbody td {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-main);
+}
+.grid tbody tr:hover td { background: var(--bg-hover); }
+
+.thNum { width: 44px; }
+.thTable { width: 180px; }
+.thName { width: 200px; }
+.thType { width: 170px; }
+.thFlag { width: 52px; text-align: center; }
+.thDefault { width: 140px; }
+.thFk { width: 190px; }
+.thAct { width: 40px; }
+
+.num { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.tdFlag { text-align: center; }
+.tdDim { color: var(--text-muted); font-family: 'Fira Code', monospace; font-size: 11px; }
+.tdAct { text-align: center; }
+
+.tdTable { display: flex; align-items: center; gap: 5px; }
+.tableBtn {
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 0; border: 0; background: none;
+  color: var(--text-muted); font-size: 12px; text-align: left; cursor: pointer;
+}
+.tableBtn:hover { color: var(--accent-primary); text-decoration: underline; }
+.viewIcon { vertical-align: -1px; margin-right: 3px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-orange); flex: none; }
+
+.cell {
+  width: 100%; height: 24px; padding: 0 6px;
+  border: 1px solid transparent; border-radius: 4px;
+  background: transparent; color: var(--text-main); font-size: 12px;
+}
+.cell:hover:not(:disabled) { border-color: var(--border-color); }
+.cell:focus { outline: none; border-color: var(--accent-primary); background: var(--bg-surface); }
+.cell:disabled { color: var(--text-dim); }
+.mono { font-family: 'Fira Code', monospace; font-size: 11px; }
+/* The conflicting value itself is marked — the chip says how many, this says which. */
+.cellWarn { border-color: var(--accent-orange); }
+
+.check { accent-color: var(--accent-primary); width: 13px; height: 13px; cursor: pointer; }
+.pk { color: var(--accent-primary); vertical-align: -2px; }
+.fk { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-blue); }
+
+.rowDropped td { opacity: 0.45; text-decoration: line-through; }
+.rowBtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent;
+  color: var(--text-dim); cursor: pointer;
+}
+.rowBtn:hover { background: var(--bg-hover); color: var(--accent-red); }
+
+.empty { padding: 24px; text-align: center; color: var(--text-dim); }
+
+.status {
+  display: flex; align-items: center; gap: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  font-size: 11px; color: var(--text-muted);
+}
+.status strong { color: var(--text-main); font-variant-numeric: tabular-nums; }
+.statusPending strong { color: var(--accent-orange); }
+.hint { color: var(--text-dim); font-style: italic; }
+
+/* The grid sits beside the properties rail, same as the per-table view. */
+.split { display: flex; flex: 1; min-height: 0; }
+.rowSelected td { background: color-mix(in srgb, var(--accent-primary) 12%, transparent) !important; }

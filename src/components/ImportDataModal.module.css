@@ -1,0 +1,278 @@
+/* ImportDataModal — CSV/JSON → live table bulk insert.
+   Chrome mirrors DataModal.module.css: neutral CSS vars only, one lime accent
+   (the primary Import button), both themes via the shared variable set. */
+
+.overlay {
+  position: fixed; inset: 0; z-index: 1100;
+  background: rgba(0,0,0,0.55); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  width: 92vw; max-width: 720px; max-height: 88vh;
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+
+/* ── Header ── */
+.header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.icon { color: var(--accent-primary); flex: none; }
+.title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.sub { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.iconBtn {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; border: none; color: var(--text-muted); border-radius: var(--radius-sm); cursor: pointer;
+  flex: none;
+}
+.iconBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* ── Body ── */
+.body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
+.section { margin-bottom: 16px; }
+.section:last-child { margin-bottom: 0; }
+
+.sectionLabel {
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--text-dim); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+}
+.stepNum {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--bg-raised); color: var(--text-muted);
+  font-size: 9px; font-weight: 700; letter-spacing: 0;
+}
+
+/* ── Dropzone / file picker ── */
+.drop {
+  border: 1px dashed var(--border-light); border-radius: var(--radius-md);
+  background: var(--bg-surface); padding: 26px 18px; text-align: center;
+  cursor: pointer; transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.drop:hover { border-color: var(--accent-primary); background: var(--bg-hover); }
+.dropIcon { color: var(--text-muted); margin-bottom: 8px; }
+.dropTitle { font-size: 13px; color: var(--text-main); font-weight: 500; }
+.dropHint { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+.hiddenInput { display: none; }
+
+/* ── File summary bar ── */
+.fileBar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; background: var(--bg-surface);
+  border: 1px solid var(--border-color); border-radius: var(--radius-md);
+}
+.fileName { font-size: 12px; color: var(--text-main); font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.fileMeta { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.fileBar .spacer { flex: 1; }
+.check {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; color: var(--text-muted); cursor: pointer; user-select: none;
+}
+.check input { accent-color: var(--accent-primary); cursor: pointer; }
+
+/* ── Preview table ── */
+.previewWrap {
+  overflow: auto; max-height: 220px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-md);
+}
+.table { border-collapse: separate; border-spacing: 0; width: 100%; }
+.table thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--bg-surface);
+  text-align: left; padding: 6px 10px;
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--text-muted); white-space: nowrap;
+  border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+}
+.table td {
+  padding: 4px 10px; border-bottom: 1px solid var(--border-color); border-right: 1px solid var(--border-color);
+  color: var(--text-main); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+  font-family: 'Fira Code', monospace; font-size: 11.5px;
+}
+.table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-surface) 45%, transparent); }
+.rownum { color: var(--text-dim); text-align: right; font-variant-numeric: tabular-nums; width: 1%; }
+.nullTag { color: var(--text-dim); font-style: italic; }
+
+/* ── Column mapping ── */
+.mapGrid { display: flex; flex-direction: column; gap: 6px; }
+.mapRow {
+  display: grid; grid-template-columns: 1fr 22px 1fr; align-items: center; gap: 8px;
+}
+.mapTarget {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 12px; color: var(--text-main);
+}
+.mapColName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapType { font-size: 10px; color: var(--text-dim); font-family: 'Fira Code', monospace; }
+.pkIcon { color: var(--accent-primary); flex: none; }
+.reqDot { color: var(--tint-red-text); font-weight: 700; }
+.arrow { color: var(--text-dim); display: inline-flex; justify-content: center; }
+.select {
+  width: 100%;
+  background: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-main);
+  border-radius: var(--radius-sm); padding: 5px 8px; font-size: 12px; outline: none; cursor: pointer;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.select:focus { border-color: var(--accent-primary); box-shadow: var(--ring); }
+.selectSkip { color: var(--text-dim); }
+
+/* ── Progress ── */
+.progressWrap { padding: 4px 0; }
+.progressLabel { font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+.progressTrack { height: 8px; border-radius: 999px; background: var(--bg-raised); overflow: hidden; }
+.progressBar { height: 100%; background: var(--accent-primary); border-radius: 999px; transition: width 0.2s var(--ease); }
+
+/* ── Result summary ── */
+.result {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  background: var(--bg-surface); text-align: center;
+}
+.resultIcon { align-self: center; }
+.okIcon { color: var(--tint-green-text); }
+.errIcon { color: var(--tint-red-text); }
+.resultBig { font-size: 22px; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.resultSub { font-size: 12px; color: var(--text-muted); }
+.errList {
+  text-align: left; margin-top: 6px; max-height: 120px; overflow: auto;
+  border-top: 1px solid var(--border-color); padding-top: 8px;
+}
+.errItem { font-size: 11px; color: var(--tint-red-text); font-family: 'Fira Code', monospace; margin-bottom: 3px; }
+
+/* ── Empty / hint ── */
+.hint { font-size: 11.5px; color: var(--text-dim); }
+
+/* ── Footer ── */
+.footer {
+  display: flex; align-items: center; gap: 8px; justify-content: flex-end;
+  padding: 9px 12px; border-top: 1px solid var(--border-color); background: var(--bg-surface);
+}
+.footInfo { margin-right: auto; font-size: 11px; color: var(--text-dim); }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Delimited-format options ───────────────────────────────────────────────
+   The parser used to hardcode a comma and a double quote; these expose what a
+   real file actually needs. Wraps, because there are six of them. */
+.csvOpts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 0 4px;
+  border-bottom: 1px solid var(--border-subtle, #23262b);
+}
+
+.csvOpt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-tertiary, #8b8f96);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.csvOpt select,
+.csvOpt input {
+  padding: 3px 7px;
+  border: 1px solid var(--border-color, #333);
+  border-radius: 5px;
+  background: var(--bg-secondary, #16181c);
+  color: var(--text-primary, #e8e8e8);
+  font: inherit;
+  font-size: 11.5px;
+}
+
+.csvOpt select:focus,
+.csvOpt input:focus { border-color: var(--accent-primary, #b5bc38); outline: none; }
+
+.csvSummary {
+  margin-left: auto;
+  color: var(--text-tertiary, #8b8f96);
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* Fixed-width column boundaries, in the 1-based notation the user reads. Wider
+   than the other option controls because the value is a list, not a word. */
+.spanInput {
+  width: 170px;
+  padding: 3px 7px;
+  background: var(--bg-primary, #0d1117);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 5px;
+  color: var(--text-primary, #e8e8e8);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+}
+
+.spanInput:focus { border-color: var(--accent, #a3e635); outline: none; }
+
+/* How an existing row is handled. Chips rather than a select: the four options
+   are the whole decision, and reading them side by side is faster than opening
+   a list to find out what the choices even are. */
+.modeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.modeChip {
+  padding: 5px 11px;
+  background: var(--bg-primary, #0d1117);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 20px;
+  color: var(--text-tertiary, #8b8f96);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.modeChip:hover { color: var(--text-primary, #e8e8e8); }
+
+.modeOn {
+  background: var(--accent, #a3e635);
+  border-color: var(--accent, #a3e635);
+  color: #0d1117;
+}
+
+.keyPick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  align-items: center;
+  margin-top: 9px;
+  padding: 9px 11px;
+  background: var(--bg-surface, #161b22);
+  border: 1px solid var(--border-color, #333);
+  border-radius: 7px;
+}
+
+.keyLabel {
+  color: var(--text-tertiary, #8b8f96);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.keyOpt {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--text-secondary, #c9d1d9);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.keyOpt input { accent-color: var(--accent, #a3e635); }
+
+.keyWarn {
+  flex-basis: 100%;
+  color: #fbbf24;
+  font-size: 11px;
+}
