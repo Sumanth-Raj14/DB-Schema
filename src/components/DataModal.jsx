@@ -654,7 +654,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
     const r = await api.txnEnd(t.sessionId, action);
     setTxnBusy(false);
     setTxn(null);
-    if (!r || !r.success) toast?.(r?.error || `Could not ${action}`, 'error');
+    if (!r || !r.success) toast?.(r?.error || (action === 'commit' ? 'Could not commit' : 'Could not roll back'), 'error');
     else toast?.(action === 'commit' ? `Committed ${t.pending} change${t.pending === 1 ? '' : 's'}` : `Rolled back ${t.pending} change${t.pending === 1 ? '' : 's'}`, action === 'commit' ? 'success' : 'info');
     reload();
   };

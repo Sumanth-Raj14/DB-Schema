@@ -767,7 +767,7 @@ export default function ConnectionManager() {
             )}
 
             {connections.length > 0 && groupNames.map(g => (
-              <CollapsibleGroup key={g} label={g} count={groups[g].length} collapsed={collapsedGroups.has(g)} onToggle={() => toggleGroup(g)}>
+              <CollapsibleGroup key={g} label={g === 'Ungrouped' ? 'Ungrouped' : g} count={groups[g].length} collapsed={collapsedGroups.has(g)} onToggle={() => toggleGroup(g)}>
                 {groups[g].map(conn => <ConnRow key={conn.id} {...rowProps(conn)} />)}
               </CollapsibleGroup>
             ))}

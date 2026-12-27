@@ -208,7 +208,9 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
     return next;
   });
 
-  const endpoint = (label, connId, setConnId, db, setDb, model, schemaName, setSchemaName) => (
+  const endpoint = (side, connId, setConnId, db, setDb, model, schemaName, setSchemaName) => {
+    const label = side === 'source' ? 'Source · truth' : 'Target';
+    return (
     <div className={styles.endpoint}>
       <div className={styles.sectionLabel}>{label}</div>
       <select
@@ -243,7 +245,8 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
         )}
       </div>
     </div>
-  );
+    );
+  };
 
   const section = (title, cls, items, render) => items.length > 0 && (
     <div className={styles.section}>
@@ -265,11 +268,11 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
 
         {/* Config: source → target */}
         <div className={styles.config}>
-          {endpoint('Source · truth', srcConnId, setSrcConnId, srcDb, setSrcDb, phase === 'results' ? srcModel : null, srcSchema, setSrcSchema)}
+          {endpoint('source', srcConnId, setSrcConnId, srcDb, setSrcDb, phase === 'results' ? srcModel : null, srcSchema, setSrcSchema)}
           <button type="button" className={styles.swapBtn} onClick={swap} disabled={phase === 'loading'} title="Swap source and target">
             <ArrowLeftRight size={15} />
           </button>
-          {endpoint('Target', tgtConnId, setTgtConnId, tgtDb, setTgtDb, phase === 'results' ? tgtModel : null, tgtSchema, setTgtSchema)}
+          {endpoint('target', tgtConnId, setTgtConnId, tgtDb, setTgtDb, phase === 'results' ? tgtModel : null, tgtSchema, setTgtSchema)}
           <button
             type="button"
             className="btn btn-primary"

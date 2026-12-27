@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { findText, isManual, keyOf, translateSource } from '../src/utils/translateSource.mjs';
+import { findText, isTranslated, keyOf, translateSource } from '../src/utils/translateSource.mjs';
 
 const keysOf = (code) => findText(code).map((f) => keyOf(f.key));
 
 test('X1 only words written in the source are marked, never values, code or option values', () => {
   assert.deepEqual(keysOf(`const a = <p title="Close it">Hi there {name} <b>{busy ? 'Saving…' : \`Saved \${n} row\${n === 1 ? '' : 's'}\`}</b></p>`), ['Close it', 'Hi there', 'Saving…', 'Saved {0} row{1}']);
   assert.deepEqual(keysOf(`const a = <><code>SELECT all</code><option>Left join</option><option value="l">Left join</option><i className="big box" id="some id">{fn('not this')}{x === 'nor this' && y}</i></>`), ['Left join']);
-  assert.deepEqual(keysOf("toast(`Added \"${x}\"`); log('no'); const T = [{ label: 'SQL Editor', id: 'a b' }]; toast('kebab-case')"), ['Added "{0}"', 'SQL Editor']);
+  assert.deepEqual(keysOf("toast(`Added \"${x}\"`); log('no'); const T = [{ label: 'SQL Editor', id: 'a b' }]; toast('kebab-case'); api.save({ title: 'Kept as is' })"), ['Added "{0}"', 'SQL Editor']);
+  assert.deepEqual(keysOf("const EVENT_NAMES = { open: 'Form opened' }; const ROWS = [['entity', 'Entity', 'Table names only']]; const f = ({ title = 'Are you sure?' }) => title; const r = { error: x || 'Query failed' }; confirm('Go on?')"), ['Form opened', 'Entity', 'Table names only', 'Are you sure?', 'Query failed', 'Go on?']);
+  assert.deepEqual(keysOf("const s = { body: 'SELECT ${column} FROM t', text: 'customers', error: code }; const CITY_LIST = { a: 'New York' }"), [], 'data under the same names');
+  assert.deepEqual(['/contexts/SchemaContext.jsx', '/utils/engineCatalog.js', '/components/UserGuide.jsx', '/utils/dialogs.js', '/App.jsx'].map(isTranslated), [false, false, false, true, true]);
   assert.deepEqual(keysOf('const a = <p>Don&apos;t\n   stop</p>'), ["Don't stop"]);
 });
 
@@ -19,7 +22,7 @@ test('X1 the wrapped source still says the same in English, spaces included', as
 });
 
 const LANGS = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'pl', 'ru', 'uk'];
-const keys = new Set(readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.jsx') && !isManual(`/${f}`))
+const keys = new Set(readdirSync('src', { recursive: true }).filter((f) => isTranslated(`/${f.replaceAll('\\', '/')}`))
   .flatMap((f) => findText(readFileSync(`src/${f}`, 'utf8'), f).map((x) => keyOf(x.key))));
 const SCRIPT = { ja: /[\u3040-\u30ff\u4e00-\u9fff]/, ko: /[\uac00-\ud7af]/, ru: /[а-яё]/i, uk: /[а-яіїєґ]/i };
 

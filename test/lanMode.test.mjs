@@ -97,6 +97,9 @@ test('with sign-in on, only an administrator can export saved passwords', async 
     const tok = (await j('/auth/login', { method: 'POST', body: { username: role, password: 'password123' } })).body.token;
     assert.equal((await j('/connections/export?secrets=1', { token: tok })).status, 403, role);
     assert.equal((await j('/connections/export', { token: tok })).status, 200, `${role} may export without passwords`);
+    // Opening a shared project runs its scripts, so a read-only account cannot put any there.
+    assert.equal((await j('/projects', { token: tok, method: 'POST', body: { name: `of ${role}` } })).status, role === 'viewer' ? 403 : 200, role);
+    assert.equal((await j('/projects', { token: tok })).status, 200, role);
   }
   assert.equal((await j('/connections/export?secrets=1', { token: owner })).status, 200, 'the owner may');
 });

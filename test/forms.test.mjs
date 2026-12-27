@@ -223,6 +223,7 @@ test('B52 scripts move and change records, filter, sort and reload', async () =>
     button('narrow', `await form.addFilter({ col: 'total', op: '>', value: 20 }); console.log(form.total);
       await form.setSort('total', 'desc'); console.log(form.record.total); await form.clearFilters(); console.log(form.total);
       form.currentColumn = 'total'; form.records = [{ a: 1 }]; await form.addFilter('a', '=', 2); `),
+    button('loop', `for (let i = 0; i < 3; i++) await app.processEvents(); form.currentColumn = 'total'; await form.next(); console.log('column', form.currentColumn);`),
     { type: 'tableview', name: 'lines', source: { kind: 'table', table: 'lines' }, fieldMap: [{ to: 'order_id', from: 'id' }], script: "console.log('row', control.name, form.subform('lines').currentRow)" },
   ], events: { filterAdded: "console.log('added', event.col)", filterRemoved: "console.log('removed', event.col)", preCreate: "console.log('pre', form.records.length)", open: "console.log('open', form.records.length)" } });
   assert.deepEqual(said().filter((t) => /pre|open/.test(t)), ['pre 0', 'open 5']);
@@ -232,6 +233,8 @@ test('B52 scripts move and change records, filter, sort and reload', async () =>
   const text = said().join('|');
   for (const want of ['1 C4 5', 'Edited false', 'added total', '3', '50', 'removed total', '5', 'row lines 0']) assert.ok(text.includes(want), `${want} in ${text}`);
   assert.equal(api.db.orders[1].customer, 'Edited');
+  await click(c, 'loop');
+  assert.ok(said().includes('column total'), said().join('|'));
   await c.close();
 });
 

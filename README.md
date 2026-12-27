@@ -45,7 +45,8 @@ browser or shared through the server.
   exact command and asks first.
 
 **Languages:** Tools → Language offers French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and
-Ukrainian. The user guide, the lessons, messages from the server and databases, and a few built-in names stay in English. The translations have not been
+Ukrainian. The user guide, the lessons, the SQL reference cards, the long explanations of database errors, the
+starter model, and messages from the server and databases stay in English. The translations have not been
 checked by native speakers; corrections go in `src/locales/<language>.json`, where the English text is the key.
 
 **Sync between computers:** Databases → Sync keeps snippets, bookmarks and the connection list in a folder of Google

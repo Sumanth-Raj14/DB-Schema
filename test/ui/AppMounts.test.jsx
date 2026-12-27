@@ -70,7 +70,11 @@ vi.mock('../../src/utils/api', () => {
     searchHistory: async () => ({ success: true, history: [], total: 0, limit: 100, offset: 0 }),
   }
   const api = new Proxy(known, {
-    get: (t, k) => (k in t ? t[k] : (t[k] = async () => ({ success: true }))),
+    get: (t, k) => {
+      const fn = k in t ? t[k] : (t[k] = async () => ({ success: true }))
+      // Set by the untranslated-text sweep (vitest.pseudo.config.js) to see what is sent.
+      return globalThis.onApiCall ? (...a) => { globalThis.onApiCall(k, a); return fn(...a) } : fn
+    },
   })
   return { api, default: api, auth: { getToken: () => '', setToken() {} } }
 })
@@ -126,7 +130,7 @@ afterEach(() => {
 
 const opts = { timeout: 30000 }
 const tick = (ms = 150) => act(() => new Promise((r) => setTimeout(r, ms)))
-const page = () => document.body.textContent
+const page = () => document.body.textContent.replaceAll('\uFEFF', '') // the mark of vitest.pseudo.config.js
 const mainText = () => document.querySelector('main')?.textContent ?? ''
 
 async function mount({ tab = 'learn', conn = null, lane = null } = {}) {

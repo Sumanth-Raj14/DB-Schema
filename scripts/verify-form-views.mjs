@@ -18,7 +18,9 @@ import { startServer } from '../test/helpers/gateServer.mjs';
 const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const dir = mkdtempSync(join(tmpdir(), 'pgv-'));
 const login = { host: '127.0.0.1', port, user: 'v', password: 'v', database: 'postgres' };
-const db = new EmbeddedPostgres({ databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: false, onLog: () => {}, onError: () => {} });
+// persistent: the package's own clean-up gives up at once while Windows still holds
+// a file, so the folder is removed below, with retries.
+const db = new EmbeddedPostgres({ databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: true, onLog: () => {}, onError: () => {} });
 let server; let client; let ok = false;
 try {
   await db.initialise();
@@ -54,7 +56,8 @@ try {
   await client?.end();
   server?.stop();
   await db.stop();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 }); }
+  catch (e) { console.log(`left behind: ${dir} (${e.code})`); }
 }
 if (ok) console.log('FORM VIEWS OK');
 process.exit(ok ? 0 : 1);
