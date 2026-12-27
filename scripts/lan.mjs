@@ -41,10 +41,11 @@ if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(
   server.on('exit', (code) => { process.exitCode = code ?? 0; });
   process.on('SIGINT', () => { if (server.exitCode === null) server.kill(); process.exit(0); });
 
-  const urls = lanAddresses().map((ip) => `http://${ip}:${UI_PORT}`);
+  const scheme = process.env.TLS_CERT && process.env.TLS_KEY ? 'https' : 'http';
+  const urls = lanAddresses().map((ip) => `${scheme}://${ip}:${UI_PORT}`);
   console.log('\nOpen the workbench from another PC on this network:');
   for (const u of urls.length ? urls : ['(no network address found — is this PC connected?)']) console.log(`  ${u}`);
-  console.log(`On this PC: http://localhost:${UI_PORT}  (first time: create the owner account here)`);
+  console.log(`On this PC: ${scheme}://localhost:${UI_PORT}  (first time: create the owner account here)`);
   console.log('Sign-in is required. If another PC cannot connect, allow Node.js through Windows Defender Firewall for the network type this PC is on (Private or Public).');
   console.log(process.env.ALLOW_DB_WRITES === '1' ? 'Databases are WRITABLE (ALLOW_DB_WRITES=1).\n' : 'Databases are read-only.\n');
 }

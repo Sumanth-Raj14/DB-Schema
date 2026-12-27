@@ -32,6 +32,9 @@ import practiceRouter from './routes/practice.js';
 import txnRouter from './routes/txn.js';
 import { requireAuth, authEnabled } from './auth.js';
 import { networkInterfaces } from 'node:os';
+import { readFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { auditMutations } from './audit.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -68,6 +71,9 @@ function ownLanOrigin(origin) {
   let url;
   try { url = new URL(origin); } catch { return false; }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  // The page and the API share one port in network mode; another service on this
+  // machine is a different origin and stays out.
+  if (Number(url.port || (url.protocol === 'https:' ? 443 : 80)) !== Number(PORT)) return false;
   return Object.values(networkInterfaces()).flat()
     .some((a) => a && (a.family === 'IPv4' || a.family === 4) && a.address === url.hostname);
 }
@@ -75,7 +81,7 @@ app.use(cors({
   origin(origin, cb) {
     if (!origin || FILE_ORIGIN.has(origin) || LOCAL_ORIGIN.test(origin)) return cb(null, true);
     if (authEnabled() && ownLanOrigin(origin)) return cb(null, true);
-    return cb(new Error('Origin not allowed'));
+    return cb(Object.assign(new Error('Origin not allowed'), { status: 403, expose: true }));
   },
 }));
 app.use(express.json({ limit: '10mb' }));
@@ -163,6 +169,9 @@ if (webModeEnabled()) {
     countUsers: () => {
       try { return getDb().prepare('SELECT count(*) AS n FROM users').get().n; } catch { return null; }
     },
+    listUsers: () => {
+      try { return getDb().prepare('SELECT username, role FROM users ORDER BY id').all(); } catch { return []; }
+    },
     countAdmins: () => {
       try { return getDb().prepare("SELECT count(*) AS n FROM users WHERE role IN ('owner', 'admin')").get().n; } catch { return null; }
     },
@@ -175,8 +184,22 @@ if (webModeEnabled()) {
   mountWebMode(app, express);
 }
 
-const httpServer = app.listen(PORT, HOST, () => {
-  console.log(`BBF Database Workbench server running on http://${HOST}:${PORT}`);
+// Express's own error page is HTML with a stack trace. Answer in JSON, and keep
+// the detail of an unexpected failure in this log rather than the response.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(`${req.method} ${req.path} failed:`, err);
+  res.status(status).json({ success: false, error: status < 500 && err.expose ? err.message : 'Internal server error' });
+});
+
+// HTTPS when a certificate is supplied; plain HTTP otherwise (webMode warns).
+const TLS = !!(process.env.TLS_CERT && process.env.TLS_KEY);
+const httpServer = TLS
+  ? createHttpsServer({ cert: readFileSync(process.env.TLS_CERT), key: readFileSync(process.env.TLS_KEY) }, app)
+  : createHttpServer(app);
+httpServer.listen(PORT, HOST, () => {
+  console.log(`BBF Database Workbench server running on ${TLS ? 'https' : 'http'}://${HOST}:${PORT}`);
 
   // Real-time collaboration rides on the same HTTP server. Off unless asked
   // for: a single-user desktop session has nobody to collaborate with, and an

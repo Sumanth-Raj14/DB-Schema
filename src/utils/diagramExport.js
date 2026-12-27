@@ -91,7 +91,7 @@ export function exportSVGString(measurements, rows, opts = {}) {
   // legend agree; two different stacks in one document is how a diagram ends
   // up with mismatched metrics between its boxes and its labels.
   const family = fontStack(opts.font);
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const BW = 220, HDR = 26, ROW = 18, GAP_X = 70, GAP_Y = 50, PAD = 30;
   const cols = Math.max(1, Math.ceil(Math.sqrt(measurements.length || 1)));
   const pos = {};
@@ -121,7 +121,7 @@ export function exportSVGString(measurements, rows, opts = {}) {
   });
 
   const boxSvg = boxes.map(({ m, fields, x: bx, y: by, w, h }) => {
-    const color = m.color || '#3b82f6';
+    const color = esc(m.color || '#3b82f6');
     const rowsSvg = (fields.length ? fields : [{ key: '(no columns)' }]).map((f, i) => {
       const fy = by + HDR + i * ROW + 13;
       const marks = [f.pk ? 'PK' : '', f.fk ? 'FK' : '', f.uq ? 'UQ' : ''].filter(Boolean).join(' ');
@@ -169,7 +169,7 @@ export const exportDiagramPDF = (measurements, rows, opts = {}) => {
   const legend = names.length
     ? `<div class="lg">${names.length} relationship${names.length === 1 ? '' : 's'}` +
       (pages > 1 ? ` · ${pages} sheets at 1:1` : '') + '<ul>' +
-      names.map((k) => `<li>${k.replace('->', ' → ')} (${links[k]})</li>`).join('') + '</ul></div>'
+      names.map((k) => `<li>${k.replace('->', ' → ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')} (${links[k]})</li>`).join('') + '</ul></div>'
     : '';
 
   const w = typeof window !== 'undefined' ? window.open('', '_blank') : null;

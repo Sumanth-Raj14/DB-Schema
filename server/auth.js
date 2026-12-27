@@ -20,26 +20,31 @@ export function verifyPassword(password, stored) {
   }
 }
 
+// Only a digest of the token is stored, so reading the app store does not hand
+// over live sessions. The prefix tells it apart from tokens stored before this.
+const tokenDigest = (token) => `sha256:${crypto.createHash('sha256').update(String(token)).digest('hex')}`;
+
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export function createSession(userId) {
   const db = getDb();
   const token = crypto.randomBytes(32).toString('hex');
   const expires = Date.now() + SESSION_TTL_MS;
-  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(token, userId, expires);
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(tokenDigest(token), userId, expires);
   return token;
 }
 
 export function getSessionUser(token) {
   if (!token) return null;
   const db = getDb();
+  const digest = tokenDigest(token);
   const row = db.prepare(`
     SELECT s.token, s.expires_at, u.id, u.username, u.role
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?
-  `).get(token);
+  `).get(digest);
   if (!row) return null;
   if (Number(row.expires_at) < Date.now()) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(digest);
     return null;
   }
   return { id: row.id, username: row.username, role: row.role };
@@ -47,10 +52,16 @@ export function getSessionUser(token) {
 
 export function destroySession(token) {
   if (!token) return;
-  getDb().prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  getDb().prepare('DELETE FROM sessions WHERE token = ?').run(tokenDigest(token));
 }
 
-function bearer(req) {
+/** Sign a user out everywhere, after a password or role change. `exceptToken` keeps the caller's own session. */
+export function destroyUserSessions(userId, exceptToken = null) {
+  getDb().prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?')
+    .run(userId, exceptToken ? tokenDigest(exceptToken) : '');
+}
+
+export function bearer(req) {
   const h = req.get('authorization') || '';
   const m = h.match(/^Bearer\s+(.+)$/i);
   return m ? m[1] : null;
@@ -71,6 +82,24 @@ export const canWrite = (role) => WRITER_ROLES.has(role);
 export const canAdmin = (role) => ADMIN_ROLES.has(role);
 export const isValidRole = (role) => ROLES.includes(role);
 
+/**
+ * What only an administrator may do once sign-in is on. Connections, drivers and
+ * jobs are shared by everyone on the server, so changing one changes what every
+ * other user's work runs against. Kept in one table, checked by the one
+ * middleware every route passes through, so a new route cannot forget it.
+ */
+const ADMIN_ROUTES = [
+  { methods: 'write', path: /^\/api\/connections(?!\/test\/[^/]+\/?$)(\/|$)/i }, // testing a SAVED one stays open
+  { methods: 'write', path: /^\/api\/drivers(\/|$)/i },
+  { methods: 'write', path: /^\/api\/jobs(?!\/explain\/?$)(\/|$)/i },
+  { methods: 'write', path: /^\/api\/roles(?!\/preview\/?$)(\/|$)/i },
+  { methods: 'write', path: /^\/api\/admin\/(kill|maintenance)\/?$/i },
+  { methods: 'write', path: /^\/api\/backup\/restore\/?$/i },
+  { methods: 'any', path: /^\/api\/audit(\/|$)/i },
+];
+export const needsAdmin = (method, path) => ADMIN_ROUTES.some((r) =>
+  (r.methods === 'any' || !['GET', 'HEAD', 'OPTIONS'].includes(method)) && r.path.test(path));
+
 export function requireAuth(req, res, next) {
   if (!authEnabled()) return next();
   const user = getSessionUser(bearer(req));
@@ -79,6 +108,9 @@ export function requireAuth(req, res, next) {
   const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
   if (mutating && !canWrite(user.role)) {
     return res.status(403).json({ success: false, error: 'Read-only role: write not permitted' });
+  }
+  if (!canAdmin(user.role) && needsAdmin(req.method, `${req.baseUrl}${req.path}`)) {
+    return res.status(403).json({ success: false, error: 'Only an administrator can do this on a shared server.' });
   }
   next();
 }

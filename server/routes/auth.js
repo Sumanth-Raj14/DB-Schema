@@ -1,14 +1,10 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { hashPassword, verifyPassword, createSession, destroySession, getSessionUser, authEnabled } from '../auth.js';
+import { hashPassword, verifyPassword, createSession, destroySession, destroyUserSessions, getSessionUser, authEnabled, bearer } from '../auth.js';
+import { loginLimit } from '../loginLimit.js';
 import { availableProviders, ldapAuthenticate, ldapConfig } from '../ssoAuth.js';
 
 const router = Router();
-
-const bearer = (req) => {
-  const m = (req.get('authorization') || '').match(/^Bearer\s+(.+)$/i);
-  return m ? m[1] : null;
-};
 
 // Register a user. The first user becomes 'owner'. On a server that requires
 // sign-in that is also the LAST self sign-up: after it an administrator adds
@@ -23,7 +19,7 @@ const bearer = (req) => {
 // trust that proxy's X-Forwarded-For if one is ever added.
 const isLoopback = (req) => /^(127\.|::1$|::ffff:127\.)/.test(req.socket?.remoteAddress || '');
 const userCount = (db) => db.prepare('SELECT COUNT(*) c FROM users').get().c;
-const signupOpen = (db, req) => !authEnabled() || (userCount(db) === 0 && isLoopback(req));
+const signupOpen = (db, req) => isLoopback(req) && (!authEnabled() || userCount(db) === 0);
 
 router.post('/register', (req, res) => {
   try {
@@ -52,13 +48,17 @@ router.post('/register', (req, res) => {
   }
 });
 
-router.post('/login', (req, res) => {
+// Compared against when the user does not exist, so both answers take as long.
+const NO_USER_HASH = hashPassword('no such user');
+
+router.post('/login', loginLimit, (req, res) => {
   try {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ success: false, error: 'username and password are required' });
     const db = getDb();
     const u = db.prepare('SELECT id, username, password_hash, role FROM users WHERE username=?').get(String(username));
-    if (!u || !verifyPassword(password, u.password_hash)) {
+    const ok = verifyPassword(password, u?.password_hash || NO_USER_HASH);
+    if (!u || !ok) {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
     const token = createSession(u.id);
@@ -82,7 +82,7 @@ router.get('/providers', (_req, res) => {
  * row is created on first login so sessions, audit and ownership work the same
  * as for a local account.
  */
-router.post('/login/ldap', async (req, res) => {
+router.post('/login/ldap', loginLimit, async (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password) {
     return res.status(400).json({ success: false, error: 'username and password are required' });
@@ -106,6 +106,7 @@ router.post('/login/ldap', async (req, res) => {
       // The directory is authoritative, so a group change takes effect at the
       // next login rather than needing a local edit.
       db.prepare('UPDATE users SET role=? WHERE id=?').run(profile.role, u.id);
+      destroyUserSessions(u.id);
       u.role = profile.role;
     }
 

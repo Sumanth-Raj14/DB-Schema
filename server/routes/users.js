@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { hashPassword, authEnabled, canAdmin, isValidRole, ROLES } from '../auth.js';
+import { hashPassword, destroyUserSessions, bearer, authEnabled, canAdmin, isValidRole, ROLES } from '../auth.js';
 
 // User & role administration (DBeaver/DataGrip-class admin surface). The full role
 // model already lives in auth.js; this exposes CRUD over it.
@@ -66,6 +66,7 @@ router.put('/:id/role', requireAdmin, (req, res) => {
       if (admins <= 1) return res.status(409).json({ success: false, error: 'Cannot demote the last administrator' });
     }
     db.prepare('UPDATE users SET role=? WHERE id=?').run(role, req.params.id);
+    if (target.role !== role) destroyUserSessions(target.id, bearer(req));
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -81,6 +82,7 @@ router.put('/:id/password', requireAdmin, (req, res) => {
     const target = db.prepare('SELECT id FROM users WHERE id=?').get(req.params.id);
     if (!target) return res.status(404).json({ success: false, error: 'User not found' });
     db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(password), req.params.id);
+    destroyUserSessions(target.id, bearer(req));
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

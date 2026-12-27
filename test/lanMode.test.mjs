@@ -55,13 +55,15 @@ test('lanAddresses lists external IPv4 only', () => {
 });
 
 test('with sign-in required, this machine\'s LAN origin is accepted', { skip: !ip && 'no LAN address on this machine' }, async () => {
-  const r = await me(3212, `http://${ip}:5175`);
+  const r = await me(3212, `http://${ip}:3212`);
   assert.equal(r.status, 200);
-  assert.equal(r.headers.get('access-control-allow-origin'), `http://${ip}:5175`);
+  assert.equal(r.headers.get('access-control-allow-origin'), `http://${ip}:3212`);
+  const other = await me(3212, `http://${ip}:5175`);
+  assert.equal(other.headers.get('access-control-allow-origin'), null, 'another port is another origin');
 });
 
 test('with sign-in off, the same LAN origin is refused', { skip: !ip && 'no LAN address on this machine' }, async () => {
-  const r = await me(3213, `http://${ip}:5175`);
+  const r = await me(3213, `http://${ip}:3213`);
   assert.notEqual(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), null);
 });

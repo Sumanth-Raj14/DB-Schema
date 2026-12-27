@@ -76,6 +76,19 @@ export function checkWebConfig(env, deps = {}) {
       warnings.push('No admin account exists, so user management will be unreachable.');
     }
 
+    // Accounts made while sign-in was off (the desktop app allows that) can sign
+    // in here too, so name them: only a person can say which ones belong.
+    const accounts = deps.listUsers ? deps.listUsers() : [];
+    if (accounts.length) {
+      warnings.push(`These accounts can sign in: ${accounts.map((u) => `${u.username} (${u.role})`).join(', ')}. `
+        + 'Remove any you do not recognise in Manage → Users.');
+    }
+
+    if (!(env.TLS_CERT && env.TLS_KEY)) {
+      warnings.push('Traffic is not encrypted (plain HTTP), so passwords and query results can be read on the network. '
+        + 'Use it on a network you trust, or set TLS_CERT and TLS_KEY to certificate files to serve HTTPS.');
+    }
+
     if (env.ALLOW_DB_WRITES === '1') {
       warnings.push('ALLOW_DB_WRITES=1 with a public HOST means any authenticated user can modify '
         + 'the databases this server can reach. Intended?');

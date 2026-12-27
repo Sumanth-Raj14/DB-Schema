@@ -101,6 +101,11 @@ export default function AuthGate({ children }) {
             onChange={e => setUsername(e.target.value)} />
           <input style={input} placeholder="Password" aria-label="Password" type="password" value={password}
             onChange={e => setPassword(e.target.value)} />
+          {window.isSecureContext === false && (
+            <div style={{ color: '#fbbf24', fontSize: 12 }}>
+              This connection is not encrypted. Do not reuse a password from anywhere else.
+            </div>
+          )}
           {error && <div style={{ color: '#fca5a5', fontSize: 12 }}>{error}</div>}
           <button type="submit" disabled={busy || !username || !password} style={primaryBtn}>
             {busy ? '…' : (mode === 'register' ? 'Create account' : 'Sign in')}

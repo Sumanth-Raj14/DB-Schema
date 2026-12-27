@@ -85,11 +85,11 @@ test('viewer role is read-only (RBAC): GET allowed, POST forbidden', async () =>
   assert.equal((await j('/users', { method: 'POST', token: owner, body: { username: 'editor1', password: 'password123' } })).body.success, true);
   assert.equal((await j('/users', { method: 'POST', token: owner, body: { username: 'viewer1', password: 'password123', role: 'viewer' } })).body.success, true);
   const token = (await j('/auth/login', { method: 'POST', body: { username: 'editor1', password: 'password123' } })).body.token;
-  const write = await j('/connections', { method: 'POST', token, body: { name: 'c', type: 'sqlite', filepath: '/tmp/x.db' } });
+  const write = await j('/scripts', { method: 'POST', token, body: { name: 's', content: 'SELECT 1' } });
   assert.equal(write.body.success, true); // editor can write
   const vtok = (await j('/auth/login', { method: 'POST', body: { username: 'viewer1', password: 'password123' } })).body.token;
   assert.equal((await j('/connections', { token: vtok })).status, 200, 'viewer can read');
-  assert.equal((await j('/connections', { method: 'POST', token: vtok, body: { name: 'v', type: 'sqlite', filepath: '/tmp/v.db' } })).status, 403, 'viewer cannot write');
+  assert.equal((await j('/scripts', { method: 'POST', token: vtok, body: { name: 'v', content: 'SELECT 1' } })).status, 403, 'viewer cannot write');
 });
 
 test('logout invalidates the session token', async () => {

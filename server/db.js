@@ -160,6 +160,8 @@ export function getDb() {
         created_at TEXT DEFAULT (datetime('now'))
       )
     `);
+    // Sessions from before tokens were stored as digests can never match again.
+    db.exec("DELETE FROM sessions WHERE token NOT LIKE 'sha256:%'");
 
     // Append-only audit trail of mutating API actions (who did what, when).
     db.exec(`
