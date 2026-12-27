@@ -15,7 +15,7 @@
 // exactly why they survived. These assertions fail loudly instead.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -83,4 +83,10 @@ test('electron loads the built file, and its CSP allows reaching the API', () =>
   assert.match(main, /loadFile\(/, 'the packaged path must load a file, not a URL');
   assert.match(main, /connect-src[^;]*localhost:3042/,
     'the CSP must let the renderer reach the API, or every request is blocked');
+});
+
+test('no stylesheet imports another site: the desktop policy blocks it, and the page that loads it stays blank', () => {
+  const css = readdirSync(join(ROOT, 'src'), { recursive: true }).filter((f) => f.endsWith('.css'));
+  assert.ok(css.length > 20);
+  assert.deepEqual(css.filter((f) => /@import\s+(url\()?['"]?(https?:)?\/\//.test(read('src', f))), []);
 });
