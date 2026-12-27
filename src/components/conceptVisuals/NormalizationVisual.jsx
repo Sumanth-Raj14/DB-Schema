@@ -163,7 +163,7 @@ export default function NormalizationVisual() {
           onClick={() => setStep(step - 1)}
           disabled={step === 0}
         >
-          &lsaquo; Prev
+          ‹ Prev
         </button>
         <div className={styles.dots}>
           {STAGES.map((s, i) => (
@@ -183,7 +183,7 @@ export default function NormalizationVisual() {
           onClick={() => setStep(step + 1)}
           disabled={step === STAGES.length - 1}
         >
-          Next &rsaquo;
+          Next ›
         </button>
       </div>
     </div>

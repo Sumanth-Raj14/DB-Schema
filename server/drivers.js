@@ -165,6 +165,17 @@ export function resolveKind(type) {
   return (ENGINES[type] && ENGINES[type].kind) || type;
 }
 
+/**
+ * A date or a timestamp without a zone is text on a calendar, not an instant.
+ * Read as a JavaScript Date it moves by the server's own offset — east of
+ * Greenwich, to the day before. MySQL's half of this is dateStrings below.
+ */
+async function loadPg() {
+  const { default: pg } = await import('pg');
+  for (const oid of [1082, 1114]) pg.types.setTypeParser(oid, (text) => text);
+  return pg;
+}
+
 async function lazyLoadMysql() {
   if (!mysql2) mysql2 = await import('mysql2/promise');
   return mysql2.default || mysql2;
@@ -231,7 +242,7 @@ function runTest(conn) {
 
 async function testPostgres(conn) {
   try {
-    const { default: pg } = await import('pg');
+    const pg = await loadPg();
     const client = await pgConnectPrefer(pg, {
       host: conn.host, port: conn.port,
       database: conn.database, user: conn.username, password: conn.password ?? '',
@@ -367,7 +378,7 @@ export async function executeQuery(conn, sql, opts = {}) {
 // pg/mysql/sqlite are supported; mssql/oracle return {unsupported:true} so the
 // caller can fall back to the non-atomic path.
 async function pgTransaction(conn, statements) {
-  const { default: pg } = await import('pg');
+  const pg = await loadPg();
   const cfg = { host: conn.host, port: conn.port, database: conn.database, user: conn.username, password: conn.password ?? '', connectionTimeoutMillis: timeoutMs(conn, 10000), ssl: pgSsl(conn) };
   const client = await pgConnectPrefer(pg, cfg);
   try {
@@ -506,7 +517,7 @@ export async function openTxnSession(rawConn, { readOnly = false } = {}) {
       closeTxnHandle(kind, client, tunnel).catch(() => { /* already gone */ });
     };
     if (kind === 'postgres') {
-      const { default: pg } = await import('pg');
+      const pg = await loadPg();
       client = await pgConnectPrefer(pg, {
         host: conn.host, port: conn.port,
         database: conn.database, user: conn.username, password: conn.password ?? '',
@@ -772,7 +783,7 @@ function pgQuery(sql, params, readOnly) {
 
 async function execPostgres(conn, sql, readOnly = true, params = [], cancelToken) {
   try {
-    const { default: pg } = await import('pg');
+    const pg = await loadPg();
     const auth = await resolveAuth(conn);
     const cfg = {
       host: conn.host, port: conn.port,
@@ -849,6 +860,7 @@ async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
       host: conn.host, port: conn.port,
       database: conn.database, user: conn.username, password: auth.password,
       connectTimeout: timeoutMs(conn, 10000),
+      dateStrings: ['DATE', 'DATETIME'],
       ssl: sslOptions('mysql', conn, (path) => readFileSync(path)) || undefined,
       __allowPlaintext: allowsPlaintextFallback(conn),
     };
@@ -1111,7 +1123,7 @@ function pgSchemaList(schemas) {
  */
 async function introspectPostgres(conn, opts = {}) {
   try {
-    const { default: pg } = await import('pg');
+    const pg = await loadPg();
     const client = await pgConnectPrefer(pg, {
       host: conn.host, port: conn.port,
       database: conn.database, user: conn.username, password: conn.password ?? '',

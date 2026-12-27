@@ -21,6 +21,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { testConnection, executeQuery, introspectSchema } from '../server/drivers.js';
 
+// The server on test is this script's own, so it may be written to.
+process.env.ALLOW_DB_WRITES = '1';
+
 const PORT = 55432;
 const USER = 'verify';
 const PASSWORD = 'verify';

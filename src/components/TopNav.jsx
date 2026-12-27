@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import anime from 'animejs';
-import { Activity, Compass, Table, GitMerge, FileCode2, Binary, FileText, Share2, Undo2, Redo2, Database, Plug, Bot, Users, Lightbulb, FileCode, GraduationCap, Sun, Moon, Wrench, ChevronDown, FlaskConical, GitCompare, FileSearch, ShieldCheck, HelpCircle, Boxes, Keyboard, FolderOpen, MessageSquare } from 'lucide-react';
+import { Activity, Compass, Table, GitMerge, FileCode2, Binary, FileText, Share2, Undo2, Redo2, Database, Plug, Bot, Users, Lightbulb, FileCode, GraduationCap, Sun, Moon, Wrench, ChevronDown, FlaskConical, GitCompare, FileSearch, ShieldCheck, HelpCircle, Boxes, Keyboard, FolderOpen, MessageSquare, Languages } from 'lucide-react';
 import { exportTSDB, generateDocs } from '../utils/exportUtils';
 import { useSchema } from '../contexts/SchemaContext';
+import { askConfirm } from '../utils/dialogs';
+import { LANGUAGES, language, setLanguage } from '../utils/i18n.js';
 import styles from './TopNav.module.css';
 
 export default function TopNav() {
@@ -59,6 +61,11 @@ export default function TopNav() {
 
   const handleTabSwitch = (id) => {
     setActiveTab(id);
+  };
+
+  const pickLanguage = async (id) => {
+    setToolsOpen(false);
+    if (await askConfirm({ title: 'Change the language?', message: 'The app reloads. Text you have not saved in an open window is lost.', confirmLabel: 'Change and reload' })) setLanguage(id);
   };
 
   const handleApply = () => {
@@ -217,7 +224,7 @@ export default function TopNav() {
                 <FileCode size={14} /> Script editor
               </button>
               <button className={styles.menuItem} onClick={() => { setToolsOpen(false); setActiveModal('projects'); }}>
-                <FolderOpen size={14} /> Projects
+                <FolderOpen size={14} /> Projects and forms
               </button>
 
               {/* Live-database tools. These exist inside the Databases screen;
@@ -277,6 +284,13 @@ export default function TopNav() {
               <button className={styles.menuItem} onClick={() => { setToolsOpen(false); generateDocs(measurements, rows, config); }}>
                 <FileText size={14} /> Generate docs
               </button>
+              <div className={styles.menuSep} />
+              <label className={styles.menuItem}>
+                <Languages size={14} /> Language
+                <select className={styles.menuSelect} value={language()} onChange={(e) => pickLanguage(e.target.value)}>
+                  {Object.entries(LANGUAGES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
             </div>
           )}
         </div>

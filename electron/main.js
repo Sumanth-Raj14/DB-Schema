@@ -3,7 +3,9 @@ import { fork, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
+import { type as osType, release, version, arch } from 'os';
 import { createPrintReport } from './printReport.js';
+import { createProcessHost } from './processes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -217,11 +219,13 @@ function createWindow() {
     mainWindow.show();
   });
 
+  // `electron . --form=12&name=value` opens that form of a server project.
+  const hash = process.argv.find((a) => a.startsWith('--form='))?.slice(2) || '';
   if (isDev) {
-    mainWindow.loadURL('http://localhost:5173');
+    mainWindow.loadURL(`http://localhost:5173${hash ? `/#${hash}` : ''}`);
   } else {
     const distPath = join(__dirname, '..', 'dist', 'index.html');
-    mainWindow.loadFile(distPath);
+    mainWindow.loadFile(distPath, { hash });
   }
 
   mainWindow.on('closed', () => {
@@ -240,6 +244,21 @@ ipcMain.handle('printers:list', async (event) => {
 });
 
 ipcMain.handle('printers:print', (event, job) => printReport(event.sender, job));
+
+const processes = createProcessHost({
+  ask: async ({ command, cwd, form }) => {
+    const r = await dialog.showMessageBox(mainWindow, {
+      type: 'warning', title: 'Run a program?', buttons: ['Don\u2019t run', 'Run'], defaultId: 0, cancelId: 0, noLink: true,
+      message: `The form "${form}" wants to run a program on this computer.`,
+      detail: `${command}${cwd ? `\n\nIn folder: ${cwd}` : ''}\n\nIt will have the same access to your files as you do. Run it only if you trust who made this form.`,
+      checkboxLabel: 'Allow this exact command until the app closes',
+    });
+    return { allow: r.response === 1, remember: r.checkboxChecked };
+  },
+});
+ipcMain.handle('process:start', (event, job) => processes.start(event.sender, job));
+for (const action of ['write', 'closeInput', 'kill']) ipcMain.on(`process:${action}`, (event, id, text) => processes[action](event.sender, id, text));
+ipcMain.handle('system:info', () => ({ os: osType(), version: release(), name: version(), arch: arch() }));
 
 app.whenReady().then(() => {
   applySecurityHardening();
@@ -260,6 +279,7 @@ app.on('activate', () => {
 });
 
 app.on('before-quit', () => {
+  processes.killAll();
   if (serverProcess) {
     serverProcess.kill();
     serverProcess = null;

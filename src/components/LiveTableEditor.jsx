@@ -954,7 +954,7 @@ export default function LiveTableEditor() {
                         <div className={styles.resNotice}>
                           <Ban size={12} />
                           <span className={styles.resSql}>
-                            Stopped after the failure — {applied.notRun} statement{applied.notRun !== 1 ? 's were' : ' was'} not attempted.
+                            Stopped after the failure — {applied.notRun === 1 ? '1 statement was not attempted.' : `${applied.notRun} statements were not attempted.`}
                           </span>
                         </div>
                       )}

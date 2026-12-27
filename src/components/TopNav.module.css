@@ -258,3 +258,13 @@
 color: var(--text-dim);
 }
 .menuSep { height: 1px; margin: 4px 0; background: var(--border-color); }
+
+.menuSelect {
+  margin-left: auto;
+  background: var(--bg-main);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font: inherit;
+}

@@ -209,6 +209,22 @@ export function getDb() {
     `);
     db.exec(`CREATE INDEX IF NOT EXISTS idx_saved_scripts_name ON saved_scripts(name)`);
 
+    // Projects shared by everyone on this server, and what each holds (forms,
+    // reports, scripts, queries). `version` lets a save notice someone else's.
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS projects (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE);
+      CREATE TABLE IF NOT EXISTS project_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT DEFAULT (datetime('now')),
+        UNIQUE (project_id, kind, name)
+      );
+    `);
+
     // Virtual / logical foreign keys — user-declared relationships that the live
     // database doesn't enforce (or hasn't declared). Rendered on the ERD and used
     // for FK navigation exactly like real FKs. Scoped to a connection + database.

@@ -25,7 +25,7 @@ const KEY = 'bbf_projects';
 export const PROJECT_FORMAT = 'bbf-project';
 
 /** What a project can hold. An item of any other kind is not stored. */
-export const PROJECT_KINDS = Object.freeze(['connection', 'query', 'report', 'script']);
+export const PROJECT_KINDS = Object.freeze(['connection', 'query', 'report', 'script', 'form']);
 
 /**
  * Payload keys that may hold a credential.
@@ -156,8 +156,19 @@ export function addItem(storage, id, item) {
   const clean = sanitizeItem(item);
   if (!clean) return null;
   const updated = { ...target, items: [...target.items, clean] };
-  write(storage, list.map((p) => (p.id === id ? updated : p)));
-  return updated;
+  // A form that did not fit in browser storage must not be reported as saved.
+  return write(storage, list.map((p) => (p.id === id ? updated : p))) ? updated : null;
+}
+
+/** Replace an item's name and payload, keeping its id and place. @returns the updated project or null. */
+export function updateItem(storage, id, itemId, change) {
+  const list = read(storage);
+  const target = list.find((p) => p.id === id);
+  const old = target?.items.find((i) => i.id === itemId);
+  const clean = old && sanitizeItem({ ...old, ...change, id: old.id, kind: old.kind });
+  if (!clean) return null;
+  const updated = { ...target, items: target.items.map((i) => (i.id === itemId ? clean : i)) };
+  return write(storage, list.map((p) => (p.id === id ? updated : p))) ? updated : null;
 }
 
 export function removeItem(storage, id, itemId) {

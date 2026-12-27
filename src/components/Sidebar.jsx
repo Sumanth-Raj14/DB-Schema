@@ -126,7 +126,7 @@ export default function Sidebar() {
           </div>
         ))}
         {visible.length === 0 && (
-          <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-dim)' }}>No tables match \u201c{filter}\u201d.</div>
+          <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-dim)' }}>No tables match “{filter}”.</div>
         )}
       </div>
 

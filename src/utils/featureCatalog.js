@@ -143,6 +143,8 @@ export const FEATURE_GROUPS = [
     title: 'Report & print',
     blurb: 'Turn rows into something you can hand over.',
     items: [
+      { name: 'Data entry forms', path: 'Tools → Projects and forms → a project → Form', note: 'Visual designer, subforms, parameters, JavaScript or Python scripts' },
+      { name: 'Open a form from a terminal', path: 'Terminal: dbwb form <name>', entry: 'cli' },
       { name: 'Report designer', path: 'Data grid or query result → Report', tab: 'table' },
       { name: 'Group with subtotals and totals', path: 'Report → Group by / Total', tab: 'table' },
       { name: 'Labels layout (one card per row)', path: 'Report → Labels', tab: 'table' },

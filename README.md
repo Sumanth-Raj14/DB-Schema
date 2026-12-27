@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/License-MIT-5D5D5D" alt="License" />
   <img src="https://img.shields.io/badge/Framework-React%2019-61dafb" alt="React" />
   <img src="https://img.shields.io/badge/Backend-Node%20%2B%20Express-339933" alt="Node" />
-  <img src="https://img.shields.io/badge/Tests-422%20passing-3fb950" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-2900%2B%20passing-3fb950" alt="Tests" />
 </p>
 
 A **universal database workbench** by **Blackbox Factories** — connect, explore, design, compare, document, and *learn* databases, in the spirit of DBeaver / DataGrip / DbSchema. It began life as a PLC ⇄ InfluxDB register-schema editor for industrial automation; that editor is still here as a first-class perspective.
@@ -31,6 +31,25 @@ PostgreSQL · MySQL · MariaDB · SQL Server · SQLite · CockroachDB · Yugabyt
 **Export (~37 formats):** SQL DDL (5 dialects), DBML, Mermaid, PlantUML, SVG/PNG/PDF, Prisma, TypeScript, Sequelize, TypeORM, Knex, Drizzle, Zod, GraphQL, SQLAlchemy, Django, Pydantic, Alembic, Java JPA, Go GORM, EF Core, ActiveRecord, Ecto, JSON Schema, OpenAPI, Avro, Protobuf, Markdown dictionary, HTML docs, Mongo, Cypher, Redis, CQL, Excel, CSV/JSON, Line Protocol…
 
 **Import (9 formats):** SQL DDL (with FK recovery), DBML, Prisma, JSON Schema, Mermaid, GraphQL, Protobuf, Avro, QuickDBD shorthand.
+
+## Reports, forms and projects
+
+**Tools → Projects and forms** keeps queries, scripts, report files and data entry forms together, in this
+browser or shared through the server.
+
+- **Forms:** draw a form over a table, view, query or script; add subforms, filters, lists and parameters; write
+  JavaScript or Python for its buttons and events. Open one from a terminal with `dbwb form "<name>" --param=id=5`.
+- **Scripts run in the browser's sandbox**, not on the server: they have no network and no access to the page. Python
+  includes its standard library and your own `.py` or pure-Python `.whl` files.
+- **Starting programs** (PowerShell, bash, Python, Node, any command) works only in the desktop app, which shows the
+  exact command and asks first.
+
+**Languages:** Tools → Language offers French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and
+Ukrainian. The user guide, the lessons, messages from the server and databases, and a few built-in names stay in English. The translations have not been
+checked by native speakers; corrections go in `src/locales/<language>.json`, where the English text is the key.
+
+**Sync between computers:** Databases → Sync keeps snippets, bookmarks and the connection list in a folder of Google
+Drive, Dropbox or OneDrive. It needs the desktop app, Chrome or Edge. Passwords are never written there.
 
 ## Getting started
 
@@ -78,7 +97,7 @@ command line, `dbwb query --write` is the equivalent opt-in for that one process
 Other useful env: `PORT` / `HOST` (API bind), `API_TOKEN` (bearer auth), `REQUIRE_AUTH=1` (login + roles + audit log).
 
 ```bash
-npm test               # 422 unit/integration tests (node:test)
+npm test               # unit and integration tests (node:test)
 npm run lint           # eslint — clean
 npm run build          # production build
 npm run electron       # desktop shell

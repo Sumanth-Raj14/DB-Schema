@@ -15,6 +15,7 @@
  *   dbwb script <connection> <file.sql>
  *   dbwb report <connection> "<sql>"       [--out r.html] [--title "..."] [--group-by col]
  *   dbwb tables <connection>
+ *   dbwb form [<name>] [--param=name=value]    open a form of a shared project
  *   dbwb jobs                                  list scheduled jobs
  *   dbwb run-job <id>                          run one now
  *   dbwb drivers                               list JDBC drivers
@@ -46,6 +47,8 @@ const USAGE = `dbwb — database workbench, headless
   dbwb query <connection> "<sql>"        run SQL
   dbwb script <connection> <file.sql>    run a file
   dbwb report <connection> "<sql>"       build an HTML report (--out, --title, --group-by)
+  dbwb form                              list the forms of shared projects
+  dbwb form <name> [--param=name=value]  open one in the browser (--url, --desktop, --print-url)
   dbwb jobs                              list scheduled jobs
   dbwb run-job <id>                      run a scheduled job now
   dbwb drivers                           list JDBC drivers
@@ -131,6 +134,38 @@ async function main() {
         (r.tables || []).map((t) => ({ schema: t.schema, name: t.name, type: t.type, columns: (t.columns || []).length })),
         ['schema', 'name', 'type', 'columns'], format, limit,
       );
+      break;
+    }
+
+    case 'form': {
+      // A form is a window, so the terminal's part is finding it and opening it.
+      const { getDb } = await import('../server/db.js');
+      const forms = getDb().prepare("SELECT i.id, i.name, p.name AS project FROM project_items i JOIN projects p ON p.id = i.project_id WHERE i.kind = 'form' ORDER BY p.name, i.name").all();
+      const want = positional[1];
+      if (!want) { render(forms, ['id', 'name', 'project'], format, limit); break; }
+      const project = flagValue('project', '');
+      const found = forms.filter((f) => (String(f.id) === want || f.name.toLowerCase() === want.toLowerCase()) && (!project || f.project.toLowerCase() === project.toLowerCase()));
+      if (!found.length) die(`No form called "${want}" in a shared project. \`dbwb form\` lists them.`);
+      if (found.length > 1) die(`Several projects have a form called "${want}": ${found.map((f) => f.project).join(', ')}. Add --project=<name>.`);
+      const params = new URLSearchParams({ form: String(found[0].id) });
+      for (const a of args.filter((x) => x.startsWith('--param='))) {
+        const [name, ...value] = a.slice(8).split('=');
+        if (!name || !value.length) die(`Write a parameter as --param=name=value, not "${a}".`, 2);
+        params.set(name, value.join('='));
+      }
+      const { spawn } = await import('node:child_process');
+      const { fileURLToPath } = await import('node:url');
+      if (flags.has('--desktop')) {
+        const { default: electron } = await import('electron');
+        spawn(electron, [fileURLToPath(new URL('../electron/main.js', import.meta.url)), `--${params}`], { detached: true, stdio: 'ignore', env: { ...process.env, NODE_ENV: 'production' } }).unref();
+        break;
+      }
+      const url = `${flagValue('url', process.env.DBWB_URL || 'http://localhost:3042').replace(/\/+$/, '')}/#${params}`;
+      out(url);
+      if (flags.has('--print-url')) break;
+      if (!/^https?:\/\//.test(url)) die('--url must start with http:// or https://', 2);
+      const [program, list] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+      spawn(program, list, { detached: true, stdio: 'ignore' }).on('error', () => die('No browser could be opened. Open the address above yourself.')).unref();
       break;
     }
 

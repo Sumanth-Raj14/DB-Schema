@@ -219,8 +219,40 @@ wrong six times out of twenty-five.
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=99f0080d19798ba3b4fe0df11357ae165665400a1a9ce2061fa00db093399478; exit=0; EXPECT=matched; output-sha256=99ed55ff7ed7c17343b7c52eb66b796d1bde9428c82f7e9f911a0b9538836386; output-bytes=815; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] B12: Forms designer and runtime — visual control layout, subforms, object dictionary, the built-in control set, and forms bound to queries with parameters
-  EVIDENCE: pending
+- [x] B12: forms work end to end in a real browser — a form designed by drag and drop, saved and used; every built-in control; subforms; filters; editing a view; JavaScript and Python scripts with own and third-party modules; reports printed from a script; opened from the command line
+  CHECK: node scripts/verify-forms.mjs
+  EXPECT: /^FORMS OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=268396e072e63e312bfc3acf5c2cfc08da6caf1a098eff50c1fe493da0c880e8; exit=0; EXPECT=matched; output-sha256=7e781baa1ac4169120cf31a80588c268841c726f8bacb878838add485a83c9f9; output-bytes=1437; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] B49: the form document — layouts, multi-control edits, a form generated from a table, and files that round-trip or are cut down to what is known
+  CHECK: node --test --test-timeout=30000 --test-name-pattern=B49 test/forms.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=bb46fc179948f1d081c3e4d26ef39574f42e42ffec9b7c63772c0e08cf531881; exit=0; EXPECT=matched; output-sha256=d75f96f4ed598c7bb4ecf8ccb42e72c9a80632c8a6387ec7ddd0cd2ca399d2fe; output-bytes=402; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] B51: form records — move, edit, add, delete, required fields, bound parameters, subforms by field or parameter, lists, and views edited on SQLite and on a real PostgreSQL
+  CHECK: node --test --test-timeout=30000 --test-name-pattern=B51 test/forms.test.mjs && node scripts/verify-form-views.mjs
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^FORM VIEWS OK\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ce90858888f9749737c945b65b6c62a501a83b36cd2c4b46f2f2f844e480a86f; exit=0; EXPECT=matched; output-sha256=262c4d971117355cc9fecb5f5c54c9f715c6645100a10a1e84fafaaf49a82163; output-bytes=678; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] B52: form scripts — change records and controls, pass values, stop a save, name the line of an error, are stopped when stuck, stay in their sandbox; completion and templates
+  CHECK: node --test --test-timeout=30000 --test-name-pattern=B52 test/forms.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a40c5d4d1b87d5612f6841289516ead4f4904fa374b9af437df63e97d2169b57; exit=0; EXPECT=matched; output-sha256=3bce1576d63e12fedfa8f3ac2213288e748f2f75a565033233d49ddb7581bc02; output-bytes=637; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] B53: where forms live — local projects, projects shared on the server without overwriting newer work, start-up scripts, windows that do not block, and an address with parameters
+  CHECK: node --test --test-timeout=30000 --test-name-pattern=B53 test/forms.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/Forms.test.jsx
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed \(\d+\)\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1d33a825840054383c5f2d819b1963bc6732d2015e6f7c3b078f1cfcf0ee04c4; exit=0; EXPECT=matched; output-sha256=2401a863940be95c7a86383a0202d043ba5dcbda3912260cd33d5b6e092c7a6c; output-bytes=621; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] B54: reports from form scripts — made in code with their own data, printed with checked options
+  CHECK: node --test --test-timeout=30000 --test-name-pattern=B54 test/forms.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=728dd99ab94774dc6547ecadacb25823425466f7e8372df78b6ce74941262d60; exit=0; EXPECT=matched; output-sha256=e428ee6cc9341f79fbba3ccedf2e69b635c4f644714954c45d2c726685c72b7f; output-bytes=224; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] B55: programs from form scripts, desktop app only — asked about with the exact command, started without a shell, both ways of input and output; PowerShell, Python, Node and bash run for real
+  CHECK: node --test --test-timeout=30000 --test-name-pattern=B55 test/forms.test.mjs && node node_modules/electron/cli.js scripts/verify-form-programs.mjs
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^FORM PROGRAMS OK\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=89dd3eb9ecedc9ba6ef226e55258fd559d229e2e049a4029abe8463f999681a4; exit=0; EXPECT=matched; output-sha256=c833718e868f740881109cb9e81787b9fa6d745276b4b9033bada9ff8fa7e675; output-bytes=416; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 
 - [x] B14: SQL search results are navigable — open a hit in the schema tree, browse hits by object and by path, and build the search filter visually
@@ -360,8 +392,10 @@ wrong six times out of twenty-five.
   EXPECT: PYTHON SCRIPTS OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=13c9055aebb29135e573be637ac48727c0f94d8d35403d3fe62e8caf404bf621; exit=0; EXPECT=matched; output-sha256=33aaed3480dbb709728a15582bf01d8c36e86821c39a9a2978ab7a44414d8c60; output-bytes=410; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] X1: localization into French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian
-  EVIDENCE: pending
+- [x] X1: the interface in French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian — text written in the interface components is translated with its values kept, and in a real browser every tab opens in each language without overlaps (the user guide, lessons, server messages and some names held in code stay in English)
+  CHECK: node --test --test-name-pattern=X1 test/i18n.test.mjs && node scripts/verify-sync-languages.mjs
+  EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^SYNC AND LANGUAGES OK\s*$)/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7e5fffb65368243c7890f27b5e7d1c2cb21abb996a3f10534553bc1d2ae9511b; exit=0; EXPECT=matched; output-sha256=5342747de38efc24fd6d1ec474c2941f9d52deecc9f4df2bcc34a1ff53914894; output-bytes=1847; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] X2: SQLCipher encrypt / decrypt / rekey for SQLite databases
   CHECK: node --test test/sqliteCipher.test.mjs && npx vitest run test/ui/EncryptionModal.test.jsx
@@ -386,8 +420,12 @@ wrong six times out of twenty-five.
 - [ ] Z2: ValentinaDB-specific data types and editors — KeyValue fields, ObjectPtr links and their broken-link warnings
   EVIDENCE: pending
 
+- [ ] Z3: AppleScript started from a form's script on macOS
+  EVIDENCE: pending
+
 ABANDON: Z1 ValentinaDB and Valentina Server are a proprietary product with no public wire protocol, driver or specification. Nothing in this tool can speak to them. Handoff: the owner would have to license Valentina Server and its SDK; the underlying DuckDB and SQLite that Valentina Server fronts are already supported directly.
 ABANDON: Z2 These types exist only inside ValentinaDB, which this tool cannot connect to (see Z1). Handoff: none available; the equivalent needs for JSON, arrays and foreign keys are covered by the existing cell viewer and virtual foreign keys.
+ABANDON: Z3 The call exists (app.runAppleScript) but AppleScript runs only on macOS and this was built and tested on Windows, so it has never been run. Handoff: someone with a Mac has to try it once.
 
 <!--
 Working notes, not parsed.
@@ -406,9 +444,8 @@ project. Building that would turn a saved project file into remote code
 execution. The gate is the editor and templates without that surface; if the
 owner wants the shell-out too, that is a separate, explicit decision.
 
-X1-X4 are gates, not abandonments: each is buildable the moment the owner
-supplies the missing input (translators, a SQLCipher-enabled native build, a LAN
-plus a dependency choice, OAuth credentials). They stay unmet until then.
+X1-X4 waited on the owner until 2026-12-27, when the owner asked for all of them.
+The X1 translations were written by Claude and no native speaker has read them.
 
 2026-10-05 — B11/B39-B42 closed against their titles by mutation, not by name.
 Each title word was broken in a scratch copy of src/ and the gate's CHECK run

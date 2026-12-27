@@ -36,6 +36,7 @@
     "verify:redisdepth": "node scripts/verify-redis-depth.mjs",
     "verify:ui": "node scripts/verify-ui-wiring.mjs",
     "verify:readonly": "node scripts/verify-readonly.mjs",
+    "verify:forms": "node scripts/verify-forms.mjs",
     "verify:python": "node scripts/verify-python.mjs",
     "verify:live": "npm run verify:pg && npm run verify:mongo && npm run verify:driver && npm run verify:debug && npm run verify:explain && npm run verify:params && npm run verify:restore && npm run verify:roles && npm run verify:objects && npm run verify:session && npm run verify:import && npm run verify:export && npm run verify:ssl && npm run verify:locks && npm run verify:deps && npm run verify:portability && npm run verify:lazy && npm run verify:transfer && npm run verify:seed && npm run verify:mongodepth && npm run verify:redisdepth && npm run verify:ui && npm run verify:readonly && npm run verify:python",
     "preview": "vite preview",
@@ -64,6 +65,9 @@
     "automation"
   ],
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-python": "^6.2.1",
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@duckdb/node-api": "^1.5.5-r.4",
@@ -109,6 +113,7 @@
     "globals": "^17.4.0",
     "jsdom": "^29.1.1",
     "ldapjs": "^3.0.7",
+    "magic-string": "^0.30.21",
     "mongodb-memory-server": "^11.2.0",
     "puppeteer": "^24.43.0",
     "redis": "^6.2.1",

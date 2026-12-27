@@ -15,7 +15,7 @@ import { registerHooks } from 'node:module';
 const ELECTRON_STUB = `
 const noop = () => {};
 export const app = { whenReady: () => new Promise(noop), on: noop };
-export const ipcMain = { handle: noop };
+export const ipcMain = { handle: noop, on: noop };
 export const BrowserWindow = class {};
 export const dialog = {};
 export const Menu = {};

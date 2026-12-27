@@ -2593,7 +2593,7 @@ Double-click to edit`
                     <div>{e.error}</div>
                     {known && (
                       <div style={{ fontSize: 11, opacity: 0.85, marginTop: 3 }}>
-                        <strong>{known.title}</strong> \u2014 {known.meaning}
+                        <strong>{known.title}</strong> — {known.meaning}
                         <div style={{ marginTop: 2 }}>{known.whatToDo}</div>
                       </div>
                     )}

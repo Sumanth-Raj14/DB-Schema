@@ -260,6 +260,15 @@ export const api = {
   searchAll: (connectionId, term, database = '') =>
     request('/search', { method: 'POST', body: JSON.stringify({ connectionId, term, database }), allowFailure: true }),
 
+  // ── Projects shared on the server ────────────────────────────────────────────
+  listProjects: () => request('/projects', { allowFailure: true }),
+  createProject: (name) => request('/projects', { method: 'POST', body: JSON.stringify({ name }), allowFailure: true }),
+  renameProject: (id, name) => request(`/projects/${id}`, { method: 'PUT', body: JSON.stringify({ name }), allowFailure: true }),
+  deleteProject: (id) => request(`/projects/${id}`, { method: 'DELETE', allowFailure: true }),
+  addProjectItem: (id, item) => request(`/projects/${id}/items`, { method: 'POST', body: JSON.stringify(item), allowFailure: true }),
+  updateProjectItem: (id, itemId, item) => request(`/projects/${id}/items/${itemId}`, { method: 'PUT', body: JSON.stringify(item), allowFailure: true }),
+  deleteProjectItem: (id, itemId) => request(`/projects/${id}/items/${itemId}`, { method: 'DELETE', allowFailure: true }),
+
   // ── Saved SQL scripts (named reusable queries, persisted in the app DB) ──────
   listScripts: (connectionId) => request(`/scripts${connectionId ? `?connectionId=${connectionId}` : ''}`, { allowFailure: true }),
   saveScript: ({ name, sql, connectionId }) => request('/scripts', { method: 'POST', body: JSON.stringify({ name, sql, connectionId }), allowFailure: true }),

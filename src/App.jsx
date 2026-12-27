@@ -10,6 +10,7 @@ import FeedbackModal from './components/FeedbackModal';
 import PgObjectsModal from './components/PgObjectsModal';
 import ScriptEditor from './components/ScriptEditor';
 import ProjectManager from './components/ProjectManager';
+import { openFormFromHash } from './utils/formHost.js';
 
 import TopNav from './components/TopNav';
 import PropertiesPanel from './components/PropertiesPanel';
@@ -36,6 +37,7 @@ const DiagramTabs = React.lazy(() => import('./components/DiagramTabs'));
 const SqlEditor = React.lazy(() => import('./components/SqlEditor'));
 const QueryBuilder = React.lazy(() => import('./components/QueryBuilder'));
 const DatabaseBrowser = React.lazy(() => import('./components/DatabaseBrowser'));
+const FormWindows = React.lazy(() => import('./components/FormWindow').then((m) => ({ default: m.FormWindows })));
 const LearnPanel = React.lazy(() => import('./components/LearnPanel'));
 
 function LazyTab({ children }) {
@@ -94,6 +96,16 @@ function App() {
       if (!localStorage.getItem('bbf_tour_seen')) t = setTimeout(() => setTourOpen(true), 700);
     } catch { /* ignore */ }
     return () => { window.removeEventListener('bbf:start-tour', start); if (t) clearTimeout(t); };
+  }, []);
+
+  // An address ending in #form=12 opens that form: a shared link, or `dbwb form`.
+  useEffect(() => {
+    const follow = () => openFormFromHash(window.location.hash).then((e) => { if (e) toast(e, 'error'); }).catch((e) => toast(e.message, 'error'));
+    const first = setTimeout(follow, 0);
+    window.addEventListener('hashchange', follow);
+    return () => { clearTimeout(first); window.removeEventListener('hashchange', follow); };
+    // toast is a new function on every render; the address is followed once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const endTour = useCallback(() => {
@@ -195,6 +207,7 @@ function App() {
       {activeModal === 'pgObjects' && <PgObjectsModal close={() => setActiveModal(null)} />}
       {activeModal === 'scriptEditor' && <ScriptEditor rows={rows} onClose={() => setActiveModal(null)} />}
       {activeModal === 'projects' && <ProjectManager close={() => setActiveModal(null)} />}
+      <Suspense fallback={null}><FormWindows /></Suspense>
       <CommandPalette />
       <PromptHost />
       <ToastContainer />

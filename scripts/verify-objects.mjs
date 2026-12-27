@@ -19,6 +19,9 @@ import { join } from 'node:path';
 import { executeQuery } from '../server/drivers.js';
 import { replaceSql, dropSql, wrapView, createSequenceSql, alterSequenceSql, sourceSql } from '../src/utils/objectDdl.js';
 
+// The server on test is this script's own, so it may be written to.
+process.env.ALLOW_DB_WRITES = '1';
+
 let failures = 0;
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' - ' + d : '')); failures++; };
