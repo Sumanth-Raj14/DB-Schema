@@ -425,3 +425,16 @@ test('B46: object scripts have no network and cannot hang the report', async () 
   assert.equal(loop.values.size, 0);
   assert.match(loop.errors[0].message, /longer than 300 ms/);
 });
+
+// --- X6: Python as a data source (the runner itself: scripts/verify-python.mjs) ---
+
+test('a Python source gives rows, keeps its output, and explains what went wrong', async () => {
+  const python = (r) => async (code, ctx) => { assert.equal(code, 'c'); assert.deepEqual(ctx, { rows: [{ a: 1 }], params: { p: 2 } }); return { output: 'said', ms: 1, ...r }; };
+  const run = (r) => runReportSource('python', 'c', { rows: [{ a: 1 }], params: { p: 2 }, python: python(r) });
+  const good = await run({ ok: true, value: [{ x: 1 }] });
+  assert.deepEqual([good.ok, good.rows, good.columns, good.output], [true, [{ x: 1 }], ['x'], 'said']);
+  assert.match((await run({ ok: true, value: 5 })).error, /list of dicts/);
+  assert.equal((await run({ ok: false, error: 'ValueError: boom', line: 3 })).error, 'line 3: ValueError: boom');
+  assert.equal((await run({ ok: false, error: 'slow', timedOut: true })).timedOut, true);
+  assert.match((await runReportSource('python', 'c')).error, /not available/);
+});

@@ -119,6 +119,8 @@ export const FRAME_SANDBOX = 'allow-scripts';
  * script, blob: for the worker. No 'unsafe-eval', no network of any kind.
  */
 export const FRAME_CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'";
+/** For Python runs: the same, plus compiling WebAssembly (which is not 'unsafe-eval'). */
+export const WASM_FRAME_CSP = FRAME_CSP.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'");
 
 /**
  * Runs inside the frame. It only relays: host -> worker ('start', 'post') and
@@ -164,12 +166,12 @@ export const FRAME_SCRIPT = [
  * The frame document for one run. The CSP meta comes before the script so the
  * policy is in force before anything executes.
  */
-export function buildFrameSrcdoc(nonce) {
+export function buildFrameSrcdoc(nonce, wasm = false) {
   // Spliced into an HTML attribute, so only a shape that cannot close it is
   // accepted. makeNonce always produces one.
   if (!/^[0-9a-f]{16,}$/.test(String(nonce))) throw new Error('Run nonce must be lowercase hex');
   return '<!doctype html><html><head>'
-    + `<meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}">`
+    + `<meta http-equiv="Content-Security-Policy" content="${wasm ? WASM_FRAME_CSP : FRAME_CSP}">`
     + `<meta name="run-nonce" content="${nonce}">`
     + `</head><body><script>${FRAME_SCRIPT}</script></body></html>`;
 }
@@ -199,14 +201,14 @@ function makeNonce() {
  * runScript does not care which it got. terminate() removes the frame, which
  * ends the worker and every worker it spawned.
  */
-export function spawnInFrame(source, { document: doc = globalThis.document, nonce = makeNonce() } = {}) {
+export function spawnInFrame(source, { document: doc = globalThis.document, nonce = makeNonce(), wasm = false } = {}) {
   const win = doc.defaultView;
   const frame = doc.createElement('iframe');
   frame.setAttribute('sandbox', FRAME_SANDBOX);
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('tabindex', '-1');
   frame.style.display = 'none';
-  frame.srcdoc = buildFrameSrcdoc(nonce);
+  frame.srcdoc = buildFrameSrcdoc(nonce, wasm);
 
   // Posts made before the frame's relay is listening wait here.
   let queue = [];

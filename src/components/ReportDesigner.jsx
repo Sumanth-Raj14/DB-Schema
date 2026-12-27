@@ -13,6 +13,7 @@ import { renderReport } from '../utils/reportRender.js';
 import { AGGREGATES, PAGE_SIZES, reportFileName } from '../utils/reportBuild.js';
 import { downloadBlob } from '../utils/exportUtils.js';
 import { runReportSource, createScriptLog, evaluateObjectScripts, scriptedObjects } from '../utils/reportScripts.js';
+import { addModule, listModules, removeModule, runPythonScript } from '../utils/pythonScript.js';
 import { api } from '../utils/api.js';
 import { CATALOG_BY_TYPE } from '../utils/engineCatalog.js';
 import styles from './ReportDesigner.module.css';
@@ -426,9 +427,10 @@ function ParamValue({ p, value, onChange }) {
   );
 }
 
-const SOURCE_KINDS = [['js', 'JavaScript'], ['sql', 'SQL'], ['mongo', 'MongoDB'], ['json', 'JSON']];
+const SOURCE_KINDS = [['js', 'JavaScript'], ['python', 'Python'], ['sql', 'SQL'], ['mongo', 'MongoDB'], ['json', 'JSON']];
 const SOURCE_HINTS = {
   js: 'A function body over `rows` and `params` that returns the report rows. Runs sandboxed, with a time limit.',
+  python: 'Python over `rows` (a list of dicts) and `params`. End with the report rows, or set `result`. Standard modules work, and any you add here. Runs sandboxed in your browser, with no network.',
   sql: 'Read-only: every statement is checked first and runs in a read-only session.',
   json: 'An array of objects, one per row, or an object holding one such array. Paste it or open a file.',
   mongo: 'A filter {…} or a pipeline […] as JSON, or JavaScript that returns one. Runs as a read-only aggregate.',
@@ -494,6 +496,7 @@ export default function ReportDesigner({
   const [connections, setConnections] = useState(null);   // null until asked for
   const [scriptLog] = useState(() => createScriptLog({ limit: 50 }));
   const [runs, setRuns] = useState([]);
+  const [modules, setModules] = useState([]);             // the user's own Python modules
   const fileRef = useRef(null);
   const tabsRef = useRef(null);
   const focusTab = useRef(null);
@@ -713,6 +716,7 @@ export default function ReportDesigner({
   // ── data source (B40) ──
   const runSource = async () => {
     setSrcBusy(true);
+    if (srcKind === 'python') setNotice('Running. The first Python run takes a few seconds to start.');
     // The id as the server gave it: <select> values are always strings.
     const conn = connections?.find((c) => String(c.id) === srcConn);
     const connId = conn?.id;
@@ -725,11 +729,12 @@ export default function ReportDesigner({
       execute: connId != null ? (sql, o) => api.executeQuery(connId, sql, o) : undefined,
       // The kind the server resolves the same way, so both check with one lexing.
       engineKind: CATALOG_BY_TYPE[conn?.type]?.kind || conn?.type,
+      python: (code, ctx) => runPythonScript(code, { ...ctx, modules }),
       aggregate: connId != null && srcCollection.trim()
         ? (stages) => api.mongoOp({ connectionId: connId, collection: srcCollection.trim(), op: 'aggregate', stages })
         : undefined,
     });
-    scriptLog.record({ kind: srcKind, code: srcCode, ok: r.ok, ms: r.ms, error: r.error, timedOut: r.timedOut });
+    scriptLog.record({ kind: srcKind, code: srcCode, ok: r.ok, ms: r.ms, error: r.error, timedOut: r.timedOut, output: r.output });
     setRuns(scriptLog.entries());
     setSrcBusy(false);
     if (!r.ok) { setNotice(`The ${srcKind.toUpperCase()} run failed: ${r.error}`); return; }
@@ -749,7 +754,12 @@ export default function ReportDesigner({
   const pickSource = (kind) => {
     setSrcKind(kind);
     if (kind === 'json' && srcCode === 'return rows;') setSrcCode('');
-    if (kind === 'js' && !srcCode) setSrcCode('return rows;');
+    if (kind === 'python' && (!srcCode || srcCode === 'return rows;')) setSrcCode('rows');
+    if (kind === 'js' && (!srcCode || srcCode === 'rows')) setSrcCode('return rows;');
+    if (kind === 'python') listModules().then(setModules).catch((e) => setNotice(`Your Python modules could not be read: ${e.message}`));
+  };
+  const changeModules = async (work) => {
+    try { await work(); setModules(await listModules()); } catch (e) { setNotice(e.message); }
   };
 
   // ── files ──
@@ -959,6 +969,27 @@ export default function ReportDesigner({
                   <span>{srcKind === 'json' ? 'JSON' : 'Script'}</span>
                   <textarea className="input" rows={4} spellCheck={false} value={srcCode} onChange={(e) => setSrcCode(e.target.value)} />
                 </label>
+                {srcKind === 'python' && (
+                  <div className={`${styles.field} ${styles.wide}`}>
+                    {modules.map((m) => (
+                      <span key={m.name}>
+                        {m.name}{' '}
+                        <button className={styles.linkBtn} onClick={() => changeModules(() => removeModule(m.name))} aria-label={`Remove ${m.name}`}>Remove</button>
+                      </span>
+                    ))}
+                    <label>
+                      <span>Add a module (.py or .whl)</span>
+                      <input
+                        type="file" accept=".py,.whl" multiple
+                        onChange={(e) => {
+                          const files = [...e.target.files];
+                          e.target.value = '';
+                          changeModules(async () => { for (const f of files) await addModule(f); });
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
                 {srcKind === 'json' && (
                   <label className={`${styles.field} ${styles.wide}`}>
                     <span>JSON file</span>
@@ -983,6 +1014,7 @@ export default function ReportDesigner({
                     <li key={runs.length - i} title={r.code}>
                       {new Date(r.at).toLocaleTimeString()} · {r.kind.toUpperCase()} · {r.ok ? 'ok' : r.timedOut ? 'timed out' : 'failed'} · {r.ms} ms
                       {r.error && <> · {r.error}</>}
+                      {r.output && <pre className={styles.runOutput}>{r.output}</pre>}
                     </li>
                   ))}
                 </ul>

@@ -216,13 +216,13 @@ function columnsFrom(fields, rows) {
 /**
  * Get a report's rows from one data source: 'json' (parseJsonRows), 'js' (the sandboxed worker, which
  * sees the current `rows` and `params`), 'sql' (runSqlScript through
- * `execute`) or 'mongo' (parseMongoQuery, then `aggregate(stages)`). The
+ * `execute`), 'python' (`python`, runPythonScript with its modules) or 'mongo' (parseMongoQuery, then `aggregate(stages)`). The
  * designer supplies `execute` and `aggregate` as thin wrappers over the api,
  * so nothing here talks to a server itself. Always resolves.
  *
  * @returns {Promise<{ ok, error, rows: object[], columns: string[], ms, timedOut? }>}
  */
-export async function runReportSource(kind, code, { rows = [], params = {}, execute, aggregate, timeoutMs, spawn, engineKind } = {}) {
+export async function runReportSource(kind, code, { rows = [], params = {}, execute, aggregate, timeoutMs, spawn, engineKind, python } = {}) {
   const t0 = Date.now();
   const fail = (error, extra = {}) => ({ ok: false, error, rows: [], columns: [], ms: Date.now() - t0, ...extra });
   const done = (out, fields) => ({ ok: true, error: '', rows: out, columns: columnsFrom(fields, out), ms: Date.now() - t0 });
@@ -238,6 +238,16 @@ export async function runReportSource(kind, code, { rows = [], params = {}, exec
       return fail('The script must return the report rows: an array of objects, e.g. return rows.filter(…).');
     }
     return done(r.value);
+  }
+  if (kind === 'python') {
+    if (typeof python !== 'function') return fail('Python is not available here.');
+    const r = await python(code, { rows, params });
+    const extra = { output: r.output, ...(r.timedOut ? { timedOut: true } : {}) };
+    if (!r.ok) return fail(r.line ? `line ${r.line}: ${r.error}` : r.error, extra);
+    if (!Array.isArray(r.value) || !r.value.every(isRow)) {
+      return fail('The script must end with the report rows: a list of dicts, or a variable called result that holds one.', extra);
+    }
+    return { ...done(r.value), output: r.output };
   }
   if (kind === 'sql') {
     if (typeof execute !== 'function') return fail('Choose a connection to run the SQL against.');
@@ -356,7 +366,7 @@ export function createScriptLog({ limit = 100 } = {}) {
   const cap = Math.max(1, Math.floor(Number(limit)) || 100);
   let list = [];
   return {
-    record({ kind, code, ok, ms, error, timedOut } = {}) {
+    record({ kind, code, ok, ms, error, timedOut, output } = {}) {
       const entry = {
         at: new Date().toISOString(),
         kind: String(kind ?? ''),
@@ -365,6 +375,7 @@ export function createScriptLog({ limit = 100 } = {}) {
         error: ok ? '' : String(error ?? ''),
         timedOut: !!timedOut,
         code: String(code ?? '').slice(0, 500),
+        ...(output ? { output: String(output).slice(0, 5000) } : {}),
       };
       list.push(entry);
       if (list.length > cap) list = list.slice(list.length - cap);

@@ -105,7 +105,9 @@ function applySecurityHardening() {
             // src/utils/scriptRuntime.js): its srcdoc frame inherits this
             // policy, so without it every script run times out. A test keeps
             // the hash in step with the script.
-            "script-src 'self' 'sha256-iSVV1FaFmlO38fLI7Cgn/EJhJIh0y1L2DB0r5T7RIU0=';",
+            // wasm-unsafe-eval lets that same frame compile Python; it does
+            // not allow JavaScript eval.
+            "script-src 'self' 'wasm-unsafe-eval' 'sha256-iSVV1FaFmlO38fLI7Cgn/EJhJIh0y1L2DB0r5T7RIU0=';",
             "worker-src blob:;",
             // React/animejs set inline styles; allow inline CSS only.
             "style-src 'self' 'unsafe-inline';",

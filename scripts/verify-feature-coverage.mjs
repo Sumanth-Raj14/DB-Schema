@@ -102,9 +102,9 @@ const RULES = {
   'Reports: Reports Editor / Log Printer Name and Options': gate('B44'),
   // B42 — region splits are proven; per-region time is B45.
   'Reports: Reports Editor / Report Profiling for Region Splitting': have('src/utils/reportRender.js', /profile\.splits\.push/),
-  'Reports: Reports Editor / Script: Create / Run / Log Script - Python': decision('X6'),
-  'Reports: Reports Editor / Script: Create / Run / Log Script - Python - Built in Modules': decision('X6'),
-  'Reports: Reports Editor / Script: Create / Run / Log Script - Python - Custom and Third Party Modules': decision('X6'),
+  'Reports: Reports Editor / Script: Create / Run / Log Script - Python': gate('X6'),
+  'Reports: Reports Editor / Script: Create / Run / Log Script - Python - Built in Modules': gate('X6'),
+  'Reports: Reports Editor / Script: Create / Run / Log Script - Python - Custom and Third Party Modules': gate('X6'),
   'Forms: Form Editor / *': gate('B12'),
   'Forms: Form Entry / *': gate('B12'),
   'Forms: Signals / *': gate('B12'),

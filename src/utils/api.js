@@ -66,6 +66,14 @@ export const api = {
   // Servers announced on the network or running beside the API.
   discoverServers: () => request('/discover', { allowFailure: true }),
 
+  // One file of the in-browser Python that report scripts use, as bytes.
+  pythonRuntimeFile: async (name) => {
+    const token = auth.getToken();
+    const res = await fetch(`${BASE}/python-runtime/${name}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || `HTTP ${res.status}`);
+    return res.arrayBuffer();
+  },
+
   // Query (allowFailure so callers can read structured errors/diagnostics)
   executeQuery: (connectionId, sql, opts = {}) =>
     request('/query', { method: 'POST', body: JSON.stringify({ connectionId, sql, allowWrite: !!opts.allowWrite, ...(opts.params?.length ? { params: opts.params } : {}), ...(opts.database ? { database: opts.database } : {}), ...(opts.cancelToken ? { cancelToken: opts.cancelToken } : {}) }), allowFailure: true }),

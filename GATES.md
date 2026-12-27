@@ -355,8 +355,10 @@ wrong six times out of twenty-five.
   EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+1 passed/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=b5f36f8307c61ea03166c09a8dfac7eca482866307b32baf1bdc2c2cb5f9563a; exit=0; EXPECT=matched; output-sha256=5d0f80477803a529728bdb4b6e68ae851c893cb3381a6d6053baa9558edc5828; output-bytes=654; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] X6: Python report scripts — needs either Pyodide in the browser (a large new dependency) or Python executed by the server (a code-execution surface on the machine holding your database credentials)
-  EVIDENCE: pending
+- [x] X6: Python report scripts, with built-in, custom and third-party modules, run in the browser sandbox (Pyodide) and never on the server
+  CHECK: node scripts/verify-python.mjs
+  EXPECT: PYTHON SCRIPTS OK
+  EVIDENCE: automatic-evidence=v1; definition-sha256=13c9055aebb29135e573be637ac48727c0f94d8d35403d3fe62e8caf404bf621; exit=0; EXPECT=matched; output-sha256=33aaed3480dbb709728a15582bf01d8c36e86821c39a9a2978ab7a44414d8c60; output-bytes=410; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [ ] X1: localization into French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian
   EVIDENCE: pending

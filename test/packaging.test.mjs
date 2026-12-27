@@ -74,7 +74,7 @@ test('the packaged CSP lets the script sandbox start: relay allowed by hash, wor
   const scriptSrc = (main.match(/"script-src ([^;"]*);"/) || [])[1] || '';
   assert.ok(scriptSrc.split(/\s+/).includes(hash),
     `script-src must carry ${hash}, or the sandbox relay is blocked and every script run times out`);
-  assert.doesNotMatch(scriptSrc, /unsafe-(inline|eval)/, 'the hash is there so the app never needs unsafe-inline');
+  assert.doesNotMatch(scriptSrc, /'unsafe-(inline|eval)'/, 'the hash is there so the app never needs unsafe-inline');
   assert.match(main, /"worker-src blob:;"/, 'the sandbox starts its worker from a blob: URL');
 });
 
