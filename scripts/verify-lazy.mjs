@@ -26,7 +26,8 @@ process.env.ALLOW_DB_WRITES = '1';
 
 
 let failures = 0;
-process.exitCode = 1;   // for a run that ends before it reports
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (failures) process.exitCode = 1; });
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' - ' + d : '')); failures++; };
 
@@ -73,9 +74,17 @@ async function main() {
   ok(`built ${SCHEMAS * TABLES_PER} tables across ${SCHEMAS} schemas in ${((Date.now() - built) / 1000).toFixed(1)}s`);
 
   // ── the outline ──────────────────────────────────────────────────────────
-  const t0 = Date.now();
-  const outline = await introspectSchema(CONN, { level: 'outline' });
-  const outlineMs = Date.now() - t0;
+  // Each read five times in turn, and the best of each: one sample of 200 ms is
+  // decided by whatever else the computer does.
+  const reads = [{ level: 'outline' }, undefined, { schemas: ['public'] }];
+  const best = [Infinity, Infinity, Infinity]; const last = [];
+  for (let i = 0; i < 5; i++) for (const [k, what] of reads.entries()) {
+    const t = performance.now();
+    last[k] = await introspectSchema(CONN, what);
+    best[k] = Math.min(best[k], Math.round(performance.now() - t));
+  }
+  const [outline, full, one] = last;
+  const [outlineMs, fullMs, oneMs] = best;
   outline.success ? ok(`outline read in ${outlineMs}ms`) : bad('outline', outline.error);
   if (!outline.success) return;
 
@@ -90,9 +99,6 @@ async function main() {
     ? ok('and it is MARKED partial') : bad('not marked partial');
 
   // ── the full read, for comparison ────────────────────────────────────────
-  const t1 = Date.now();
-  const full = await introspectSchema(CONN);
-  const fullMs = Date.now() - t1;
   full.success ? ok(`the eager read of the same database took ${fullMs}ms`) : bad('full', full.error);
 
   // The claim is that the outline is cheap. If it is not meaningfully cheaper
@@ -112,9 +118,6 @@ async function main() {
     : bad('full read marked partial', `${full.level}/${full.partial}`);
 
   // ── a restricted read really restricts ───────────────────────────────────
-  const t2 = Date.now();
-  const one = await introspectSchema(CONN, { schemas: ['public'] });
-  const oneMs = Date.now() - t2;
   one.success ? ok(`one schema read in full in ${oneMs}ms`) : bad('detail', one.error);
 
   const schemasSeen = [...new Set(one.tables.map((t) => t.schema))];
@@ -182,7 +185,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { if (pg) await pg.stop(); } catch { /* already down */ }
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* windows locks */ }

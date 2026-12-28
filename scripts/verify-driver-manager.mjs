@@ -96,7 +96,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(() => {
     try { rmSync(work, { recursive: true, force: true }); } catch { /* file locks */ }
     console.log(failures ? `\n${failures} FAILURE(S)` : '\nDriver manager verified end to end.');

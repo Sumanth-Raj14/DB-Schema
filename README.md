@@ -24,9 +24,11 @@ A **universal database workbench** by **Blackbox Factories** — connect, explor
 
 ## Engines
 
-**Tested against real servers** (each has a `npm run verify:…` script): PostgreSQL · TimescaleDB · MySQL · MariaDB · SQL Server · SQLite · DuckDB · MongoDB · Redis · Elasticsearch · OpenSearch · Cassandra · Neo4j · QuestDB · InfluxDB 1, 2 and 3 · Prometheus · VictoriaMetrics · GreptimeDB · Graphite · OpenTSDB.
+**Tested against real servers:** PostgreSQL · TimescaleDB · MySQL · MariaDB · SQL Server · MongoDB · Redis · Elasticsearch · OpenSearch · Cassandra · Neo4j · QuestDB · InfluxDB 1, 2 and 3 · Prometheus · VictoriaMetrics · GreptimeDB · Graphite · OpenTSDB (`scripts/verify-*.mjs`), and SQLite and DuckDB with real files (`test/`).
 
-**Tested against stand-ins only:** Snowflake, BigQuery and Databricks, because that needs a paid account. **Not tested against a server:** Oracle, and the engines that speak PostgreSQL's or MySQL's protocol but are not listed above (CockroachDB, YugabyteDB, Redshift, Aurora, Azure Synapse and others). Every other database connects through its JDBC or ODBC driver.
+**Tested against stand-ins only:** Snowflake, BigQuery and Databricks, because a real test needs a paid account.
+
+**Not tested one by one:** engines that reuse the protocol of one above, such as CockroachDB, YugabyteDB, Redshift and Aurora (PostgreSQL), TiDB and SingleStore (MySQL), Azure Synapse (SQL Server), Valkey (Redis), ScyllaDB (Cassandra), FerretDB (MongoDB), and Thanos, Cortex, M3DB and Grafana Mimir (Prometheus). Oracle has its own driver here and has not been tested against a server. The rest of the list connects through the vendor's JDBC or ODBC driver.
 
 Every engine's connection failure is classified into actionable diagnostics.
 

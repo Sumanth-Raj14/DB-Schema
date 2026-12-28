@@ -166,7 +166,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* windows locks */ }
     console.log(failures

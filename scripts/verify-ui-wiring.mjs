@@ -35,7 +35,8 @@ const UI_PORT = 5175;
 const UI = `http://127.0.0.1:${UI_PORT}`;
 
 let failures = 0;
-process.exitCode = 1;   // for a run that ends before it reports
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (failures) process.exitCode = 1; });
 const results = [];
 const pass = (feature, what) => { results.push(['PASS', feature, what]); console.log(`  PASS  [${feature}] ${what}`); };
 const fail = (feature, what, detail = '') => { failures++; results.push(['FAIL', feature, what]); console.log(`  FAIL  [${feature}] ${what}${detail ? ` — ${detail}` : ''}`); };
@@ -669,7 +670,7 @@ try {
   await main();
 } catch (e) {
   failures++;
-  console.log(`  FAIL  setup — ${e.message}`);
+  console.log(`  FAIL  setup — ${e?.message || "the test server did not start"}`);
 } finally {
   for (const c of cleanups.reverse()) { try { await c(); } catch { /* already down */ } }
   for (const p of procs) { try { p.kill(); } catch { /* gone */ } }

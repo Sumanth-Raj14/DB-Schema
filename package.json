@@ -41,6 +41,7 @@
     "verify:discovery": "node scripts/verify-discovery.mjs",
     "verify:mysql": "node scripts/verify-mysql.mjs",
     "verify:nosql": "node scripts/verify-nosql.mjs",
+    "verify:timeseries": "node scripts/verify-timeseries.mjs",
     "verify:python": "node scripts/verify-python.mjs",
     "verify:production": "electron scripts/verify-production.mjs",
     "verify:text": "vitest run --config vitest.pseudo.config.js",

@@ -16,7 +16,8 @@ import pg from 'pg';
 import { startServer } from '../test/helpers/gateServer.mjs';
 
 let failures = 0;
-process.exitCode = 1;   // for a run that ends before it reports
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (failures) process.exitCode = 1; });
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d = '') => { failures++; console.log('  FAIL  ' + l + (d ? ` — ${d}` : '')); };
 const check = (l, cond, d) => (cond ? ok(l) : bad(l, d));
@@ -110,7 +111,7 @@ async function main() {
 try {
   await main();
 } catch (e) {
-  bad('setup', e.message);
+  bad('setup', e?.message || 'the test server did not start');
 } finally {
   for (const s of stops.reverse()) { try { await s(); } catch { /* already down */ } }
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* released later */ }

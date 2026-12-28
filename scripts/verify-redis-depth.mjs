@@ -105,7 +105,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { if (client) await client.quit(); } catch { /* already closed */ }
     try { if (server) await server.stop(); } catch { /* already down */ }

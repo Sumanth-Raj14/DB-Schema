@@ -22,7 +22,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 let failures = 0;
-process.exitCode = 1;   // for a run that ends before it reports
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (failures) process.exitCode = 1; });
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' - ' + d : '')); failures++; };
 
@@ -205,7 +206,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message + '\n' + e.stack); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.stack || 'the test server did not start')); })
   .finally(async () => {
     try { if (pg) await pg.stop(); } catch { /* already down */ }
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* windows locks */ }

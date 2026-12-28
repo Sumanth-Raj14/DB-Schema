@@ -177,7 +177,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { if (mongod) await mongod.stop(); } catch { /* already down */ }
     console.log(failures ? `\n${failures} FAILURE(S)` : '\nAll MongoDB live checks passed (NOTEs are findings, not failures).');

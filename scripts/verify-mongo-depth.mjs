@@ -129,7 +129,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { if (client) await client.close(); } catch { /* already closed */ }
     try { if (mongod) await mongod.stop(); } catch { /* already down */ }

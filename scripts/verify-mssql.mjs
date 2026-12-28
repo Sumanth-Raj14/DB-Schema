@@ -68,7 +68,8 @@ Object.assign(process.env, { DB_PATH: join(dir, 'app.sqlite'), ALLOW_DB_WRITES: 
 delete process.env.REQUIRE_AUTH;
 
 let failures = 0;
-process.exitCode = 1;   // for a run that ends before it reports
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (failures) process.exitCode = 1; });
 const check = async (label, fn) => {
   const t0 = Date.now();
   try { await fn(); console.log(`PASS  ${label}${Date.now() - t0 > 2000 ? ` (${Math.round((Date.now() - t0) / 1000)} s)` : ''}`); }

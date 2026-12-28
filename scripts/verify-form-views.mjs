@@ -22,6 +22,8 @@ const login = { host: '127.0.0.1', port, user: 'v', password: 'v', database: 'po
 // a file, so the folder is removed below, with retries.
 const db = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: true, onLog: () => {}, onError: () => {} });
 let server; let client; let ok = false;
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (!ok) process.exitCode = 1; });
 try {
   await db.initialise();
   await db.start();

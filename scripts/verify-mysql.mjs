@@ -76,7 +76,7 @@ async function parent() {
       }
     }));
   } catch (err) {
-    console.error(`FAIL  ${err.stack}`);
+    console.error(`FAIL  ${err?.stack || 'the test PostgreSQL did not start'}`);
     failed = true;
   } finally {
     for (const stop of stops.reverse()) await Promise.resolve(stop()).catch(() => {});

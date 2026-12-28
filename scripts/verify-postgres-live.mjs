@@ -30,8 +30,9 @@ const PASSWORD = 'verify';
 
 const ok = (label) => console.log('  PASS  ' + label);
 const bad = (label, detail) => { console.log('  FAIL  ' + label + (detail ? ' — ' + detail : '')); failures++; };
-let failures = 0;
-process.exitCode = 1;   // for a run that ends before it reports
+let failures = 0;
+// embedded-postgres has an exit hook that ends an unfinished run with 0.
+process.on('exit', () => { if (failures) process.exitCode = 1; });
 
 function portFree(port) {
   return new Promise((resolve) => {
@@ -189,7 +190,7 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.log('\nFATAL: ' + e.message); failures++; })
+  .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { if (pg) await pg.stop(); } catch { /* already down */ }
     try { rmSync(dataDir, { recursive: true, force: true }); } catch { /* windows file locks */ }
