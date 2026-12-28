@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' - ' + d : '')); failures++; };
 
@@ -127,6 +128,7 @@ async function main() {
     : bad('certificate generation');
 
   pg = new EmbeddedPostgres({
+    postgresFlags: ['-c', 'io_method=sync'],
     databaseDir: join(dir, 'pgdata'), user: 'v', password: 'v', port: PORT,
     // persistent:true because this script RESTARTS the server to swap
     // certificates, and persistent:false deletes the data directory on stop —

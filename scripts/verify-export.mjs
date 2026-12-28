@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' - ' + d : '')); failures++; };
 
@@ -44,6 +45,7 @@ const api = (path) => `http://127.0.0.1:${API_PORT}/api${path}`;
 
 async function main() {
   pg = new EmbeddedPostgres({
+    postgresFlags: ['-c', 'io_method=sync'],
     databaseDir: join(dir, 'pgdata'), user: 'v', password: 'v', port: PG_PORT, persistent: false,
   });
   await pg.initialise();

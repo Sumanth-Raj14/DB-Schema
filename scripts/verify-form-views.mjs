@@ -20,7 +20,7 @@ const dir = mkdtempSync(join(tmpdir(), 'pgv-'));
 const login = { host: '127.0.0.1', port, user: 'v', password: 'v', database: 'postgres' };
 // persistent: the package's own clean-up gives up at once while Windows still holds
 // a file, so the folder is removed below, with retries.
-const db = new EmbeddedPostgres({ databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: true, onLog: () => {}, onError: () => {} });
+const db = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: true, onLog: () => {}, onError: () => {} });
 let server; let client; let ok = false;
 try {
   await db.initialise();

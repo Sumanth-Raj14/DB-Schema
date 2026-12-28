@@ -22,6 +22,7 @@ process.env.ALLOW_DB_WRITES = '1';
 
 
 let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' — ' + d : '')); failures++; };
 
@@ -48,6 +49,7 @@ async function plan(conn, sql, analyze) {
 async function main() {
   // ── PostgreSQL ───────────────────────────────────────────────────────────
   pg = new EmbeddedPostgres({
+    postgresFlags: ['-c', 'io_method=sync'],
     databaseDir: join(dir, 'pgdata'), user: 'v', password: 'v', port: 55434, persistent: false,
   });
   await pg.initialise();

@@ -16,6 +16,7 @@ import pg from 'pg';
 import { startServer } from '../test/helpers/gateServer.mjs';
 
 let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d = '') => { failures++; console.log('  FAIL  ' + l + (d ? ` — ${d}` : '')); };
 const check = (l, cond, d) => (cond ? ok(l) : bad(l, d));
@@ -27,7 +28,7 @@ const stops = [];
 async function main() {
   const port = await freePort();
   if (port === 5432) throw new Error('refusing to use port 5432');
-  const pgDb = new EmbeddedPostgres({ databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: false });
+  const pgDb = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: false });
   await pgDb.initialise();
   await pgDb.start();
   stops.push(() => pgDb.stop());

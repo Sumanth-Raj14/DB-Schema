@@ -53,7 +53,7 @@ async function parent() {
   try {
     const pgPort = await freePort();
     const { default: EmbeddedPostgres } = await import('embedded-postgres');
-    const pg = new EmbeddedPostgres({ databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port: pgPort, persistent: false, onLog() {} });
+    const pg = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port: pgPort, persistent: false, onLog() {} });
     await pg.initialise();
     await pg.start();
     stops.push(() => pg.stop());

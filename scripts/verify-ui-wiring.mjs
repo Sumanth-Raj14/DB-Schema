@@ -35,6 +35,7 @@ const UI_PORT = 5175;
 const UI = `http://127.0.0.1:${UI_PORT}`;
 
 let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 const results = [];
 const pass = (feature, what) => { results.push(['PASS', feature, what]); console.log(`  PASS  [${feature}] ${what}`); };
 const fail = (feature, what, detail = '') => { failures++; results.push(['FAIL', feature, what]); console.log(`  FAIL  [${feature}] ${what}${detail ? ` — ${detail}` : ''}`); };
@@ -89,7 +90,7 @@ async function main() {
   }
 
   const pgPort = await freePort();
-  const pgDb = new EmbeddedPostgres({ databaseDir: path.join(tmp, 'pgdata'), user: 'v', password: 'v', port: pgPort, persistent: false });
+  const pgDb = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: path.join(tmp, 'pgdata'), user: 'v', password: 'v', port: pgPort, persistent: false });
   await pgDb.initialise();
   await pgDb.start();
   cleanups.push(() => pgDb.stop());

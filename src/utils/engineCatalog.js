@@ -155,7 +155,7 @@ export const CATALOG = [
   { type: 'yellowbrick', label: 'Yellowbrick', group: 'Cloud warehouse', port: 5432, support: 'native', ...PG },
   { type: 'snowflake', label: 'Snowflake', group: 'Cloud warehouse', port: 443, support: 'native', kind: 'snowflake', dialect: 'snowflake', wire: 'snowflake', cloud: true, driver: 'snowflake-sdk' },
   { type: 'bigquery', label: 'Google BigQuery', group: 'Cloud warehouse', port: 443, support: 'native', kind: 'bigquery', dialect: 'bigquery', wire: 'bigquery', cloud: true, driver: '@google-cloud/bigquery' },
-  { type: 'databricks', label: 'Databricks', group: 'Cloud warehouse', port: 443, support: 'native', kind: 'databricks', dialect: 'databricks', wire: 'databricks', cloud: true, driver: '@databricks/sql' },
+  { type: 'databricks', label: 'Databricks', group: 'Cloud warehouse', port: 443, support: 'native', kind: 'databricks', dialect: 'databricks', wire: 'databricks', cloud: true },
   { type: 'clickhouse', label: 'ClickHouse', group: 'Cloud warehouse', port: 8123, ...jdbc('jdbc:clickhouse://{host}:{port}/{database}', 'com.clickhouse.jdbc.ClickHouseDriver', 'clickhouse') },
   { type: 'trino', label: 'Trino', group: 'Cloud warehouse', port: 8080, ...jdbc('jdbc:trino://{host}:{port}/{database}', 'io.trino.jdbc.TrinoDriver', 'trino') },
   // Starburst is Trino: same driver, same URL scheme.

@@ -816,7 +816,9 @@ export default function UserGuide() {
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>DuckDB</span></td><td>SQLite&apos;s analytical cousin: a file, but built for large scans and aggregates</td><td>A file path, or blank for an in-memory scratch database</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>ODBC</span></td><td>Anything with a driver installed — DB2, Informix, Teradata, Sybase, SAP HANA, Firebird, Access, Excel, CSV</td><td>A DSN name or a full connection string</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>JDBC</span></td><td>Anything with a Java driver <code>.jar</code> — Db2, Informix, Teradata, Sybase, SAP HANA, Vertica, Trino, Hive, Firebird</td><td>A <code>jdbc:</code> URL and the driver jar file(s)</td></tr>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Oracle, MongoDB</span></td><td>Supported once their driver package is installed</td><td>Host, port, service/database</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Oracle, MongoDB</span></td><td>Oracle, and MongoDB with its collections shown as tables</td><td>Host, port, service/database</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>Time series</span></td><td>QuestDB, TimescaleDB, InfluxDB, Prometheus, VictoriaMetrics, GreptimeDB, Graphite, OpenTSDB</td><td>Host, port, and a user or token if the server asks for one</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>NoSQL</span></td><td>Redis, Elasticsearch, OpenSearch, Cassandra, Neo4j</td><td>Host, port, user</td></tr>
               </tbody>
             </table>
             <div className={styles.guideTip}>

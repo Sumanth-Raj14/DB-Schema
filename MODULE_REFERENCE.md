@@ -993,29 +993,23 @@ Per-engine modules lazily imported by `server/drivers.js` (`case 'odbc': return 
 - **Failure modes:** an uncompiled bridge raises `"The JDBC bridge is not compiled. Run: javac -d server/jdbc server/jdbc/Bridge.java"`; a missing JVM (`ENOENT`) becomes `"Java was not found on PATH. JDBC connections need a Java runtime (JDK 17+)."`; a bridge exit rejects every pending request with `"The JDBC bridge stopped unexpectedly."`; malformed output rejects that one request. `jdbcConfig` validates the URL prefix and that at least one jar is given.
 - **Notes:** `testJdbc` returns `info: "<product> <version> via <driver>"` — naming the product proves the driver really answered rather than merely connected. Introspection filters `SYSTEM_SCHEMA` (INFORMATION_SCHEMA, SYS, SYSCAT, SYSIBM, PG_CATALOG, MSDB, …) and returns tables, columns and primary keys but **not** FKs or indexes: JDBC exposes them, but per-table round trips are slow on a wide schema, and the SQL editor reaches them meanwhile. Tested by `test/jdbc.test.mjs`.
 
-### `server/drivers/snowflake.js`
-- **Purpose:** Snowflake driver, mirroring the result shapes and error handling of the pg/mysql/mssql drivers in `../drivers.js`.
-- **Exports:** `testSnowflake(conn)` → `{ success, error?, serverVersion? }`; `execSnowflake(conn, sql, readOnly, params)` → `{ success, rows?, fields?, rowCount?, ms?, error? }`.
-- **Field mapping:** `account` ← `conn.host`, `username`, `password`, `database`, `schema` (default `PUBLIC`), `warehouse` ← `conn.warehouse || conn.subsystem`, `role` optional.
-- **Key internal logic:** `snowflake-sdk` is callback-based, so `connectAsync`/`executeAsync`/`destroyAsync` wrap the three primitives in Promises; `destroyAsync` never rejects because it is only used in `finally`. `fields` prefers the statement's column metadata and falls back to the first row's keys (matching `execPostgres`/`execSqlite`); for a write with no rows, `getNumUpdatedRows()` supplies the affected count. Snowflake upper-cases unquoted aliases, so `SELECT CURRENT_VERSION() AS v` is read back as `row.V`.
-- **Notes:** `readOnly` is advisory — the SDK exposes no per-session read-only mode, so the flag is accepted for API parity and is a deliberate no-op; enforcement stays upstream. The package is lazy-imported so an absent dependency never crashes the server at startup, and the import's "Cannot find module/package" message is returned verbatim for the classifier.
-- **Caveat:** **live path unverified** — no Snowflake account in this environment; best-effort against the documented `snowflake-sdk` API.
+### `server/drivers/mssql.js`
+- **Purpose:** SQL Server through `tedious`. `openMssql(conn, options)` gives one connection: `query`, `stream` (a page at a time), `cancel`, `reset`, `end`, `on`. `mssqlPlan` returns the plan as XML.
+- **Key internal logic:** tedious refuses a second request while one runs, so statements wait their turn. Decimals, money, dates and times are read from the wire as text, exactly as the server prints them, because a JavaScript number or Date loses digits. A host may be `HOST`, `HOST\INSTANCE` or a pipe.
+- **Tested by** `scripts/verify-mssql.mjs` (a real server) and `test/mssqlSql.test.mjs`.
 
-### `server/drivers/bigquery.js`
-- **Purpose:** Google BigQuery driver, mirroring the shared driver result shape.
-- **Exports:** `testBigQuery(conn)`, `execBigQuery(conn, sql, readOnly, params)`.
-- **Field mapping:** `projectId` ← `conn.database || conn.host`; credentials come from `conn.password`, which holds **either** a filesystem path to a service-account keyfile **or** pasted service-account JSON — a value starting with `{` is `JSON.parse`d and passed as `credentials`, anything else is passed verbatim as `keyFilename`, and empty falls back to Application Default Credentials / `GOOGLE_APPLICATION_CREDENTIALS`. `location` (`conn.subsystem`, e.g. `US`, `EU`, `asia-northeast1`) is **not** part of the client config — BigQuery takes it per query, so it is resolved separately by `bigQueryLocation()`; `undefined` lets BigQuery resolve it from the referenced datasets.
-- **Key internal logic:** `bigQueryConfig` may throw on invalid JSON, so callers invoke it **inside** their try block and the throw surfaces as `{ success: false, error }`. Column names come from the first row's keys, falling back to the job's result schema so an empty result set still reports its columns.
-- **Notes:** `readOnly` is advisory — there is no per-session read-only switch to flip as pg/mysql have; data access is governed by the service account's IAM role, and the code branches on the flag so future enforcement has a home. Param binding is deliberately simple: BigQuery handles named (`@name`) vs positional (`?`) parameters differently from the SQL-wire drivers, so a caller may need per-query adjustment.
-- **Caveat:** **live path unverified** — no BigQuery project in this environment.
+### `server/drivers/timeseries.js` and `server/drivers/pgTimeseries.js`
+- **Purpose:** `timeseries.js` asks InfluxDB 1/2/3, Prometheus and what is compatible with it, Graphite and OpenTSDB over HTTP. `pgTimeseries.js` holds what differs in QuestDB, GreptimeDB and TimescaleDB, which speak PostgreSQL's protocol.
+- **Tested by** `scripts/verify-timeseries.mjs` (real servers) and `test/timeseries.test.mjs`.
 
-### `server/drivers/databricks.js`
-- **Purpose:** Databricks SQL warehouse driver.
-- **Exports:** `testDatabricks(conn)`, `execDatabricks(conn, sql, readOnly, params)`.
-- **Field mapping:** `host` ← `conn.host` (server hostname, **no** `https://` scheme), `path` ← `conn.httpPath || conn.subsystem` (e.g. `/sql/1.0/warehouses/xxxx`), `token` ← `conn.password` (personal access token), catalog ← `conn.database` and schema ← `conn.schema`, applied via `USE CATALOG` / `USE SCHEMA` when present.
-- **Key internal logic:** `runStatement` runs one statement to completion (`executeStatement({ runAsync: true })` → `fetchAll()` → `close()`, with `close()` guaranteed); `quoteIdent` backtick-quotes and doubles embedded backticks; `applyScope` is advisory — harmless on a fresh session and skipped entirely when neither catalog nor schema is given. Positional `?` binds are attached as `ordinalParameters` only when values are present (a driver version lacking the option simply ignores it). Session and client are **always** closed, in that order.
-- **Notes:** `readOnly` is advisory — access is governed by Unity Catalog and the token's grants, and the JS driver exposes no session-level read-only toggle. `@databricks/sql` is lazy-imported inside the try so a missing dependency becomes a plain `{ success: false, error }` for the classifier.
-- **Caveat:** **live path unverified** — no Databricks workspace in this environment.
+### `server/drivers/nosql.js`
+- **Purpose:** Redis, Elasticsearch, OpenSearch, Cassandra and Neo4j as tables and columns. `server/rowFilter.js` filters and sorts where the server cannot.
+- **Tested by** `scripts/verify-nosql.mjs` (real servers), `test/nosql.test.mjs` and `test/browse.test.mjs`.
+
+### `server/drivers/snowflake.js`, `bigquery.js`, `databricks.js`
+- **Purpose:** the cloud warehouses: connect, run, list databases, read the schema. The header of each file says which connection field holds what.
+- **Read-only:** Snowflake and Databricks have no such mode, so the statement is checked as the engine itself reads it. BigQuery says in a free dry run what kind of statement it is, and only a SELECT passes.
+- **Caveat:** tested against local stand-ins (`test/warehouses.test.mjs`), **never against a real account**.
 
 ---
 

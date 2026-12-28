@@ -24,7 +24,11 @@ A **universal database workbench** by **Blackbox Factories** — connect, explor
 
 ## Engines
 
-PostgreSQL · MySQL · MariaDB · SQL Server · SQLite · CockroachDB · YugabyteDB · TimescaleDB · Redshift · Aurora (PG/MySQL) · Azure Synapse · Oracle · MongoDB — plus Snowflake / BigQuery / Databricks scaffolding (install the vendor SDK to activate). Every engine's connection failure is classified into actionable diagnostics.
+**Tested against real servers** (each has a `npm run verify:…` script): PostgreSQL · TimescaleDB · MySQL · MariaDB · SQL Server · SQLite · DuckDB · MongoDB · Redis · Elasticsearch · OpenSearch · Cassandra · Neo4j · QuestDB · InfluxDB 1, 2 and 3 · Prometheus · VictoriaMetrics · GreptimeDB.
+
+**Tested against stand-ins only:** Snowflake, BigQuery and Databricks, because that needs a paid account. **Not tested against a server:** Oracle, and the engines that speak PostgreSQL's or MySQL's protocol but are not listed above (CockroachDB, YugabyteDB, Redshift, Aurora, Azure Synapse and others). Every other database connects through its JDBC or ODBC driver.
+
+Every engine's connection failure is classified into actionable diagnostics.
 
 ## Interop
 
@@ -45,8 +49,7 @@ browser or shared through the server.
   exact command and asks first.
 
 **Languages:** Tools → Language offers French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and
-Ukrainian. The user guide, the lessons, the SQL reference cards and function hints, the long explanations of
-database errors, the starter model, AI replies, achievements, form-script errors, some short notices, and messages from
+Ukrainian. The user guide, the lessons, the starter model, AI replies, and messages from
 the server and databases stay in English. The note "Imported from …" on imported columns is saved in the language in use. The translations have not been
 checked by native speakers; corrections go in `src/locales/<language>.json`, where the English text is the key.
 

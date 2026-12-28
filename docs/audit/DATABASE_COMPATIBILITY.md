@@ -1,5 +1,8 @@
 # Database Compatibility Report
 
+> An early audit, from before most of the engines below were built. For what connects today, see
+> *Engines* in the [README](../../README.md).
+
 Three independent axes are assessed per engine:
 - **Connect** = live connection (`server/drivers.js` `testConnection`/`executeQuery`).
 - **Introspect** = reverse-engineer schema from a live DB (`drivers.js` `introspect*`).

@@ -158,10 +158,9 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 > other. The live database is a first-class native relational model rendered directly — no lossy
 > "Import to Editor" step required. ~~158 tests pass~~ **937 tests pass (`node --test`) plus 37 component tests (`vitest`)
 > as of 2026-09-06. PostgreSQL and MongoDB are now live-verified against real servers
-> (`npm run verify:live`).** SQLite fully live-verified;
-> Postgres/MySQL/SQL Server/Oracle/MongoDB/SSH/pooling are unit-tested with fixtures, lint/build-clean,
-> live verification pending (non-SQLite engines need a real server; Oracle/Mongo/SSH additionally need
-> their npm packages: `oracledb` / `mongodb` / `ssh2`).
+> (`npm run verify:live`).** SQLite, MySQL, MariaDB,
+> SQL Server, the NoSQL engines and the time-series databases are live-verified too, each by its own
+> `scripts/verify-*.mjs`. Oracle is unit-tested with fixtures only.
 
 ### 10.1 Native Relational Schema Model — ✅
 - **Category:** Core data model. **Purpose:** represent a live DB as a first-class relational graph
@@ -206,20 +205,21 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
     schema namespacing. ✅ fully live-verified.
   - **Postgres:** set-based `pg_class`/`pg_constraint`/`pg_index`/`pg_enum`/`pg_extension` queries;
     multi-schema, composite FKs + cascade, materialized views, sequences, row-count estimates,
-    **enums**, **extensions**. ✅ fixture-verified; live-pending.
+    **enums**, **extensions**. ✅ live-verified (PostgreSQL 18, TimescaleDB).
   - **MySQL:** FK cascade rules + composite grouping, uniques, row counts, schema tag, autoincrement.
-    ✅ fixture-verified; live-pending.
+    ✅ live-verified (`scripts/verify-mysql.mjs`: MySQL and MariaDB).
   - **SQL Server:** set-based `sys.*` multi-schema queries (composite FK + rules, identity, row counts,
-    indexes, uniques). ✅ fixture-verified; live-pending.
+    indexes, uniques, computed columns, comments, sequences, routines). ✅ live-verified
+    (`scripts/verify-mssql.mjs`).
   - **Oracle:** `introspectOracle` via lazy `oracledb`; USER_* catalog → shared `mapCatalog` mapper.
     ✅ logic-verified; live-unverified; `DRIVER_MISSING` when `oracledb` absent.
   - **MongoDB:** `inferMongoSchema` samples documents → collections as tables, inferred field
-    types/nullability. ✅ logic-verified; live-unverified; `DRIVER_MISSING` when `mongodb` absent.
+    types/nullability. ✅ live-verified (`scripts/verify-nosql.mjs mongodb`).
   - Wire-compat engines (CockroachDB, YugabyteDB, TimescaleDB, Redshift, Aurora PG/MySQL, Azure Synapse,
     MariaDB): use Postgres or MySQL driver as appropriate.
 - **Validation rules:** engine must be in `ENGINES` registry; missing lazy driver → classified
   `DRIVER_MISSING` error (names the package).
-- **Edge cases:** Oracle/Mongo/SSH need `npm install oracledb` / `mongodb` / `ssh2` respectively;
+- **Edge cases:** `oracledb`, `mongodb` and `ssh2` come with `npm install`;
   app remains usable without them.
 - **Security:** connection secrets decrypted server-side, never forwarded to client
   (`crypto.decryptConnSecrets`); read-only enforced at driver layer.
@@ -589,9 +589,10 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 - **Edge cases:** a failed hop is named as the hop (`SSH_TUNNEL_FAILED` / `PROXY_FAILED`) rather than
   classified as the database refusing the connection — otherwise the diagnostic tells you to check a
   server that was never reached. `oracledb`, `mongodb`, `odbc` and `@duckdb/node-api` are bundled but
-  imported lazily; the three cloud-warehouse SDKs (`snowflake-sdk`, `@google-cloud/bigquery`,
-  `@databricks/sql`) are **not** bundled and return a `DRIVER_MISSING` diagnostic naming the exact
-  package. The server warms `tedious` / `oracledb` / `mongodb` / `pg` / `mysql2` / `better-sqlite3`
+  imported lazily, and so are `redis`, `cassandra-driver` and `neo4j-driver`. Two warehouse SDKs
+  (`snowflake-sdk`, `@google-cloud/bigquery`) are optional dependencies: an install that skipped them
+  returns a `DRIVER_MISSING` diagnostic naming the exact package. Databricks, Elasticsearch, OpenSearch
+  and the time-series databases are asked over HTTP and need no package. The server warms `tedious` / `oracledb` / `mongodb` / `pg` / `mysql2` / `better-sqlite3`
   two seconds after boot because a cold import of the heavy ones costs 10–20s and would otherwise be
   paid by the first connection test.
 - **Status:** ✅ SQLite and DuckDB live-verified (`test/duckdb.test.mjs` runs the real driver against

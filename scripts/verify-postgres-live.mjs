@@ -30,7 +30,8 @@ const PASSWORD = 'verify';
 
 const ok = (label) => console.log('  PASS  ' + label);
 const bad = (label, detail) => { console.log('  FAIL  ' + label + (detail ? ' — ' + detail : '')); failures++; };
-let failures = 0;
+let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 
 function portFree(port) {
   return new Promise((resolve) => {
@@ -50,6 +51,7 @@ async function main() {
   }
   console.log('Starting a throwaway PostgreSQL on', PORT, 'in', dataDir);
   pg = new EmbeddedPostgres({
+    postgresFlags: ['-c', 'io_method=sync'],
     databaseDir: dataDir, user: USER, password: PASSWORD, port: PORT, persistent: false,
   });
   await pg.initialise();

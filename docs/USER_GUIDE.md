@@ -17,9 +17,9 @@ _Click any link to jump to that section_
 
 Quick Wizard AI Assistant Getting Started Schema Editor Diagram View Collaboration Exporting Learn SQL Live Databases Working With Data Reports & Barcodes Glossary PLC / InfluxDB
 
-## ✨ NEW! Quick Start Wizard
+## Quick start wizard
 
-_Get started in under 60 seconds — no experience needed!_
+_Create a first schema by answering a few questions_
 
 ### For Complete Beginners
 
@@ -36,9 +36,9 @@ If you're new to database schemas, click the Wizard button in the toolbar. It wi
 | Quality Control | 10 | Inspection & test results |
 | Equipment Maintenance | 6 | Log maintenance activities |
 
-## 🤖 AI Schema Assistant
+## AI schema assistant
 
-_Get instant help from AI — like having an expert by your side_
+_Ask questions about your schema and generate tables from a description_
 
 ### What Can AI Help With?
 
@@ -100,7 +100,7 @@ The top navigation bar has 4 tabs. Here's what each one does:
 | Table Editor |  | Shows all fields in a spreadsheet. Add/edit/delete rows, set data types, constraints. | Use this 90% of the time — this is your main workspace. |
 | Diagram |  | Visual picture of your schema. Shows tables as boxes with fields inside, connected by lines. | Use this to understand relationships or present to others. |
 | SQL Editor |  | Write and validate SQL queries. Has autocomplete and a 13-point validator. | Use this when you need to write actual SQL or learn the language. |
-| Query Builder |  | Visual query designer. Pick tables and fields, set conditions — it writes SQL for you. | Use this if you don't know SQL yet. It builds queries visually! |
+| Query Builder |  | Visual query designer. Pick tables and fields, set conditions — it writes SQL for you. | Use this if you don't know SQL yet. It builds queries visually. |
 
 ### Quick Tips for Beginners
 
@@ -372,7 +372,9 @@ Open Databases → New connection, pick an engine, fill in the details and press
 | DuckDB | SQLite's analytical cousin: a file, but built for large scans and aggregates | A file path, or blank for an in-memory scratch database |
 | ODBC | Anything with a driver installed — DB2, Informix, Teradata, Sybase, SAP HANA, Firebird, Access, Excel, CSV | A DSN name or a full connection string |
 | JDBC | Anything with a Java driver .jar — Db2, Informix, Teradata, Sybase, SAP HANA, Vertica, Trino, Hive, Firebird | A jdbc: URL and the driver jar file(s) |
-| Oracle, MongoDB | Supported once their driver package is installed | Host, port, service/database |
+| Oracle, MongoDB | Oracle, and MongoDB with its collections shown as tables | Host, port, service/database |
+| Time series | QuestDB, TimescaleDB, InfluxDB, Prometheus, VictoriaMetrics, GreptimeDB, Graphite, OpenTSDB | Host, port, and a user or token if the server asks for one |
+| NoSQL | Redis, Elasticsearch, OpenSearch, Cassandra, Neo4j | Host, port, user |
 
 > ODBC and bitness: a 64-bit application cannot load a 32-bit driver. If a driver “is not found” even though you can see it in the ODBC panel, that mismatch is almost always why — the connection test says so explicitly.
 
@@ -383,7 +385,7 @@ The engines above cover most databases directly. For everything else there are t
 |  | ODBC | JDBC |
 | --- | --- | --- |
 | Driver format | Installed system-wide, listed in the ODBC panel | A .jar file you download and point at |
-| Needs | Nothing extra on Windows; unixODBC on Linux/macOS | A Java runtime (JDK 17+) on the machine running the server |
+| Needs | Nothing extra on Windows; unixODBC on Linux/macOS | A Java runtime (Java 8 or newer) on the machine running the server |
 | You enter | A DSN name, or a full connection string | A jdbc: URL, plus the driver jar path(s) |
 | Best when | The driver is already installed, or it is a file source (Excel, Access, CSV) | The vendor ships a jar, or you need the exact driver a Java shop already uses |
 
@@ -497,7 +499,7 @@ _Speed up your workflow_
 
 ## 11. Common Issues & Troubleshooting
 
-_Don't panic — most issues are easy to fix!_
+_Common problems and how to fix them_
 
 !
 
@@ -511,7 +513,7 @@ If you try to leave the page with unsaved changes, your browser warns you. Click
 
 !
 
-**My changes disappeared!**  
+**My changes disappeared**  
 Check the status bar at the bottom of the table editor. If it shows "Unsaved" in amber, your changes haven't been persisted yet. Click Apply Changes or wait 30 seconds for auto-save. All data is stored in your browser's local storage — clearing your browser data will reset everything.
 
 ### Reset & Recovery

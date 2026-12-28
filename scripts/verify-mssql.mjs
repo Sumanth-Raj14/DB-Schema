@@ -68,6 +68,7 @@ Object.assign(process.env, { DB_PATH: join(dir, 'app.sqlite'), ALLOW_DB_WRITES: 
 delete process.env.REQUIRE_AUTH;
 
 let failures = 0;
+process.exitCode = 1;   // for a run that ends before it reports
 const check = async (label, fn) => {
   const t0 = Date.now();
   try { await fn(); console.log(`PASS  ${label}${Date.now() - t0 > 2000 ? ` (${Math.round((Date.now() - t0) / 1000)} s)` : ''}`); }
@@ -416,7 +417,7 @@ try {
   await check('copying to PostgreSQL and back', async () => {
     const { default: EmbeddedPostgres } = await import('embedded-postgres');
     const port = await freePort();
-    const pg = new EmbeddedPostgres({ databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: false, onLog() {}, initdbFlags: ['--encoding=UTF8', '--locale=C'] });
+    const pg = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: false, onLog() {}, initdbFlags: ['--encoding=UTF8', '--locale=C'] });
     await pg.initialise();
     await pg.start();
     try {
