@@ -1,0 +1,66 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import TranslateModal from '../../src/components/TranslateModal';
+import { api } from '../../src/utils/api';
+import { AI_PROVIDER_LS, aiKeyLS } from '../../src/utils/aiProvider';
+import sqlEditorSrc from '../../src/components/SqlEditor.jsx?raw';
+
+const TABLES = [{ name: 'orders', columns: [{ name: 'qty', type: 'int' }] }, { name: 'other', columns: [{ name: 'x', type: 'text' }] }];
+const open = (props) => render(<TranslateModal sql="SELECT qty FROM orders" engine="postgresql" tables={TABLES} onClose={() => {}} onOpen={() => {}} {...props} />);
+
+beforeEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
+
+describe('TranslateModal', () => {
+  it('translates at once, shows the notes, and opens the result without running it', async () => {
+    const call = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'SELECT 42', notes: ['Check the date.'], level: 'ran' });
+    const onOpen = vi.fn(); const onClose = vi.fn();
+    open({ onOpen, onClose });
+    await screen.findByText('SELECT 42');
+    expect(call).toHaveBeenCalledWith({ sql: 'SELECT qty FROM orders', from: 'postgresql', to: 'mysql', columns: [['qty', 'int']] });
+    expect(screen.getByText('Check the date.')).toBeTruthy();
+    fireEvent.click(screen.getByText('Open in new tab'));
+    expect(onOpen).toHaveBeenCalledWith('SELECT 42');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('says when a result was never tested on that engine, and remembers the target', async () => {
+    vi.spyOn(api, 'translateQuery').mockImplementation(async ({ to }) => ({ success: true, sql: `for ${to}`, notes: [], level: 'rules' }));
+    open();
+    fireEvent.change(screen.getByLabelText('Translate to'), { target: { value: 'oracle' } });
+    await screen.findByText('for oracle');
+    expect(screen.getByText(/Not tested on a real server: Oracle/)).toBeTruthy();
+    cleanup(); open();
+    await screen.findByText('for oracle');
+  });
+
+  it('shows why a query could not be read', async () => {
+    vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: false, error: 'Unexpected token', notes: [] });
+    open();
+    await screen.findByText('Unexpected token');
+    expect(screen.getByText('Open in new tab').closest('button').disabled).toBe(true);
+  });
+
+  it('asks the assistant only when told to, and only with a key', async () => {
+    const rules = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'x', notes: [] });
+    const ai = vi.spyOn(api, 'aiChat').mockResolvedValue({ content: '```\ndb.orders.find({})\n```\n- No joins.' });
+    localStorage.setItem('translateTo', 'mongodb');
+    open();
+    expect(screen.getByText(/add your API key first/)).toBeTruthy();
+    cleanup();
+    localStorage.setItem(AI_PROVIDER_LS, 'anthropic'); localStorage.setItem(aiKeyLS('anthropic'), 'k');
+    open();
+    expect(ai).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Translate with AI'));
+    await screen.findByText('db.orders.find({})');
+    expect(screen.getByText('No joins.')).toBeTruthy();
+    expect(screen.getByText(/Written by AI/)).toBeTruthy();
+    expect(ai.mock.calls[0][0].system).toMatch(/orders \(qty int\)/);
+    await waitFor(() => expect(rules).not.toHaveBeenCalled());
+  });
+
+  it('is reachable from the SQL editor toolbar', () => {
+    expect(sqlEditorSrc).toMatch(/onClick=\{\(\) => sqlText\.trim\(\) \? setTranslateOpen\(true\)/);
+    expect(sqlEditorSrc).toMatch(/<TranslateModal sql=\{sqlText\}/);
+  });
+});

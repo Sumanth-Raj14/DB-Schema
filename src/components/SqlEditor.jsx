@@ -37,6 +37,7 @@ import GitHistoryPanel from './GitHistoryPanel';
 import ResultChart from './ResultChart';
 import ReportModal from './ReportModal';
 import AiExplainModal from './AiExplainModal';
+import TranslateModal from './TranslateModal';
 import styles from './SqlEditor.module.css';
 import { useKeymap } from '../hooks/useKeymap';
 import { chordFor, toCodeMirrorKey } from '../utils/keymap';
@@ -45,7 +46,7 @@ import {
   Play, Zap, Copy, Trash2, Download, FileJson, FileText, Database, RefreshCw, Code2,
   ChevronRight, ChevronDown, Loader, AlertTriangle, Clock, Search,
   ListTree, History as HistoryIcon, Save, FolderOpen, X, PlaySquare, BarChart3, Sparkles, Plug, Plus, ShieldAlert, Pencil, Scissors, GitCommitVertical, Bug, FunctionSquare,
-  Replace, Quote, ArrowUp, ArrowDown } from 'lucide-react';
+  Replace, Quote, ArrowUp, ArrowDown, Languages } from 'lucide-react';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -311,6 +312,7 @@ export default function SqlEditor() {
 
   const [showReport, setShowReport] = useState(false); // printable report of results
   const [aiExplainOpen, setAiExplainOpen] = useState(false); // AI plain-English query explainer
+  const [translateOpen, setTranslateOpen] = useState(false); // the same query for another engine
 
   // Live schema (from real introspection, not the PLC model)
   const [schemaTables, setSchemaTables] = useState([]);
@@ -1934,6 +1936,9 @@ ${memoryNote}`)) return;
             <button type="button" className={`btn ${styles.tbBtn}`} onClick={() => sqlText.trim() ? setAiExplainOpen(true) : toast('Write some SQL to explain', 'error')} title="Explain this SQL in plain English (AI)">
               <Sparkles size={14} /> <span className={styles.btnLabel}>AI Explain</span>
             </button>
+            <button type="button" className={`btn ${styles.tbBtn}`} onClick={() => sqlText.trim() ? setTranslateOpen(true) : toast('Write a query to translate', 'error')} title="Translate this query for another database">
+              <Languages size={14} /> <span className={styles.btnLabel}>Translate</span>
+            </button>
             <button type="button" className={`btn ${styles.tbBtn}`} onClick={() => setSnippetsOpen(true)} title="Insert a snippet">
               <Code2 size={14} /> <span className={styles.btnLabel}>Snippets</span>
             </button>
@@ -2728,6 +2733,9 @@ Double-click to edit`
       </div>
       {showReport && result && (
         <ReportModal title="Query results" columns={result.fields} rows={sortedRows} onClose={() => setShowReport(false)} toast={toast} />
+      )}
+      {translateOpen && (
+        <TranslateModal sql={sqlText} engine={activeConnection?.type} tables={schemaTables} onClose={() => setTranslateOpen(false)} onOpen={(text) => addTab(text)} />
       )}
       {aiExplainOpen && (
         <AiExplainModal sql={sqlText} engine={activeConnection?.type} onClose={() => setAiExplainOpen(false)} />

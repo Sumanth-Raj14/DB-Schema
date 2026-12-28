@@ -179,7 +179,7 @@ async function main() {
   const cdp = await page.createCDPSession();
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
 
-  const shot = (name) => page.screenshot({ path: path.join(tmp, `${name}.png`) }).catch(() => {});
+  const shot = (name) => page.screenshot({ path: path.join(process.env.SHOTS || tmp, `${name}.png`) }).catch(() => {});
   const $label = (label) => page.waitForSelector(`[aria-label="${label}"]`, { timeout: 15000 });
   const text = () => page.evaluate(() => document.body.innerText);
   const waitText = (re, ms = 15000) => page.waitForFunction((src, flags) => new RegExp(src, flags).test(document.body.innerText), { timeout: ms }, re.source, re.flags);
@@ -503,6 +503,34 @@ async function main() {
     await click('Open', { within: '[aria-label="History results"]' });
     await sleep(400);
     check('history-search', 'Open puts that SQL in the editor', /ui-wiring-marker/.test(await editorText()));
+  });
+
+  await section('translate-query', async () => {
+    await gotoTab('sql');
+    await page.waitForSelector('.cm-content');
+    // Whole numbers: only the column types of the connected database tell that.
+    await setEditor('SELECT customer_id / 2 AS half FROM orders LIMIT 2');
+    await click('Translate');
+    const [from, to] = [1, 2].map((n) => `[aria-label="Translate query"] label:nth-of-type(${n}) select`);
+    await page.waitForSelector(to);
+    const result = (want) => page.waitForFunction((w) => { const t = document.querySelector('[data-testid=translated]')?.textContent; return t && (!w || t.includes(w)) && t; }, { timeout: 20000 }, want).then((h) => h.jsonValue());
+    check('translate-query', 'it starts from the connected engine', await page.$eval(from, (e) => e.value) === 'sqlite');
+    await page.select(to, 'mysql');
+    const my = await result('TRUNCATE');
+    check('translate-query', 'the column types of the database decide how a division is written', my === 'SELECT TRUNCATE(customer_id / 2, 0) AS half FROM orders LIMIT 2', my);
+    await page.select(to, 'oracle');
+    await result('FETCH FIRST');
+    check('translate-query', 'an engine it was never run on is named', /Not tested on a real server: Oracle/.test(await text()));
+    await shot('translate-oracle');
+    await page.select(to, 'mongodb');
+    await waitText(/does not use SQL/);
+    check('translate-query', 'an engine without SQL asks for the assistant, and says a key is needed', /add your API key first/.test(await text()));
+    await shot('translate-mongodb');
+    await page.select(to, 'mssql');
+    const ms = await result('TOP 2');
+    await click('Open in new tab', { within: '[aria-label="Translate query"]', exact: false });
+    await sleep(400);
+    check('translate-query', 'the result opens in a new editor tab', (await editorText()).replace(/\s+/g, ' ').trim() === ms.replace(/\s+/g, ' '), await editorText());
   });
 
   await section('keymap-remap', async () => {

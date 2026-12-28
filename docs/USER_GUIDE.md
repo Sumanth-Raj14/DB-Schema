@@ -267,6 +267,11 @@ Pick from templates like "CREATE VIEW" or "INSERT PROCEDURE" to see real SQL exa
 **Click "Validate Syntax" or "Format"**  
 Validate runs 13 checks (unbalanced parentheses, missing clauses, unknown tables, etc.) Format indents and capitalizes your SQL to make it readable.
 
+4
+
+**Moving a query to another database?**  
+Press Translate above the editor and pick the database you need. Between two SQL databases it answers at once; notes under the result name the parts it is not sure of, but read all of it: a translation can still be wrong. Where one side has no SQL (MongoDB, Redis, InfluxDB and others) the AI assistant translates, which needs an API key. Nothing is run: open the result in a new tab, read it, then run it yourself.
+
 ### Visual Query Builder (No SQL Needed!)
 
 Don't know SQL yet? Use the Query Builder tab. Pick tables from the left, then configure fields in a visual spreadsheet:

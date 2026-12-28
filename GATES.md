@@ -548,6 +548,36 @@ Each starts its own throwaway server and fails if that does not start.
   EXPECT: /^DATABASES TAB OK\s*$/m
   EVIDENCE: pending
 
+## Query translation
+
+L7 and L8 take the MySQL folder from MYSQL_BIN_DIR and use the LocalDB of SQL
+Server; without either the EXPECT does not match. "OK" means no translation gave
+other rows without a warning; a translation that says it needs a look may fail.
+All of these queries were seen while the rules were written. On 60 queries written
+by someone else and not yet seen, 138 of 246 translations gave the right rows
+and 15 gave other rows without a word (2026-12-28). Expect that for new queries,
+not the score these gates print. Oracle and the warehouses never ran.
+
+- [ ] L7: Between PostgreSQL, MySQL, SQL Server, SQLite and DuckDB, no known query translates to one that silently returns other rows
+  CHECK: npx cross-env SET=main,held,blind QUIET=1 node scripts/verify-translate.mjs
+  EXPECT: /mssql>mysql[\s\S]*^TRANSLATE OK\s*$/m
+  EVIDENCE: pending
+
+- [ ] L8: The same without knowing the types of the columns
+  CHECK: npx cross-env COLUMNS=0 SET=main,held,blind QUIET=1 node scripts/verify-translate.mjs
+  EXPECT: /mssql>mysql[\s\S]*^TRANSLATE OK\s*$/m
+  EVIDENCE: pending
+
+- [ ] L9: PostgreSQL to each warehouse dialect and back gives the same rows or a warning (the warehouses themselves never ran)
+  CHECK: npx cross-env SET=warehouse QUIET=1 node scripts/verify-translate.mjs
+  EXPECT: /there and back: snowflake[\s\S]*^TRANSLATE OK\s*$/m
+  EVIDENCE: pending
+
+- [ ] L10: Every catalogue engine has a dialect or a written form, and the route and the assistant prompt work for both kinds
+  CHECK: node --test test/translateQuery.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: pending
+
 ## Only on a Mac
 
 - [x] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner

@@ -4,6 +4,7 @@ import { executeQuery, cancelQuery, resolveKind, openTxnSession, txnExec, txnEnd
 import { writesAllowed, sessionSafe } from '../writeGate.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
+import { dialectOf } from '../../src/utils/translateDialects.js';
 
 const router = Router();
 
@@ -244,6 +245,26 @@ function normalizePlan(shape, result) {
   // text/tabular engines: no tree.
   return { tree: null, text: textFromRows() };
 }
+
+// POST /translate — the same query in another engine's SQL. Nothing is run.
+router.post('/translate', async (req, res) => {
+  const { sql, from, to, columns } = req.body ?? {};
+  if (typeof sql !== 'string' || !sql.trim()) return res.status(400).json({ success: false, error: 'sql is required' });
+  if (sql.length > 100_000) return res.status(413).json({ success: false, error: 'The query is too long to translate (100,000 characters at most).' });
+  const [a, b] = [from, to].map((type) => (typeof type === 'string' ? dialectOf(type) : undefined));
+  if (!a?.dialect || !b?.dialect) return res.status(400).json({ success: false, error: 'Both engines must be ones that use SQL.' });
+  try {
+    // Loaded on first use: it is a large WebAssembly module.
+    const { translate, hasRules } = await import('../translate.js');
+    const known = Array.isArray(columns) ? columns.filter((c) => Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'string')).slice(0, 5000) : [];
+    const out = translate(sql, a.dialect, b.dialect, { columns: known });
+    const both = (test) => test(a) && test(b);
+    const level = a.dialect === 'generic' || b.dialect === 'generic' || !both((x) => hasRules(x.dialect)) ? 'syntax' : a.dialect === b.dialect ? 'same' : both((x) => x.ran) ? 'ran' : 'rules';
+    return res.json({ ...out, level });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: `The translator could not be started: ${err.message}` });
+  }
+});
 
 // POST /explain — plan a query without running it. Read-only, guarded like /.
 router.post('/explain', async (req, res) => {

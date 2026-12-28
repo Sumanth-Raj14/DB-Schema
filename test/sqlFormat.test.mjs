@@ -82,3 +82,8 @@ test('handles empty / whitespace input', () => {
   assert.equal(formatSql(null), '');
   assert.equal(formatSql(undefined), '');
 });
+
+test('SQL Server names in brackets keep their words, array positions are left alone', () => {
+  assert.equal(formatSql('select t.[order by], [Group By] from [my from] t where x[1] = 2 and y = 3'),
+    'SELECT\n  t.[order by],\n  [Group By]\nFROM [my from] t\nWHERE x[1] = 2\n  AND y = 3');
+});

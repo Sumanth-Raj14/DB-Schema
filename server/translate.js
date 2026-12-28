@@ -338,6 +338,7 @@ function sourceRules(from, to, say) {
       TO_DATE: ([x, f]) => f && read(x, f), TO_TIMESTAMP: ([x, f]) => f && read(x, f),
       DATE_PART: ([u, x]) => part(unit(u), x), STRPOS: ([h, n]) => position(n, h), SPLIT_PART: ([s, d, n]) => X('SPLIT', s, d, n),
       CONCAT: cats, DATE: ([x]) => date(x), DATE_TRUNC: ([u, x]) => trunc(unit(u), x),
+      DIV: ([a, b]) => X('IDIV', a, b),
     },
     mysql: {
       REGEXP_REPLACE: ([x, p, w, at, nth, f]) => ((value(at) ?? 1) === 1 && [0, 1].includes(value(nth) ?? 0) ? replaced(x, p, w, !value(nth), /c/.test(value(f) ?? '') ? 'c' : 'i') : undefined),
@@ -867,7 +868,7 @@ Object.assign(TARGET, {
     FMT: fmt('snowflake', (f) => `TO_CHAR($1, ${f})`), PARSE: (v) => `TO_${v[2]}($1, ${quoted(writeFormat(unpack(v[1]), 'snowflake'))})`, ADD: (v) => `DATEADD(${v[2]}, $2, $1)`, DIFF: (v) => `DATEDIFF(${v[0]}, $2, $3)`,
     ELAPSED: (v) => bySeconds((x) => `TRUNC(${x})`, 'DATEDIFF(SECOND, $2, $3)')(v) ?? { MONTH: 'TRUNC(MONTHS_BETWEEN($3, $2))', YEAR: 'TRUNC(MONTHS_BETWEEN($3, $2) / 12)' }[v[0]], SECS: () => 'DATEDIFF(SECOND, $2, $1)',
     PART: (v) => ({ DOW: 'DAYOFWEEK($2)', DOY: 'DAYOFYEAR($2)', EPOCH: 'DATE_PART(EPOCH_SECOND, $2)' })[v[0]] ?? `EXTRACT(${v[0]} FROM $2)`, TRUNC: (v) => `DATE_TRUNC('${v[0]}', $2)`, DATE: PG.DATE, LAST_DAY: () => 'LAST_DAY($1)', POS: () => 'CHARINDEX($1, $2)', SPLIT: PG.SPLIT,
-    CAT: PG.CAT, CATS: (v, n) => nullless(v, n, ' || '), INT: PG.INT, IDIV: () => 'TRUNC($1 / $2)', COALESCE: PG.COALESCE, LIT: PG.LIT, JOIN: within, ILIKE: PG.ILIKE, REGEX: (v) => `REGEXP_INSTR($1, $2, 1, 1, 0, '${v[2]}') > 0`, CUT: PG.CUT, UTC: () => 'SYSDATE()',
+    CAT: PG.CAT, CATS: (v, n) => nullless(v, n, ' || '), INT: PG.INT, IDIV: () => 'CAST(($1 - MOD($1, $2)) / $2 AS INTEGER)', COALESCE: PG.COALESCE, LIT: PG.LIT, JOIN: within, ILIKE: PG.ILIKE, REGEX: (v) => `REGEXP_INSTR($1, $2, 1, 1, 0, '${v[2]}') > 0`, CUT: PG.CUT, UTC: () => 'SYSDATE()',
   },
   redshift: {
     ...PG, AUTO: undefined, ADD: (v) => `DATEADD(${v[2]}, $2, $1)`, DIFF: (v) => `DATEDIFF(${v[0]}, $2, $3)`, SECS: () => 'DATEDIFF(SECOND, $2, $1)', ELAPSED: (v) => bySeconds((x) => `TRUNC(${x})`, 'DATEDIFF(SECOND, $2, $3)')(v) ?? { MONTH: 'TRUNC(MONTHS_BETWEEN($3, $2))', YEAR: 'TRUNC(MONTHS_BETWEEN($3, $2) / 12)' }[v[0]],
@@ -903,7 +904,11 @@ Object.assign(TARGET, {
   },
 });
 const FAMILY = { mssql: 'tsql', fabric: 'tsql', mariadb: 'mysql', tidb: 'mysql', singlestore: 'mysql', doris: 'mysql', starrocks: 'mysql', cockroachdb: 'postgresql', materialize: 'postgresql', risingwave: 'postgresql', presto: 'trino', athena: 'trino', spark: 'databricks', hive: 'databricks' };
-const LABELS = { postgresql: 'PostgreSQL', mysql: 'MySQL', tsql: 'SQL Server', sqlite: 'SQLite', duckdb: 'DuckDB', oracle: 'Oracle', snowflake: 'Snowflake', bigquery: 'BigQuery', databricks: 'Databricks', trino: 'Trino', clickhouse: 'ClickHouse', redshift: 'Redshift' };
+/** What stands in for a dialect when the parser refuses a query in it. */
+const NEAREST = { vertica: 'postgresql', hana: 'generic' };
+/** Whether functions and dates are translated too, or only the grammar. */
+export const hasRules = (dialect) => !!TARGET[FAMILY[dialect] ?? dialect];
+const LABELS = { postgresql: 'PostgreSQL', mysql: 'MySQL', tsql: 'SQL Server', sqlite: 'SQLite', duckdb: 'DuckDB', oracle: 'Oracle', snowflake: 'Snowflake', bigquery: 'BigQuery', databricks: 'Databricks', trino: 'Trino', clickhouse: 'ClickHouse', redshift: 'Redshift', vertica: 'Vertica', hana: 'SAP HANA' };
 const label = (d) => LABELS[d] ?? d;
 
 /* ── whole statements ────────────────────────────────────────────────────── */
@@ -1161,6 +1166,12 @@ export function translate(sql, from, to, tables = {}) {
     }
     return { success: true, sql: out.join(';\n').replaceAll(';;', ';'), notes: [...notes] };
   } catch (e) {
-    return { success: false, error: String(e?.message || e).slice(0, 300), notes: [...notes] };
+    // The parser refuses ordinary queries of these two for lack of column types.
+    if (/^(Error: )?Unsupported/.test(e?.message) && (NEAREST[from] || NEAREST[to])) {
+      const r = translate(sql, NEAREST[from] ?? from, NEAREST[to] ?? to, tables);
+      const said = [from, to].filter((d) => NEAREST[d]).map((d) => `${label(d)} was treated as ${NEAREST[d] === 'generic' ? 'general SQL' : label(NEAREST[d])} here. Check the types, the rounding and where empty values are sorted.`);
+      return { ...r, notes: [...r.notes, ...said] };
+    }
+    return { success: false, error: /E_GUARD_/.test(e?.message) ? 'The query is too long or too deeply nested to translate.' : String(e?.message || e).slice(0, 300), notes: [...notes] };
   }
 }

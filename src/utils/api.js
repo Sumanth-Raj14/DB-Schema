@@ -122,6 +122,9 @@ export const api = {
 
   // ── Phase 1: real SQL client ──────────────────────────────────────────────
   // EXPLAIN / execution plan for a statement (dialect-aware prefix on the server).
+  // The same query in another engine's SQL → { success, sql, notes, level }. Runs nothing.
+  translateQuery: ({ sql, from, to, columns }) =>
+    request('/query/translate', { method: 'POST', body: JSON.stringify({ sql, from, to, columns }), allowFailure: true }),
   explainQuery: (connectionId, sql, opts = {}) =>
     request('/query/explain', { method: 'POST', body: JSON.stringify({ connectionId, sql, ...(opts.database ? { database: opts.database } : {}) }), allowFailure: true }),
 

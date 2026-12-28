@@ -605,6 +605,15 @@ export default function UserGuide() {
                 </div>
               </div>
             </div>
+            <div className={styles.guideStep}>
+              <span className={styles.guideStepNum}>4</span>
+              <div className={styles.guideStepContent}>
+                <div className={styles.guideStepTitle}>Moving a query to another database?</div>
+                <div className={styles.guideStepDesc}>
+                  Press <strong>Translate</strong> above the editor and pick the database you need. Between two SQL databases it answers at once; notes under the result name the parts it is not sure of, but read all of it: a translation can still be wrong. Where one side has no SQL (MongoDB, Redis, InfluxDB and others) the AI assistant translates, which needs an API key. Nothing is run: open the result in a new tab, read it, then run it yourself.
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className={styles.guideBlock}>

@@ -4,7 +4,7 @@
  * `formatSql()` uppercases SQL keywords, puts major clauses on their own lines,
  * indents the select-list and boolean conditions, and normalises whitespace —
  * while preserving string literals ('...' with '' escapes), comments (-- line
- * and block) and quoted identifiers ("...", `...`) EXACTLY (never uppercased or
+ * and block) and quoted identifiers ("...", `...`, [...]) EXACTLY (never uppercased or
  * reflowed inside them).
  *
  * Idempotent by construction: every run first masks literals/comments, then
@@ -108,6 +108,11 @@ function mask(sql) {
         }
         j++;
       }
+      put(sql.slice(i, j));
+      i = j;
+    } else if (c === '[' && /[A-Za-z_]/.test(d) && !/[\w\])]/.test(sql[i - 1] ?? '')) { // [mssql ident], not x[1]
+      const end = sql.indexOf(']', i);
+      const j = end < 0 ? n : end + 1;
       put(sql.slice(i, j));
       i = j;
     } else if (c === '`') {                        // `mysql ident`

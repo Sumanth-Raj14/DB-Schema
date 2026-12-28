@@ -92,6 +92,28 @@ export function buildQueryExplainMessages({ sql, engine, schemaText } = {}) {
 }
 
 /**
+ * Build the {system, messages} payload to rewrite a query for another engine.
+ * Used where one side has no SQL, so no rule-based translation is possible.
+ * `from` and `to` are { label, form }: form says what a query looks like there.
+ */
+export function buildTranslateMessages({ sql, from, to, schemaText }) {
+  const side = (x) => `${x.label}${x.form ? `, written as ${x.form}` : ' SQL'}`;
+  const system = 'You translate database queries. Give a query that returns the same data on the target. ' +
+    'Reply with exactly one fenced code block holding only the query, then at most three bullet points starting with "- " ' +
+    'on anything that has no equivalent or that you had to assume. No other text.\n\n' +
+    `Source: ${side(from)}.\nTarget: ${side(to)}.` + (schemaText ? `\n\nSource tables:\n${schemaText}` : '');
+  return { system, messages: [{ role: 'user', content: '```\n' + String(sql || '').trim() + '\n```' }] };
+}
+
+/** The query and the remarks in a reply to buildTranslateMessages. */
+export function readTranslation(reply) {
+  const text = String(reply || '');
+  const block = text.match(/```[\w+-]*[ \t]*\r?\n?([\s\S]*?)```/);
+  const rest = block ? text.replace(block[0], '') : '';
+  return { sql: block ? block[1].trim() : '', notes: [...rest.matchAll(/^\s*[-*]\s+(.+)$/gm)].map((m) => m[1].trim()) };
+}
+
+/**
  * Extract a runnable SQL statement from a model reply.
  * Prefers a ```sql fenced block, then any fenced block, then a heuristic.
  * @returns {string} SQL (may be empty if nothing usable found)
