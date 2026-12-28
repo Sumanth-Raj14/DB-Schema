@@ -6,14 +6,16 @@
  *
  *   MYSQL_BIN_DIR    the folder of an unpacked MySQL that contains bin/, to include it
  *   ONLY=mysql>pg    one pair, with the SQL printed
- *   SET=main|held|blind|warehouse  one set of cases; QUIET=1 prints totals only
+ *   SET=main,held,blind,warehouse  which sets of cases (default: all); QUIET=1 prints totals only
+ *   RECORD=1         rewrites server/translateSeen.js from the right results
+ *   RESULTS=file     also writes every single result there, as JSON
  *   COLUMNS=0        without telling the translator the column types
  * SQL Server is included on Windows with LocalDB. PostgreSQL, SQLite and DuckDB always are.
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +25,7 @@ const blind = existsSync(new URL('./translateBlind.mjs', import.meta.url)) ? (aw
 
 process.env.ALLOW_DB_WRITES = '1';
 const { executeQuery } = await import('../server/drivers.js');
-const { translate } = await import('../server/translate.js');
+const { PLAIN, parse, shapes, translate } = await import('../server/translate.js');
 const mysql = createRequire(new URL('../server/index.js', import.meta.url))('mysql2/promise');
 
 const dir = mkdtempSync(join(tmpdir(), 'translate-'));
@@ -68,9 +70,11 @@ async function mssql() {
   return { type: 'mssql', host: run('info', name).match(/np:(\S+)/)[1], port: 1433, username: 't_sa', password: 'Throwaway-1', database: 'tempdb' };
 }
 const TYPES = { postgresql: ['timestamp', 'boolean'], mysql: ['datetime', 'boolean'], mssql: ['datetime2', 'bit'], sqlite: ['text', 'boolean'], duckdb: ['timestamp', 'boolean'] };
-const started = await Promise.all([postgresql(), mysqlServer(), mssql(), { type: 'sqlite', filepath: join(dir, 't.sqlite') }, { type: 'duckdb', filepath: join(dir, 't.duckdb') }]);
+const sets = (process.env.SET ?? 'main,held,blind,warehouse').split(',');
+const real = sets.join() !== 'warehouse';   // the warehouses need PostgreSQL only
+const started = await Promise.all([postgresql(), real && mysqlServer(), real && mssql(), { type: 'sqlite', filepath: join(dir, 't.sqlite') }, { type: 'duckdb', filepath: join(dir, 't.duckdb') }]);
 const on = Object.fromEntries(started.filter(Boolean).map((c) => [c.type, c]));
-for (const t of Object.keys(TYPES)) if (!on[t]) console.log(`NOT TESTED  ${t}`);
+for (const t of Object.keys(TYPES)) if (!on[t] && real) console.log(`NOT TESTED  ${t}`);
 
 const run = async (type, sql) => {
   const r = await executeQuery(on[type], sql, { readOnly: false });
@@ -122,7 +126,8 @@ try {
   const only = process.env.ONLY?.split('>');
   const quiet = process.env.QUIET === '1';
   const lines = [], score = {};
-  const all = process.env.SET ? { main: cases, held: heldOut, blind, warehouse: [] }[process.env.SET] : [...cases, ...heldOut, ...blind];
+const results = [];
+  const all = Object.entries({ main: cases, held: heldOut, blind }).flatMap(([set, list]) => (sets.includes(set) ? list.map((c) => ({ ...c, set })) : []));
   // With the column types, as in the app when the query's own database is connected, and without.
   const columnsOf = (t) => (process.env.COLUMNS === '0' ? [] : [['name', 'varchar(40)'], ['line', 'varchar(10)'], ['speed', 'decimal(8,2)'], ['running', TYPES[t]?.[1] ?? 'boolean'], ['installed', t === 'sqlite' ? 'text' : 'date'], ['seen', TYPES[t]?.[0] ?? 'timestamp'], ['happened', TYPES[t]?.[0] ?? 'timestamp'], ...['id', 'machine_id', 'minutes', 'n'].map((c) => [c, 'int']), ['code', 'varchar(10)'], ['v', 'varchar(40)']]);
   await Promise.all(all.map(async (c, i) => {
@@ -144,11 +149,12 @@ try {
       const verdict = bad ? (warned ? 'SAYS SO' : 'FAIL') : (warned ? 'WARNED' : 'PASS');
       const k = `${from}>${to}`; score[k] ??= [0, 0, 0, 0]; score[k][['PASS', 'WARNED', 'SAYS SO', 'FAIL'].indexOf(verdict)]++;
       if (verdict === 'FAIL') failures++;
+      results.push({ set: c.set, from, to, sql, out: t.sql, verdict, bad, notes: t.notes });
       if (!quiet && (verdict !== 'PASS' || only)) lines.push([i, `${verdict}  ${k}\n      ${sql}\n      ${t.sql ?? ''}\n      ${bad.replace(/\s+/g, ' ').slice(0, 320)}${t.notes?.length ? `\n      notes: ${t.notes.join(' | ')}` : ''}`]);
     }));
   }));
   // Warehouses that cannot be started here: there and back again must still give the same rows.
-  if (!process.env.SET || process.env.SET === 'warehouse') {
+  if (sets.includes('warehouse')) {
     for (const via of ['snowflake', 'redshift', 'bigquery', 'databricks', 'trino', 'clickhouse']) {
       await Promise.all([...cases, ...heldOut, ...blind].filter((c) => c.from === 'postgresql' && !c.then).map(async (c, i) => {
         const want = await rowsOf('postgresql', c.sql, c).catch(() => null);
@@ -157,13 +163,19 @@ try {
         const back = there.success ? translate(there.sql, via, 'postgresql', { columns: columnsOf('postgresql') }) : there;
         let bad = back.success ? '' : back.error;
         if (!bad) try { assert.deepEqual(await rowsOf('postgresql', back.sql, c), want); } catch (e) { bad = e.code === 'ERR_ASSERTION' ? `other rows: ${JSON.stringify(e.actual).slice(0, 120)}  wanted ${JSON.stringify(want).slice(0, 120)}` : e.message; }
-        const warned = there.notes.length + back.notes.length > 0;
+        const warned = !there.success || !back.success || there.notes.length + back.notes.length > 0;
         const k = `there and back: ${via}`; score[k] ??= [0, 0, 0, 0]; score[k][bad ? (warned ? 2 : 3) : (warned ? 1 : 0)]++;
         if (bad && !warned) failures++;
         if (bad && !quiet) lines.push([9000 + i, `${warned ? 'SAYS SO' : 'FAIL'}  ${via}\n      ${c.sql}\n      ${there.sql ?? ''}\n      ${back.sql ?? ''}\n      ${bad.replace(/\s+/g, ' ').slice(0, 260)}`]);
       }));
     }
   }
+  if (process.env.RECORD) {
+    const seen = {};
+    for (const x of results) if (/PASS|WARNED/.test(x.verdict)) { const t = x.to === 'mssql' ? 'tsql' : x.to; seen[t] ??= new Set(); for (const k of shapes(parse(x.out, t))) if (!PLAIN.test(k)) seen[t].add(k); }
+    writeFileSync(new URL('../server/translateSeen.js', import.meta.url), `/* Written by RECORD=1 node scripts/verify-translate.mjs: what translations that gave\n * the right rows on each real database were made of. Anything else gets a note. */\nconst set = (words) => new Set(words.trim().split(/\\s+/));\nexport const SEEN = {\n${Object.keys(seen).sort().map((t) => `${t}: set(\`\n${[...seen[t]].sort().join(' ').replace(/(.{1,150})( |$)/g, '$1\n')}\`),\n`).join('')}};\n`);
+  }
+  if (process.env.RESULTS) writeFileSync(process.env.RESULTS, JSON.stringify(results));
   for (const [, l] of lines.sort((a, b) => a[0] - b[0])) console.log(l);
   console.log('\nsame rows / same rows but warned / wrong and says so / wrong without saying so');
   const total = [0, 0, 0, 0];

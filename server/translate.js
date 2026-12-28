@@ -16,13 +16,14 @@
  */
 import { init, parse as parseSql, generate as generateSql, transpile } from '@polyglot-sql/sdk';
 import { FUNCTIONS, RESERVED } from './translateFunctions.js';
+import { SEEN } from './translateSeen.js';
 
 await init();
 const GUARD = { complexityGuard: { maxInputBytes: 200_000 } };
 
 /* ── the tree ────────────────────────────────────────────────────────────── */
 
-function parse(sql, dialect) {
+export function parse(sql, dialect) {
   const r = parseSql(sql, dialect);
   const ast = Array.isArray(r) ? r : r.ast;
   if (!ast) throw new Error(r.error || 'The query could not be read.');
@@ -33,6 +34,9 @@ function generate(ast, dialect) {
   if (!r.success) throw new Error(r.error);
   return r.sql;
 }
+
+/** '\\%' and '\\_' keep their backslash in MySQL; the parser drops it. */
+const keepEscapes = (sql) => sql.replace(/'(?:[^'\\]|\\[^]|'')*'|"(?:[^"\\]|\\[^]|"")*"|`[^`]*`|--[^\n]*|#[^\n]*|\/\*[^]*?\*\//g, (t) => (/^['"]/.test(t) ? t.replace(/\\([^])/g, (m, c) => (c === '_' || c === '%' ? `\\\\${c}` : m)) : t));
 
 /** Children first; `f(kind, body, node)` gives the replacement, or nothing to keep it. */
 function rewrite(n, f) {
@@ -163,7 +167,7 @@ const SECONDS = { DAY: 86400, HOUR: 3600, MINUTE: 60, SECOND: 1 };
 
 const DATES = new Set(['CURRENT_DATE', 'CURDATE', 'TO_DATE', 'MAKE_DATE', 'XQ_DATE', 'XQ_LAST_DAY']);
 const TIMES = new Set(['NOW', 'SYSDATE', 'GETDATE', 'SYSDATETIME', 'SYSTIMESTAMP', 'CURRENT_TIMESTAMP', 'LOCALTIMESTAMP', 'TO_TIMESTAMP', 'XQ_ADD', 'XQ_TRUNC', 'XQ_PARSE']);
-const WHOLE = new Set(['LENGTH', 'CHAR_LENGTH', 'LEN', 'ROW_NUMBER', 'RANK', 'XQ_PART', 'XQ_DIFF', 'XQ_ELAPSED', 'XQ_POS', 'XQ_INT', 'XQ_IDIV']);
+const WHOLE = new Set(['GROUPING', 'LENGTH', 'CHAR_LENGTH', 'LEN', 'ROW_NUMBER', 'RANK', 'XQ_PART', 'XQ_DIFF', 'XQ_ELAPSED', 'XQ_POS', 'XQ_INT', 'XQ_IDIV']);
 /** Column name → type, for the query being translated; empty when the tables are not known. */
 let columns = new Map();
 const family = (type) => { const t = String(type).toLowerCase(); return /^date\b/.test(t) && !/time/.test(t) ? 'date' : /timestamp|datetime/.test(t) ? 'timestamp' : /bool|^bit(\(1\))?$|^tinyint\(1\)/.test(t) ? 'bool' : /char|text|clob|string|uuid|enum/.test(t) ? 'text' : /int(eger)?\d*\b|serial/.test(t) && !/interval|point/.test(t) ? 'int' : /numeric|decimal|real|double|float|money|number/.test(t) ? 'number' : undefined; };
@@ -180,6 +184,7 @@ function typeOf(n) {
   const k = kind(n);
   if (k === 'column') return columns.get(n.column.name.name.toLowerCase());
   if (YES_NO.has(k) || k === 'boolean') return 'bool';
+  if (k === 'grouping') return 'int';
   if ((k === 'sum' || k === 'min' || k === 'max') && n[k].this) return typeOf(n[k].this);
   if (k === 'coalesce') return typeOf(n.coalesce.expressions[0]);
   if (k === 'avg') return 'number';
@@ -226,7 +231,36 @@ function sourceRules(from, to, say) {
   };
   const lit = (text, type) => (TARGET[to] ? call('XQ_LIT', text, type) : { literal: { literal_type: type.toLowerCase(), value: text } });
   /** A quoted date used as a date: other databases want to be told. */
-  const when = (n) => (isText(n) && /^\d{4}-\d\d-\d\d/.test(n.literal.value) ? lit(n.literal.value, 'TIMESTAMP') : n);
+  const when = (n) => {
+    // In SQL Server a number is a date too: days since 1900.
+    if (from === 'tsql' && Number.isInteger(value(n)) && !isText(n)) return lit(new Date(Date.UTC(1900, 0, 1 + value(n))).toISOString().slice(0, 10), 'TIMESTAMP');
+    const text = isText(n) ? iso(n.literal.value) : '';
+    return /^\d{4}-\d\d-\d\d/.test(text) ? lit(text, 'TIMESTAMP') : n;
+  };
+  /** '20260131' is a date to SQL Server and MySQL. */
+  const iso = (text) => (['tsql', 'mysql'].includes(from) ? text.replace(/^(\d{4})(\d\d)(\d\d)(?= |$)/, '$1-$2-$3') : text);
+  const isoBeside = (n, other) => {
+    if (!isText(n) || iso(n.literal.value) === n.literal.value) return n;
+    if (isDay(other)) return str(iso(n.literal.value));
+    if (!typeOf(other) && from === 'tsql') say(`'${n.literal.value}' may be a date here. Write it as '${iso(n.literal.value)}' for ${label(to)}.`);
+    return n;
+  };
+  const test = (c) => (['postgresql', 'tsql', 'oracle'].includes(to) && ['int', 'number'].includes(typeOf(c)) ? fill('$1 <> 0', 'postgresql', [c]) : c);
+  /** GREATEST(1, NULL) is NULL in some databases and 1 in others. */
+  const extreme = (args, n) => {
+    if (IGNORES_NULL.has(from) === IGNORES_NULL.has(to)) return undefined;
+    const open = args.filter((x) => value(x) === undefined);
+    if (!open.length) return undefined;
+    if (IGNORES_NULL.has(to)) return cond(`CASE WHEN ${open.map((_, i) => `$${i + 2} IS NOT NULL`).join(' AND ')} THEN $1 END`, n, ...open);
+    if (args.length === 2) return coalesce(n, ...args);
+    say(`${label(to)} gives NULL for ${name(n)} when one of the values is NULL; ${label(from)} skips it.`);
+    return undefined;
+  };
+  const replaced = (x, p, w, all, how) => {
+    if (!TARGET[to]?.REGREP) { if (!KNOWN.includes(to) && !all) say('Only the first match was replaced; here every match is.'); return undefined; }
+    if (isText(w)) w = str(to === 'mysql' ? w.literal.value.replace(/\\(\d)/g, '$$$1') : from === 'mysql' ? w.literal.value.replace(/\$(\d)/g, '\\$1') : w.literal.value);
+    return X('REGREP', x, p, w, all ? 'all' : 'first', how);
+  };
   const date = (x) => (typeOf(x) === 'date' ? x : X('DATE', when(x)));
   const coalesce = (...args) => (TARGET[to] ? call('XQ_COALESCE', ...args) : fill(`COALESCE(${each(args.length, ', ')})`, 'postgresql', args));
   /** Values joined into one string, in an order. */
@@ -296,14 +330,17 @@ function sourceRules(from, to, say) {
     return out;
   };
 
+  const flagged = ([x, p, w, f]) => replaced(x, p, w, /g/.test(value(f) ?? ''), /i/.test(value(f) ?? '') ? 'i' : 'c');
   const FN = {
     postgresql: {
+      REGEXP_REPLACE: flagged,
       TO_CHAR: ([x, f]) => (isText(f) && /[YMDHS]/i.test(f.literal.value) && !/[90]/.test(f.literal.value) ? format(x, f) : undefined),
       TO_DATE: ([x, f]) => f && read(x, f), TO_TIMESTAMP: ([x, f]) => f && read(x, f),
       DATE_PART: ([u, x]) => part(unit(u), x), STRPOS: ([h, n]) => position(n, h), SPLIT_PART: ([s, d, n]) => X('SPLIT', s, d, n),
       CONCAT: cats, DATE: ([x]) => date(x), DATE_TRUNC: ([u, x]) => trunc(unit(u), x),
     },
     mysql: {
+      REGEXP_REPLACE: ([x, p, w, at, nth, f]) => ((value(at) ?? 1) === 1 && [0, 1].includes(value(nth) ?? 0) ? replaced(x, p, w, !value(nth), /c/.test(value(f) ?? '') ? 'c' : 'i') : undefined),
       DATE_FORMAT: ([x, f]) => format(x, f), STR_TO_DATE: ([x, f]) => read(x, f), DATE: ([x]) => date(x),
       DATE_ADD: ([x, n]) => addAll(x, interval(n) ?? [[n, 'DAY']], 1), DATE_SUB: ([x, n]) => addAll(x, interval(n) ?? [[n, 'DAY']], -1),
       TIMESTAMPADD: dated.DATEADD, DATEDIFF: ([a, b]) => diff('DAY', b, a), TIMESTAMPDIFF: ([u, a, b]) => elapsed(unit(u), a, b),
@@ -339,12 +376,12 @@ function sourceRules(from, to, say) {
       TOTAL: ([x]) => coalesce(fill('SUM($1)', 'postgresql', [x]), num(0)), CONCAT: cats, UNIXEPOCH: ([x, ...m]) => part('EPOCH', modifiers(x ?? str('now'), m)),
     },
     duckdb: {
-      STRFTIME: ([x, f]) => (isText(x) ? format(f, x) : format(x, f)), STRPTIME: ([x, f]) => read(x, f), DATE_DIFF: dated.DATEDIFF, DATEDIFF: dated.DATEDIFF,
+      REGEXP_REPLACE: flagged, STRFTIME: ([x, f]) => (isText(x) ? format(f, x) : format(x, f)), STRPTIME: ([x, f]) => read(x, f), DATE_DIFF: dated.DATEDIFF, DATEDIFF: dated.DATEDIFF,
       DATE_SUB: ([u, a, b]) => b && elapsed(unit(u), a, b), DATESUB: ([u, a, b]) => b && elapsed(unit(u), a, b), DATE_PART: ([u, x]) => part(unit(u), x), DATE_TRUNC: ([u, x]) => trunc(unit(u), x),
       STRPOS: ([h, n]) => position(n, h), SPLIT_PART: ([s, d, n]) => X('SPLIT', s, d, n), CONCAT: cats,
     },
     oracle: {
-      TO_CHAR: ([x, f]) => (isText(f) && /[YMDHS]/i.test(f.literal.value) && !/[90]/.test(f.literal.value) ? format(x, f) : undefined), TO_DATE: ([x, f]) => f && read(x, f), TO_TIMESTAMP: ([x, f]) => f && read(x, f),
+      REGEXP_REPLACE: ([x, p, w, at, nth, f]) => ((value(at) ?? 1) === 1 && [0, 1].includes(value(nth) ?? 0) ? replaced(x, p, w ?? str(''), !value(nth), /i/.test(value(f) ?? '') ? 'i' : 'c') : undefined), TO_CHAR: ([x, f]) => (isText(f) && /[YMDHS]/i.test(f.literal.value) && !/[90]/.test(f.literal.value) ? format(x, f) : undefined), TO_DATE: ([x, f]) => f && read(x, f), TO_TIMESTAMP: ([x, f]) => f && read(x, f),
       DECODE: ([x, ...rest]) => {
         const pairs = Math.floor(rest.length / 2);
         const whens = Array.from({ length: pairs }, (_, i) => `WHEN ${kind(rest[2 * i]) === 'null' ? '$1 IS NULL' : `$1 = $${2 * i + 2}`} THEN $${2 * i + 3}`).join(' ');
@@ -381,12 +418,19 @@ function sourceRules(from, to, say) {
   };
   const fns = FN[from] ?? {};
   const rounds = (d) => !['tsql', 'sqlite', 'databricks', 'clickhouse', 'trino'].includes(d) || d === 'trino';
-  // Sunday is 1 in SQL Server and MySQL, 0 in the others.
-  function datePart(u, x) { const d = part(u, x); return d && u === 'DOW' ? fill('$1 + 1', 'postgresql', [d]) : d; }
+  // What each calls Sunday: 1 here, 0 in PostgreSQL, 7 where the week starts on Monday.
+  function datePart(u, x) { const d = part(u, x), as = { tsql: '$1 + 1', mysql: '$1 + 1', bigquery: '$1 + 1', databricks: '$1 + 1', trino: '($1 + 6) % 7 + 1' }[from]; return d && u === 'DOW' && as ? fill(as, 'postgresql', [d]) : d; }
 
   return (k, b, n) => {
     switch (k) {
-      case 'function': return Object.hasOwn(fns, b.name.toUpperCase()) ? fns[b.name.toUpperCase()](b.args) : undefined;
+      case 'function': {
+        const fn = b.name.toUpperCase();
+        if (/^(GREATEST|LEAST)$/.test(fn) || (from === 'sqlite' && /^(MAX|MIN)$/.test(fn) && b.args.length > 1)) return extreme(b.args, n);
+        if (fn === 'CONCAT_WS' && to === 'redshift') say('CONCAT_WS leaves out a NULL; here the whole text becomes NULL.');
+        // MySQL, Oracle and SQLite take a number where text is wanted.
+        if (/^(LPAD|RPAD|LEFT|RIGHT|REVERSE)$/.test(fn) && (['int', 'number'].includes(typeOf(b.args[0])) || (/PAD$/.test(fn) && !typeOf(b.args[0]) && ['mysql', 'oracle'].includes(from) && ['postgresql', 'duckdb'].includes(to))) && TARGET[to]?.TEXT) return call(fn, call('XQ_TEXT', b.args[0]), ...b.args.slice(1));
+        return Object.hasOwn(fns, fn) ? fns[fn](b.args) : undefined;
+      }
       case 'add': case 'sub': {
         const sign = k === 'sub' ? -1 : 1;
         if (interval(b.right)) return addAll(b.left, interval(b.right), sign);
@@ -420,7 +464,7 @@ function sourceRules(from, to, say) {
         const inner = kind(b.this) === 'paren' ? b.this.paren.this : b.this;
         const secs = u === 'EPOCH' && (kind(inner) === 'sub' ? X('SECS', when(inner.sub.left), when(inner.sub.right)) : part(u, b.this));
         // Not a whole number here, so dividing it must not become whole-number division there.
-        if (secs) return from === 'postgresql' && ['tsql', 'sqlite'].includes(to) ? fill('($1 * 1.0)', 'postgresql', [secs]) : secs;
+        if (secs) return from === 'postgresql' && ['tsql', 'sqlite', 'trino', 'redshift'].includes(to) ? fill('($1 * 1.0)', 'postgresql', [secs]) : secs;
         return part(u, b.this);
       }
       case 'year': case 'month': case 'day': case 'hour': case 'minute': case 'second': case 'quarter': return part(k.toUpperCase(), b.this);
@@ -428,15 +472,25 @@ function sourceRules(from, to, say) {
       case 'day_of_year': return part('DOY', b.this);
       case 'last_day': return X('LAST_DAY', when(b.this));
       case 'timestamp_trunc': case 'date_trunc': return trunc(unit(typeof b.unit === 'string' ? b.unit : word(b.unit)), b.this);
-      case 'add_months': return add(b.this, b.expression, 'MONTH');
+      case 'add_months':
+        if (from === 'oracle' && name(b.this) !== 'XQ_TRUNC') say('ADD_MONTHS keeps the end of the month (29 February + 1 month is 31 March); the translation gives 29 March.');
+        return add(b.this, b.expression, 'MONTH');
       case 'str_position': return b.position ? undefined : position(b.substr, b.this);
-      case 'if_func': return cond(`CASE WHEN $1 THEN $2${b.false_value ? ' ELSE $3' : ''} END`, b.condition, b.true_value, b.false_value);
+      case 'if_func': return cond(`CASE WHEN $1 THEN $2${b.false_value ? ' ELSE $3' : ''} END`, test(b.condition), b.true_value, b.false_value);
+      case 'case': return b.operand ? undefined : { case: { ...b, whens: b.whens.map(([c, v]) => [test(c), v]) } };
+      case 'gt': case 'lt': case 'gte': case 'lte': return { [k]: { ...b, left: isoBeside(b.left, b.right), right: isoBeside(b.right, b.left) } };
+      case 'between': return { between: { ...b, low: isoBeside(b.low, b.this), high: isoBeside(b.high, b.this) } };
+      case 'glob': return isText(b.right) ? X('REGEX', b.left, asRegex(value(b.right), '*', '?'), 'c') : undefined;
+      case 'subquery': return asSelects(b, to);
+      // FROM generate_series(…) AS d: d is the table and its column.
+      case 'alias': return from === 'postgresql' && name(b.this) === 'GENERATE_SERIES' && !b.column_aliases?.length && to === 'duckdb' ? { alias: { ...b, column_aliases: [b.alias] } } : undefined;
       case 'nvl': return coalesce(b.this, b.expression);
       case 'nvl2': return cond('CASE WHEN $1 IS NOT NULL THEN $2 ELSE $3 END', b.this, b.true_value, b.false_value);
       case 'int_div': return X('IDIV', b.this, b.expression);
       case 'div': {
         // 7 / 2 is 3 in some databases and 3.5 in others.
         const whole = (d) => ['postgresql', 'tsql', 'sqlite', 'redshift', 'trino'].includes(d);
+        if (from === 'snowflake' && whole(to)) return { div: { ...b, left: fill('$1 * 1.0', 'postgresql', [b.left]) } };
         if (!whole(from) || whole(to)) return undefined;
         const [p, q] = [typeOf(b.left), typeOf(b.right)];
         if (p === 'int' && q === 'int') return X('IDIV', b.left, b.right);
@@ -465,18 +519,31 @@ function sourceRules(from, to, say) {
         return join(x, sep, b.order_by, !!distinct);
       }
       case 'eq': case 'neq': {
+        b = { ...b, left: isoBeside(b.left, b.right), right: isoBeside(b.right, b.left) };
         const [col, bit] = kind(b.left) === 'column' ? [b.left, b.right] : [b.right, b.left];
-        if (to !== 'postgresql' || from === 'postgresql' || kind(col) !== 'column' || ![0, 1].includes(value(bit))) return undefined;
+        if (to !== 'postgresql' || from === 'postgresql' || kind(col) !== 'column' || ![0, 1].includes(value(bit))) return { [k]: b };
         const type = typeOf(col);
         if (type === 'bool') return { [k]: { ...b, left: col, right: X('BOOL', value(bit)) } };
         if (!type && !/id$/i.test(col.column.name.name)) say(`If ${col.column.name.name} is a yes/no column, PostgreSQL wants ${value(bit) ? 'true' : 'false'} instead of ${value(bit)}.`);
-        return undefined;
+        return { [k]: b };
       }
       case 'like': {
-        if (b.escape || !/[a-z]/i.test(isText(b.right) ? value(b.right) : 'a')) return undefined;
-        if (anyCase(from, 'LIKE') && !anyCase(to, 'LIKE')) return TARGET[to]?.ILIKE && X('ILIKE', b.left, b.right);
+        let { right, escape } = b;
+        const text = isText(right) ? value(right) : undefined;
+        // [abc] stands for one of those characters in SQL Server, and only there.
+        if (from === 'tsql' && /\[[^\]]+\]/.test(text)) {
+          if (!escape) return X('REGEX', b.left, asRegex(text, '%', '_'), 'i');
+          say(`LIKE with [ ] was not translated for ${label(to)}.`);
+        }
+        if (to === 'tsql' && text?.includes('[') && !escape) right = str(text.replaceAll('[', '[[]'));
+        // A backslash in the pattern: a way to say "really this character" in half of them.
+        const [here, there] = [from, to].map((d) => BACKSLASH.has(d));
+        if (text?.includes('\\') && !escape && here !== there) { if (here) escape = str('\\'); else right = str(value(right).replaceAll('\\', '\\\\')); }
+        const same = right === b.right && escape === b.escape ? undefined : { like: { ...b, right, escape } };
+        if (!/[a-z]/i.test(text ?? 'a')) return same;
+        if (anyCase(from, 'LIKE') && !anyCase(to, 'LIKE')) return TARGET[to]?.ILIKE ? X('ILIKE', b.left, right, ...(escape ? [escape] : [])) : same;
         if (!anyCase(from, 'LIKE') && anyCase(to, 'LIKE')) say(`LIKE ignores upper and lower case in ${label(to)}; in ${label(from)} it does not.`);
-        return undefined;
+        return same;
       }
       case 'regexp_like': case 'regexp_i_like': {
         if (b.flags) return undefined;
@@ -491,7 +558,7 @@ function sourceRules(from, to, say) {
         return undefined;
       }
       case 'update': case 'delete': return joined(k, b, from, say);
-      case 'select': return selectRules(b, from, to);
+      case 'select': return selectRules(b, from, to, say);
       case 'create_table': return TARGET[to]?.AUTO ? autoColumns(b, from) : undefined;
       case 'on_conflict': {
         // PostgreSQL and SQLite name the key; MySQL uses whichever key collides.
@@ -505,12 +572,49 @@ function sourceRules(from, to, say) {
     }
   };
 }
-const AGGREGATE = /^(count|sum|avg|min|max|string_agg|group_concat|list_agg|array_agg|any_value|median|bool_(and|or)|std\w*|var\w*|aggregate_function|XQ_JOIN|quantile\w*|percentile\w*|approx\w*)$/i;
+const IGNORES_NULL = new Set(['postgresql', 'redshift', 'tsql', 'duckdb', 'databricks']);
+/** Where a backslash in a LIKE pattern means something without saying ESCAPE. */
+const BACKSLASH = new Set(['postgresql', 'redshift', 'mysql', 'bigquery', 'databricks', 'clickhouse']);
+
+/** A LIKE or GLOB pattern as a regular expression. */
+function asRegex(pattern, any, single) {
+  const out = [...pattern.matchAll(/\[[^\]]+\]|[^]/g)].map(([x]) => (x === any ? '.*' : x === single ? '.' : x.length > 1 ? x : x.replace(/[.*+?^${}()|[\]\\]/, '\\$&'))).join('');
+  return `^${out}$`.replace(/^\^\.\*/, '').replace(/\.\*\$$/, '');
+}
+/** (VALUES (1, 'a'), (2, 'b')) AS v(id, name), for databases that cannot name its columns. */
+function asSelects(b, to) {
+  const rows = b.this?.values?.expressions;
+  if (!rows || !b.column_aliases?.length || !['mysql', 'sqlite', 'oracle'].includes(to)) return undefined;
+  const as = one('1 AS a', 'postgresql').alias;
+  return { subquery: { ...b, column_aliases: [], this: union(rows.map((row) => row.expressions.map((x, i) => (b.column_aliases[i] ? { alias: { ...as, this: x, alias: b.column_aliases[i] } } : x)))) } };
+}
+const union = (rows) => rows.map((expressions) => ({ select: { ...parse('SELECT 1', 'postgresql')[0].select, expressions } })).reduce((left, right) => ({ union: { ...parse('SELECT 1 UNION ALL SELECT 2', 'postgresql')[0].union, left, right } }));
+
+const AGGREGATE = /^(count|count_if|arg_max|arg_min|max_by|min_by|first|last|mode|sum|avg|min|max|string_agg|group_concat|list_agg|array_agg|any_value|median|bool_(and|or)|std\w*|var\w*|aggregate_function|XQ_JOIN|quantile\w*|percentile\w*|approx\w*)$/i;
 const aggregates = (n) => (Array.isArray(n) ? n.some(aggregates) : !!n && typeof n === 'object' && ((Object.keys(n).length === 1 && (AGGREGATE.test(kind(n)) || AGGREGATE.test(name(n) ?? ''))) || Object.values(n).some(aggregates)));
 const HAS_QUALIFY = new Set(['duckdb', 'snowflake', 'bigquery', 'databricks', 'redshift', 'clickhouse']);
 
-function selectRules(b, from, to) {
+function selectRules(b, from, to, say) {
   let out = b;
+  if (b.with?.recursive && ['sqlite', 'mysql'].includes(from) && ['postgresql', 'tsql', 'duckdb', 'oracle'].includes(to) && /"XQ_(ADD|DATE)"/.test(JSON.stringify(b.with.ctes))) say(`Both halves of a recursive query must give the same type in ${label(to)}. If it complains, cast the first value to the type of the second.`);
+  // VALUES on its own is a query in SQLite, PostgreSQL and DuckDB.
+  const only1 = b.from?.expressions?.length === 1 && b.from.expressions[0], list = only1 && (only1.values ?? only1.subquery?.this?.values);
+  if ((only1?.values ?? only1?.subquery)?.alias?.name === '_values' && list && b.expressions.length === 1 && b.expressions[0].star) return union(list.expressions.map((x) => x.expressions));
+  // GROUP BY 1, GROUP BY name-given-above and HAVING name-given-above.
+  const said = new Map(b.expressions.filter((e) => e.alias && !columns.has(e.alias.alias.name.toLowerCase())).map((e) => [e.alias.alias.name.toLowerCase(), e.alias.this]));
+  const meant = (n) => (kind(n) === 'column' && !n.column.table ? said.get(n.column.name.name.toLowerCase()) : undefined);
+  if (b.group_by && ['tsql', 'oracle'].includes(to)) {
+    out = { ...out, group_by: { ...b.group_by, expressions: b.group_by.expressions?.map((g) => { const at = value(g), e = Number.isInteger(at) && b.expressions[at - 1]; return e ? e.alias?.this ?? e : meant(g) ?? g; }) } };
+  }
+  if (b.having && ['postgresql', 'tsql', 'oracle'].includes(to)) out = { ...out, having: rewrite(b.having, (k, v, n) => meant(n)) };
+  // MySQL: GROUP BY a WITH ROLLUP; the others: GROUP BY ROLLUP (a)
+  const groups = out.group_by?.expressions ?? [];
+  if (to !== from && kind(groups.at(-1)) === 'rollup' && !groups.at(-1).rollup.expressions?.length) out = { ...out, group_by: { ...out.group_by, expressions: [call('ROLLUP', ...groups.slice(0, -1))] } };
+  if (['sqlite', 'mysql'].includes(from) && !['sqlite', 'mysql'].includes(to) || (from === 'sqlite' && to === 'mysql')) {
+    const by = new Set([...groups, ...groups.map((g) => b.expressions[value(g) - 1]?.alias?.this ?? b.expressions[value(g) - 1]).filter(Boolean)].map(shape));
+    const loose = groups.length && b.expressions.map((e) => e.alias?.this ?? e).find((e) => kind(e) === 'column' && !by.has(shape(e)) && !groups.some((g) => word(g) === word(e)));
+    if (loose) say(`${loose.column.name.name} is neither grouped nor summarised. ${label(from)} picks one of its values; ${label(to)} wants MAX, MIN or a GROUP BY.`);
+  }
   // DUAL is Oracle's (and MySQL's) way of saying "no table".
   const only = b.from?.expressions?.length === 1 && b.from.expressions[0].table;
   if (only && !only.schema && only.name.name.toUpperCase() === 'DUAL' && !b.joins?.length) out = { ...out, from: null };
@@ -675,9 +779,9 @@ const PG = {
   LAST_DAY: () => "CAST(DATE_TRUNC('month', $1) + INTERVAL '1 month' - INTERVAL '1 day' AS DATE)",
   POS: () => 'POSITION($1 IN $2)', SPLIT: () => 'SPLIT_PART($1, $2, $3)', CAT: (v, n) => each(n, ' || '), CATS: (v, n) => `CONCAT(${each(n, ', ')})`,
   INT: () => 'CAST($1 AS INTEGER)', IDIV: () => 'DIV($1, $2)', AUTO: () => 'NULL',
-  BOOL: (v) => (v[0] ? 'TRUE' : 'FALSE'), ILIKE: () => '$1 ILIKE $2', REGEX: (v) => `$1 ${v[2] === 'i' ? '~*' : '~'} $2`, CUT: () => 'TRUNC($1)', UTC: () => "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')",
+  BOOL: (v) => (v[0] ? 'TRUE' : 'FALSE'), ILIKE: () => '$1 ILIKE $2', REGEX: (v) => `$1 ${v[2] === 'i' ? '~*' : '~'} $2`, TEXT: () => 'CAST($1 AS TEXT)', REGREP: (v) => `REGEXP_REPLACE($1, $2, $3, '${v[3] === 'all' ? 'g' : ''}${v[4]}')`, CUT: () => 'TRUNC($1)', UTC: () => "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')",
   LIT: (v) => `CAST($1 AS ${v[1]})`, COALESCE: (v, n) => `COALESCE(${each(n, ', ')})`,
-  JOIN: (v, n, t) => `STRING_AGG(${v[4] ?? ''}${t[0] === 'text' ? '$1' : 'CAST($1 AS TEXT)'}, $2${n > 2 && t[2] !== 'none' ? ` ORDER BY $3${v[3]}` : ''})`,
+  JOIN: (v, n, t) => `STRING_AGG(${v[4] ?? ''}${t[0] === 'text' ? '$1' : 'CAST($1 AS TEXT)'}, $2${n > 2 && t[2] !== 'none' ? ` ORDER BY ${v[4] && t[0] !== 'text' ? 'CAST($3 AS TEXT)' : '$3'}${v[3]}` : ''})`,
 };
 const TARGET = {
   postgresql: PG,
@@ -695,7 +799,7 @@ const TARGET = {
     SPLIT: (v) => (v[2] === 1 ? 'SUBSTRING_INDEX($1, $2, 1)' : "CASE WHEN (CHAR_LENGTH($1) - CHAR_LENGTH(REPLACE($1, $2, ''))) / CHAR_LENGTH($2) >= $3 - 1 THEN SUBSTRING_INDEX(SUBSTRING_INDEX($1, $2, $3), $2, -1) ELSE '' END"),
     CAT: (v, n) => `CONCAT(${each(n, ', ')})`, CATS: (v, n) => `CONCAT(${each(n, ', ', (i) => (v[i - 1] === undefined ? `COALESCE($${i}, '')` : `$${i}`))})`,
     INT: () => 'CAST($1 AS SIGNED)', IDIV: () => 'TRUNCATE($1 / $2, 0)', AUTO: PG.AUTO, COALESCE: PG.COALESCE, LIT: (v) => `CAST($1 AS ${v[1] === 'DATE' ? 'DATE' : 'DATETIME'})`,
-    REGEX: (v) => `REGEXP_LIKE($1, $2, '${v[2]}')`, CUT: () => 'TRUNCATE($1, 0)', UTC: () => '(UTC_TIMESTAMP())',
+    REGEX: (v) => `REGEXP_LIKE($1, $2, '${v[2]}')`, TEXT: () => 'CAST($1 AS CHAR)', REGREP: (v) => `REGEXP_REPLACE($1, $2, $3, 1, ${v[3] === 'all' ? 0 : 1}, '${v[4]}')`, CUT: () => 'TRUNCATE($1, 0)', UTC: () => '(UTC_TIMESTAMP())',
     JOIN: (v, n, t) => `GROUP_CONCAT(${v[4] ?? ''}$1${n > 2 && t[2] !== 'none' ? ` ORDER BY $3${v[3]}` : ''} SEPARATOR $2)`,
   },
   tsql: {
@@ -709,7 +813,7 @@ const TARGET = {
     // + adds numbers, so whatever is not plainly text is made text.
     CAT: (v, n, t) => each(n, ' + ', (i) => (t[i - 1] === 'text' ? `$${i}` : `CAST($${i} AS NVARCHAR(MAX))`)), CATS: (v, n) => `CONCAT(${each(n, ', ')})`,
     INT: () => 'CAST(ROUND($1, 0) AS INTEGER)', IDIV: () => 'CAST($1 / $2 AS BIGINT)', AUTO: PG.AUTO, COALESCE: PG.COALESCE, LIT: (v) => `CAST($1 AS ${v[1] === 'DATE' ? 'DATE' : 'DATETIME2'})`,
-    CUT: () => 'ROUND($1, 0, 1)', UTC: () => 'SYSUTCDATETIME()', FN: { LPAD: 'CASE WHEN LEN($1) >= $2 THEN LEFT($1, $2) ELSE RIGHT(REPLICATE($3, $2) + $1, $2) END', RPAD: 'LEFT($1 + REPLICATE($3, $2), $2)' },
+    TEXT: () => 'CAST($1 AS NVARCHAR(MAX))', CUT: () => 'ROUND($1, 0, 1)', UTC: () => 'SYSUTCDATETIME()', FN: { LPAD: 'CASE WHEN LEN($1) >= $2 THEN LEFT($1, $2) WHEN $1 IS NOT NULL THEN RIGHT(CONCAT(REPLICATE($3, $2), $1), $2) END', RPAD: 'CASE WHEN $1 IS NOT NULL THEN LEFT(CONCAT($1, REPLICATE($3, $2)), $2) END' },
     JOIN: (v, n) => `STRING_AGG($1, $2)${n > 2 ? ` WITHIN GROUP (ORDER BY $3${v[3]})` : ''}`,
   },
   sqlite: {
@@ -725,7 +829,7 @@ const TARGET = {
     DATE: (v, n, t) => (t[0] === 'date' ? '$1' : 'DATE($1)'), LAST_DAY: () => "DATE($1, 'start of month', '+1 month', '-1 day')", POS: () => 'INSTR($2, $1)',
     SPLIT: (v) => (typeof v[2] === 'number' ? `COALESCE(JSON_EXTRACT('[' || REPLACE(JSON_QUOTE($1), $2, '","') || ']', '$[${v[2] - 1}]'), '')` : undefined),
     CAT: (v, n) => each(n, ' || '), CATS: (v, n) => each(n, ' || ', (i) => (v[i - 1] === undefined ? `COALESCE($${i}, '')` : `$${i}`)),
-    INT: () => 'CAST(ROUND($1) AS INTEGER)', IDIV: () => 'CAST($1 / $2 AS INTEGER)', AUTO: PG.AUTO, COALESCE: PG.COALESCE, LIT: () => '$1', CUT: () => 'CAST($1 AS INTEGER)', UTC: () => 'CURRENT_TIMESTAMP',
+    INT: () => 'CAST(ROUND($1) AS INTEGER)', IDIV: () => 'CAST($1 / $2 AS INTEGER)', AUTO: PG.AUTO, COALESCE: PG.COALESCE, LIT: () => '$1', TEXT: () => 'CAST($1 AS TEXT)', CUT: () => 'CAST($1 AS INTEGER)', UTC: () => 'CURRENT_TIMESTAMP',
     FN: { LEFT: 'SUBSTR($1, 1, $2)', RIGHT: 'SUBSTR($1, -$2)', REPEAT: "REPLACE(HEX(ZEROBLOB($2)), '00', $1)", LPAD: "CASE WHEN LENGTH($1) >= $2 THEN SUBSTR($1, 1, $2) ELSE SUBSTR(REPLACE(HEX(ZEROBLOB($2)), '00', $3), 1, $2 - LENGTH($1)) || $1 END", RPAD: "SUBSTR($1 || REPLACE(HEX(ZEROBLOB($2)), '00', $3), 1, $2)" },
     JOIN: (v, n, t) => (v[4] ? `GROUP_CONCAT(DISTINCT $1)` : `GROUP_CONCAT($1, $2${n > 2 && t[2] !== 'none' ? ` ORDER BY $3${v[3]}` : ''})`),
   },
@@ -733,7 +837,7 @@ const TARGET = {
     ...PG, FMT: fmt('duckdb', (f) => `STRFTIME($1, ${f})`), PARSE: (v) => `STRPTIME($1, ${quoted(writeFormat(unpack(v[1]), 'duckdb'))})`,
     ADD: (v) => (typeof v[1] === 'number' ? `$1 ${v[1] < 0 ? '-' : '+'} INTERVAL '${Math.abs(v[1])}' ${v[2]}` : `$1 + $2 * INTERVAL '1' ${v[2]}`),
     DIFF: (v) => `DATE_DIFF('${lower(v[0])}', CAST($2 AS TIMESTAMP), CAST($3 AS TIMESTAMP))`, ELAPSED: (v) => `DATE_SUB('${lower(v[0])}', CAST($2 AS TIMESTAMP), CAST($3 AS TIMESTAMP))`, SECS: () => "DATE_DIFF('second', CAST($2 AS TIMESTAMP), CAST($1 AS TIMESTAMP))",
-    LAST_DAY: () => 'LAST_DAY($1)', IDIV: () => 'CAST(TRUNC($1 / $2) AS BIGINT)', REGEX: (v) => `REGEXP_MATCHES($1, $2${v[2] === 'i' ? ", 'i'" : ''})`,
+    LAST_DAY: () => 'LAST_DAY($1)', IDIV: () => 'CAST(TRUNC($1 / $2) AS BIGINT)', REGEX: (v) => `REGEXP_MATCHES($1, $2${v[2] === 'i' ? ", 'i'" : ''})`, ILIKE: (v) => `$1 ILIKE $2${v[2] ? " ESCAPE '\\'" : ''}`,
   },
   oracle: {
     FMT: fmt('oracle', (f) => `TO_CHAR($1, ${f})`), PARSE: (v) => `TO_DATE($1, ${quoted(writeFormat(unpack(v[1]), 'oracle'))})`,
@@ -744,14 +848,15 @@ const TARGET = {
     PART: (v) => (/^(YEAR|MONTH|DAY)$/.test(v[0]) ? `EXTRACT(${v[0]} FROM $2)` : { HOUR: "TO_NUMBER(TO_CHAR($2, 'HH24'))", MINUTE: "TO_NUMBER(TO_CHAR($2, 'MI'))", SECOND: "TO_NUMBER(TO_CHAR($2, 'SS'))", QUARTER: "TO_NUMBER(TO_CHAR($2, 'Q'))", DOY: "TO_NUMBER(TO_CHAR($2, 'DDD'))", WEEK: "TO_NUMBER(TO_CHAR($2, 'IW'))", DOW: "MOD(TRUNC($2) - DATE '1970-01-04', 7)", EPOCH: "ROUND((CAST($2 AS DATE) - DATE '1970-01-01') * 86400)" }[v[0]]),
     TRUNC: (v) => ({ DAY: 'TRUNC($2)', SECOND: 'CAST($2 AS DATE)' })[v[0]] ?? `TRUNC($2, '${{ WEEK: 'IW', MONTH: 'MM', QUARTER: 'Q', YEAR: 'YYYY', HOUR: 'HH24', MINUTE: 'MI' }[v[0]]}')`,
     DATE: () => 'TRUNC($1)', LAST_DAY: () => 'TRUNC(LAST_DAY($1))', POS: () => 'INSTR($2, $1)', CAT: (v, n) => each(n, ' || '), CATS: (v, n) => each(n, ' || '), INT: () => 'CAST($1 AS INTEGER)', IDIV: () => 'TRUNC($1 / $2)',
-    FN: { LEFT: 'SUBSTR($1, 1, $2)', RIGHT: 'SUBSTR($1, -$2)', REPEAT: 'RPAD($1, LENGTH($1) * $2, $1)' }, ILIKE: () => 'LOWER($1) LIKE LOWER($2)', REGEX: (v) => `REGEXP_LIKE($1, $2, '${v[2]}')`, CUT: PG.CUT, UTC: () => 'SYS_EXTRACT_UTC(SYSTIMESTAMP)',
+    FN: { LEFT: 'SUBSTR($1, 1, $2)', RIGHT: 'SUBSTR($1, -$2)', REPEAT: 'RPAD($1, LENGTH($1) * $2, $1)' }, ILIKE: (v) => `LOWER($1) LIKE LOWER($2)${v[2] ? " ESCAPE '\\'" : ''}`, TEXT: () => 'TO_CHAR($1)', REGREP: (v) => `REGEXP_REPLACE($1, $2, $3, 1, ${v[3] === 'all' ? 0 : 1}, '${v[4]}')`, REGEX: (v) => `REGEXP_LIKE($1, $2, '${v[2]}')`, CUT: PG.CUT, UTC: () => 'SYS_EXTRACT_UTC(SYSTIMESTAMP)',
     AUTO: PG.AUTO, COALESCE: PG.COALESCE, LIT: (v) => (v[1] === 'DATE' ? "TO_DATE($1, 'YYYY-MM-DD')" : `TO_TIMESTAMP($1, 'YYYY-MM-DD${v[0].length > 10 ? ' HH24:MI:SS' : ''}')`),
     JOIN: (v, n, t) => `LISTAGG(${v[4] ?? ''}$1, $2) WITHIN GROUP (ORDER BY ${n > 2 && t[2] !== 'none' ? `$3${v[3]}` : 'NULL'})`,
   },
 };
 
-/* These cannot be started here: their words come from the manuals, and are
- * checked by translating to them and back (scripts/verify-translate.mjs). */
+/* None of these can be started here. Translating to them and back gives the
+ * same rows (scripts/verify-translate.mjs), which catches a lot but cannot
+ * catch a mistake made in both directions: translatable() calls them untested. */
 const bySeconds = (cut, secs) => (v) => SECONDS[v[0]] && cut(`${secs} / ${SECONDS[v[0]]}`);
 const nullless = (v, n, join, wrap = (x) => x) => each(n, join, (i) => (v[i - 1] === undefined ? `COALESCE(${wrap(`$${i}`)}, '')` : `$${i}`));
 const asText = (type) => (v, n, t, join) => each(n, join, (i) => (t[i - 1] === 'text' ? `$${i}` : `CAST($${i} AS ${type})`));
@@ -771,7 +876,7 @@ Object.assign(TARGET, {
   bigquery: {
     FMT: fmt('bigquery', (f) => `FORMAT_DATETIME(${f}, CAST($1 AS DATETIME))`), PARSE: (v) => `PARSE_${v[2] === 'DATE' ? 'DATE' : 'DATETIME'}(${quoted(writeFormat(unpack(v[1]), 'bigquery'))}, $1)`, ADD: (v) => `DATETIME_ADD(CAST($1 AS DATETIME), INTERVAL $2 ${v[2]})`,
     DIFF: (v) => `DATETIME_DIFF(CAST($3 AS DATETIME), CAST($2 AS DATETIME), ${v[0]})`, ELAPSED: (v) => SECONDS[v[0]] && `DIV(DATETIME_DIFF(CAST($3 AS DATETIME), CAST($2 AS DATETIME), SECOND), ${SECONDS[v[0]]})`, SECS: () => 'DATETIME_DIFF(CAST($1 AS DATETIME), CAST($2 AS DATETIME), SECOND)',
-    PART: (v) => ({ DOW: 'EXTRACT(DAYOFWEEK FROM $2) - 1', DOY: 'EXTRACT(DAYOFYEAR FROM $2)', WEEK: 'EXTRACT(ISOWEEK FROM $2)', EPOCH: "DATETIME_DIFF(CAST($2 AS DATETIME), CAST('1970-01-01' AS DATETIME), SECOND)" })[v[0]] ?? `EXTRACT(${v[0]} FROM $2)`,
+    PART: (v) => ({ DOW: "CAST(FORMAT_DATETIME('%w', CAST($2 AS DATETIME)) AS INT64)", DOY: "CAST(FORMAT_DATETIME('%j', CAST($2 AS DATETIME)) AS INT64)", WEEK: 'EXTRACT(ISOWEEK FROM $2)', EPOCH: "DATETIME_DIFF(CAST($2 AS DATETIME), CAST('1970-01-01' AS DATETIME), SECOND)" })[v[0]] ?? `EXTRACT(${v[0]} FROM $2)`,
     TRUNC: (v) => `DATETIME_TRUNC(CAST($2 AS DATETIME), ${v[0] === 'WEEK' ? 'ISOWEEK' : v[0]})`, DATE: PG.DATE, LAST_DAY: () => 'LAST_DAY(CAST($1 AS DATE))', POS: () => 'STRPOS($2, $1)', SPLIT: (v) => (typeof v[2] === 'number' ? `COALESCE(SPLIT($1, $2)[SAFE_OFFSET(${v[2] - 1})], '')` : undefined),
     CAT: (v, n, t) => `CONCAT(${asText('STRING')(v, n, t, ', ')})`, CATS: (v, n) => `CONCAT(${nullless(v, n, ', ', (x) => `CAST(${x} AS STRING)`)})`, INT: () => 'CAST($1 AS INT64)', IDIV: PG.IDIV, COALESCE: PG.COALESCE, LIT: (v) => `CAST($1 AS ${v[1] === 'DATE' ? 'DATE' : 'DATETIME'})`,
     JOIN: (v, n, t) => `STRING_AGG(${v[4] ?? ''}${t[0] === 'text' ? '$1' : 'CAST($1 AS STRING)'}, $2${n > 2 && t[2] !== 'none' ? ` ORDER BY $3${v[3]}` : ''})`, ILIKE: () => 'LOWER($1) LIKE LOWER($2)', REGEX: caseless((p) => `REGEXP_CONTAINS($1, ${p})`), CUT: PG.CUT, UTC: () => 'CURRENT_DATETIME()',
@@ -894,9 +999,16 @@ function statementRules(k, b, f, t, out, say) {
   if (k === 'create_table') {
     // SQL Server's BIT is a yes/no; PostgreSQL's is a string of bits.
     if (t === 'postgresql' && f === 'tsql') b = { ...b, columns: b.columns.map((c) => (/^bit$/i.test(c.data_type?.data_type === 'custom' ? c.data_type.name : c.data_type?.data_type) ? { ...c, data_type: { data_type: 'boolean' }, default: [0, 1].includes(value(c.default)) ? one(value(c.default) ? 'TRUE' : 'FALSE', 'postgresql') : c.default } : c)) };
+    if (['mysql', 'tsql'].includes(t)) for (const c of b.columns) {
+      if (/^(text|custom)?.*(text|\(max\))/i.test(`${c.data_type?.data_type}${c.data_type?.name ?? ''}`) && (c.primary_key || c.unique || (t === 'mysql' && c.default))) say(`${c.name.name} is TEXT, which cannot be a key${t === 'mysql' ? ' or have a default' : ''} in ${label(t)}. Give it a length, such as VARCHAR(255).`);
+    }
     return numbering(b, t, out) ?? { create_table: b };
   }
   if (k === 'update' && b.table_joins?.length && t !== 'mysql') return joined(k, b, f, say);
+  // PostgreSQL only rounds NUMERIC to a number of decimals.
+  if (k === 'function' && t === 'postgresql' && f !== 'postgresql' && /^(ROUND|TRUNC)$/i.test(b.name) && b.args.length === 2 && !/numeric|decimal/.test(b.args[0].cast?.to?.data_type)) return { function: { ...b, args: [fill('CAST($1 AS NUMERIC)', 'postgresql', [b.args[0]]), b.args[1]] } };
+  if (k === 'select' && b.joins?.some((j) => j.kind === 'Left' && !j.on && !j.using?.length && j.this.subquery?.lateral)) b = { ...b, joins: b.joins.map((j) => (j.kind === 'Left' && !j.on && !j.using?.length ? { ...j, on: one('TRUE', 'postgresql') } : j)) };
+  if (k === 'select' && t === 'mysql' && name(b.group_by?.expressions?.[0]) === 'ROLLUP' && b.group_by.expressions.length === 1) b = { ...b, group_by: parse(`SELECT 1 GROUP BY ${b.group_by.expressions[0].function.args.map((x) => generate([{ select: { ...one2('SELECT 1'), expressions: [x] } }], 'mysql')[0].slice(7)).join(', ')} WITH ROLLUP`, 'mysql')[0].select.group_by };
   if (k === 'select' && t === 'oracle' && !b.from) return { select: { ...b, from: parse('SELECT 1 FROM DUAL', 'oracle')[0].select.from } };
   if (k === 'select' && b.joins?.some((j) => j.kind === 'Inner' && !j.on && !j.using?.length && j.this.subquery?.lateral)) {
     return { select: { ...b, joins: b.joins.map((j) => (j.kind === 'Inner' && !j.on && !j.using?.length && j.this.subquery?.lateral ? { ...j, kind: 'Cross' } : j)) } };
@@ -905,10 +1017,10 @@ function statementRules(k, b, f, t, out, say) {
     let nr = 0;   // a subquery in FROM needs a name in these
     const named = (x) => (x?.subquery && !x.subquery.alias ? { subquery: { ...x.subquery, alias: { ...one('1 AS q', 'postgresql').alias.alias, name: `q${++nr}` }, alias_explicit_as: true, alias_keyword: 'AS' } } : x);
     const from = b.from && { ...b.from, expressions: b.from.expressions.map(named) }, joins = b.joins?.map((j) => ({ ...j, this: named(j.this) }));
-    return nr ? { select: { ...b, from, joins } } : undefined;
+    return { select: { ...b, from, joins } };
   }
-  let clash = k === 'insert' && b.on_conflict?.on_conflict;
-  if (k !== 'insert') return undefined;
+  if (k !== 'insert') return k === 'select' ? { select: b } : undefined;
+  let clash = b.on_conflict?.on_conflict;
   const mode = b.is_replace || b.conflict_action === 'REPLACE' ? 'REPLACE' : b.ignore || b.conflict_action === 'IGNORE' ? 'IGNORE' : undefined;
   if (mode && !clash) {
     b = { ...b, is_replace: false, ignore: false, conflict_action: null };
@@ -952,15 +1064,42 @@ const CLAUSES = [
   ['LATERAL', /\bLATERAL\b/, 'postgresql mysql duckdb oracle'], ['APPLY', /\b(CROSS|OUTER) APPLY\b/, 'tsql oracle'], ['FULL JOIN', /\bFULL (OUTER )?JOIN\b/, 'postgresql tsql sqlite duckdb oracle'],
   ['REPLACE INTO', /\bREPLACE INTO\b/, 'mysql sqlite'], ['INSERT IGNORE', /\bINSERT IGNORE\b/, 'mysql'], ['INSERT OR …', /\bINSERT OR \w+/, 'sqlite duckdb'], ['INTERVAL', /\bINTERVAL\b/, 'postgresql mysql duckdb oracle'],
   ['regular expression', /\bREGEXP\b|\bRLIKE\b|(^|[^<>=!])~/, 'postgresql mysql duckdb'], ['CONNECT BY', /\bCONNECT BY\b/, 'oracle'], ['PIVOT', /\bPIVOT\b/, 'tsql oracle duckdb'], ['(+) join', /\(\+\)/, 'oracle'],
-  ['UPDATE … FROM', /^\s*UPDATE\b(?!.*\(SELECT).*\bFROM\b/s, 'postgresql tsql sqlite duckdb'], ['TRY_CAST', /\bTRY_CAST\b/, 'tsql duckdb'],
+  ['UPDATE … FROM', /^\s*UPDATE\b(?!.*\(SELECT).*\bFROM\b/s, 'postgresql tsql sqlite duckdb'], ['TRY_CAST', /\bTRY_CAST\b/, 'tsql duckdb'], ['ROLLUP', /\b(ROLLUP|CUBE|GROUPING)\b/, 'postgresql mysql tsql duckdb oracle'], ['JOIN … USING', /\bJOIN\b.*\bUSING ?\(/s, 'postgresql mysql sqlite duckdb oracle'], ['PERCENTILE_CONT without OVER', /\bPERCENTILE_(CONT|DISC) ?\((?!.*\bOVER\b)/s, 'postgresql duckdb oracle'], ['RANGE( )', /\b(FROM|JOIN) RANGE ?\(/, 'duckdb'], ['* EXCEPT', /\* (EXCEPT|EXCLUDE|REPLACE) ?\(/, 'duckdb'],
   ['array', /\bARRAY\[|\bANY\(/, 'postgresql duckdb'], ['LIMIT', /\bLIMIT\b/, 'postgresql mysql sqlite duckdb'], ['AUTO_INCREMENT', /\bAUTO_INCREMENT\b/, 'mysql'], ['IDENTITY', /\bIDENTITY\b(?=\()/, 'tsql'], ['SERIAL', /\bSERIAL\b/, 'postgresql mysql'], ['table option', /\b(ENGINE|CHARSET)\b ?=/, 'mysql'],
 ];
 const NOT_CALLS = new Set('AND OR NOT IN AS ON OVER VALUES USING BETWEEN LIKE WHEN THEN ELSE CASE END BY SELECT FROM WHERE HAVING UNION ALL ANY SOME EXCEPT INTERSECT EXISTS INTO SET WITH KEY PRIMARY UNIQUE FOREIGN CHECK REFERENCES DEFAULT INDEX TABLE JOIN LATERAL GROUP ORDER LIMIT TOP FILTER WITHIN SEPARATOR CHAR VARCHAR NCHAR NVARCHAR DECIMAL NUMERIC NUMBER FLOAT DOUBLE BINARY VARBINARY VARCHAR2 NVARCHAR2 BIT INT TINYINT SMALLINT BIGINT INTEGER TIME DATETIME DATETIME2 TIMESTAMP TIMESTAMPTZ DATE TEXT IDENTITY CONFLICT RECURSIVE MATERIALIZED PARTITION INTERVAL OFFSET FETCH IS CLUSTERED NONCLUSTERED GROUPING ROLLUP CUBE SETS DATETIMEOFFSET INCLUDE QUALIFY PIVOT MATCHED INSERT ROWS RANGE DISTINCT CONSTRAINT RETURNING COLUMN ADD APPLY'.split(' '));
+
+/** Options that change what a statement needs from the database. */
+const TELLING = /^(except|replace|rename|using|filter|qualify|distinct_on|sample|windows|connect|fetch|into|ignore|is_replace|conflict_action|returning|table_joins|from_joins|from_clause|ignore_nulls|exclude|frame|lateral)$/;
+/** What a statement is built of: kinds of node, telling options, and what stands in FROM. */
+export function shapes(ast) {
+  const out = new Set();
+  (function go(n, at) {
+    if (Array.isArray(n)) { n.forEach((x) => go(x, at)); return; }
+    if (!n || typeof n !== 'object') return;
+    const [k, more] = Object.keys(n);
+    const inner = n[k] && typeof n[k] === 'object' && !Array.isArray(n[k]) && more === undefined;
+    if (inner && !/^(this|data_type)$/.test(k)) out.add(at === 'from' ? `from>${k}` : k);
+    for (const [f, v] of Object.entries(inner ? n[k] : n)) {
+      if (TELLING.test(f) && v && !(Array.isArray(v) && !v.length)) out.add(`.${f}`);
+      go(v, !inner && at === 'from' && f === 'expressions' ? 'from' : f);
+    }
+  })(ast, '');
+  return out;
+}
+/** The same in every database: comparing, counting, sorting, joining. */
+export const PLAIN = /^((from>)?(table|subquery)|column|literal|alias|paren|star|null|boolean|identifier|and|or|not|n?eq|[gl]te?|add|sub|mul|div|mod|neg|in|between|like|exists|is_null|case|coalesce|null_if|cast|count|sum|avg|min|max|upper|lower|abs|substring|trim|replace|length|round|union|select|with|window_function|row_number|rank|dense_rank|lag|lead|ntile|first_value|last_value|insert|update|delete|create_table|function|Preceding|Following|Default|Check|PrimaryKey|Unique|ForeignKey|References|\.frame)$/;
+const CALLED = { '.except': '* EXCEPT', '.replace': '* REPLACE', '.using': 'USING', 'from>values': 'VALUES as a table', 'from>alias': 'a function as a table', 'from>function': 'a function as a table', 'from>pivot': 'PIVOT', aggregate_function: 'this aggregate', i_like: 'ILIKE', if_func: 'IF' };
+
 function leftovers(sql, db, from, say) {
+  if (SEEN[db]) {
+    const words = new Set([...shapes(parse(sql, db))].filter((x) => !PLAIN.test(x) && !SEEN[db].has(x)).map((x) => CALLED[x] ?? x.replace(/^(from>|\.)/, '').replace(/([a-z])([A-Z])|_/g, '$1 $2').trim().toUpperCase()));
+    if (words.size) say(`Not tried on ${label(db)} before: ${[...words].join(', ')}. Check that part.`);
+  }
   if (!KNOWN.includes(db)) return;
   const text = sql.replace(/'(?:''|[^'])*'/g, "''").replace(/"(?:""|[^"])*"|`[^`]*`|\[[A-Za-z_][^\]]*\]/g, 'q_');
   for (const [what, found, who] of CLAUSES) if (!who.split(' ').includes(db) && found.test(text)) say(`${label(db)} has no ${what}. Rewrite that part.`);
-  const tables = new Set([...text.matchAll(/\b(?:INTO|TABLE|EXISTS|JOIN|WITH|REFERENCES|ON|,)\s+([\w.]+)\s*(?=\()/gi)].map((m) => m[1].toUpperCase()).filter((t) => !FUNCTIONS[db].has(t) && !FUNCTIONS[from]?.has(t)));
+  const tables = new Set([...text.matchAll(/\b(?:INTO|TABLE|EXISTS|JOIN|WITH|REFERENCES|ON)\s+([\w.]+)\s*(?=\()/gi)].map((m) => m[1].toUpperCase()).filter((t) => !FUNCTIONS[db].has(t) && !FUNCTIONS[from]?.has(t)));
   for (const [, before, fn] of text.matchAll(/(\bAS\s+)?\b([A-Za-z_][\w.]*)\s*\(/g)) {
     const up = fn.toUpperCase();
     if (before || NOT_CALLS.has(up) || tables.has(up) || FUNCTIONS[db].has(up) || new RegExp(`\\b${fn.replace('.', '\\.')}\\s*(\\([^()]*\\))?\\s+AS\\s*\\(`, 'i').test(text)) continue;
@@ -985,7 +1124,7 @@ export function translate(sql, from, to, tables = {}) {
     const [f, t] = [from, to].map((d) => FAMILY[d] ?? d);
     if (from === to) return { success: true, sql, notes: [] };
     columns = known(tables.columns);
-    let ast = parse(sql, from);
+    let ast = parse(f === 'mysql' ? keepEscapes(sql) : sql, from);
     if (f === 'oracle') ast = outerJoins(rownum(ast, say), say);
     if (NO_FILTER.has(t)) ast = rewrite(ast, filtered);
     ast = rewrite(ast, sourceRules(f, t, say));
@@ -1005,16 +1144,23 @@ export function translate(sql, from, to, tables = {}) {
           if (!as) throw new Error(`${label(t)} cannot say this: ${op.toLowerCase()} ${b.args.map(value).filter((x) => typeof x === 'string').join(' ')}`.trim());
           return fill(as, to, b.args);
         };
+        // Read as T-SQL, a call that is a yes/no got `<> 0` behind it.
+        tree = rewrite(tree, (k, b) => (k === 'neq' && value(b.right) === 0 && /^XQ_(ILIKE|REGEX)$/.test(name(b.left)) ? b.left : undefined));
         tree = rewrite(tree, spell);
         tree = rewrite(tree, (k, b) => statementRules(k, b, f, t, out, say));
         if (t === 'mysql') tree = rewrite(tree, mysqlOrder);
         tree = quoteReserved(tree, t);
+        if (!['tsql', 'redshift'].includes(t)) tree = JSON.parse(JSON.stringify(tree), (k, v) => (v?.data_type === 'custom' && /^N?VARCHAR ?\(MAX\)$/i.test(v.name) ? { data_type: 'text' } : v));
         out.push(...tree.map((x) => x.command?.this ?? generate([x], to)[0]));
       }
     }
-    for (const s of out) leftovers(s, t, f, say);
+    for (const s of out) {
+      if (/\bAPPROX|_APPROX\b/i.test(s) && !/APPROX/i.test(sql)) say(`${label(t)} gives an approximate value here.`);
+      if (f === 'bigquery' && /_unnested_generate_series/.test(s)) say('The list of values made by GENERATE_ARRAY was read as dates. Check that part.');
+      leftovers(s, t, f, say);
+    }
     return { success: true, sql: out.join(';\n').replaceAll(';;', ';'), notes: [...notes] };
   } catch (e) {
-    return { success: false, error: String(e?.message || e), notes: [...notes] };
+    return { success: false, error: String(e?.message || e).slice(0, 300), notes: [...notes] };
   }
 }
