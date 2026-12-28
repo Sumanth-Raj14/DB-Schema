@@ -32,7 +32,9 @@ const need = (name) => {
   return new URL(v);
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const j = (v) => JSON.stringify(v)?.slice(0, 260);
+const j = (v) => JSON.stringify(v)?.slice(0, 900);
+// Metrics cannot be dropped everywhere, so each run writes its own.
+const RUN = Date.now().toString(36);
 
 /** One database, connected in both app servers. */
 async function connect(type, url, extra = {}) {
@@ -311,7 +313,7 @@ const CHECKS = {
         const at = Date.now() - 120000;
         const r = await fetch(new URL('/api/v1/import/prometheus', need(name)), { method: 'POST', body: `plc_ts_metric{site="a",time="x"} 1.5 ${at}\nplc_ts_metric{site="b"} 2.5 ${at + 1000}\nplc_ts_metric{site="b"} NaN ${at + 2000}\n` });
         ok('takes the test samples', r.ok, r.status);
-        for (let i = 0; i < 60 && !(await c.query('plc_ts_metric[1h]')).rows?.length; i++) await wait(500);
+        for (let i = 0; i < 60 && !(await c.query('plc_ts_metric')).rows?.length; i++) await wait(500);
       }
       const s = await c.schema();
       const table = s.tables?.find((x) => x.name === metric);
@@ -346,32 +348,37 @@ const CHECKS = {
     const carbon = need('CARBON');
     const c = await connect('graphite', need('GRAPHITE'));
     const at = Math.floor(Date.now() / 60000) * 60 - 300;
+    const M = `plc_ts.${RUN}.temp`;
     await new Promise((done, fail) => dial(Number(carbon.port), carbon.hostname).on('error', fail)
-      .end([0, 60, 120].map((s, i) => `plc_ts.boiler.temp ${i + 0.5} ${at + s}\n`).join(''), done));
-    for (let i = 0; i < 120 && (await c.query('plc_ts.boiler.temp')).rows?.length !== 3; i++) await wait(500);
-    await metrics(t, c, 'plc_ts.boiler.temp', ['time', 'value'], [2.5, 1.5, 0.5]);
-    const q = await c.query('scale(plc_ts.boiler.temp, 2)');
+      .end([0, 60, 120].map((s, i) => `${M} ${i + 0.5} ${at + s}\n`).join(''), done));
+    for (let i = 0; i < 120 && (await c.query(`target=${M}&from=-1h`)).rows?.length !== 3; i++) await wait(500);
+    // Graphite reads "name((" as the name alone, so a wrong function it is.
+    await metrics(t, c, M, ['time', 'value'], [2.5, 1.5, 0.5], `no_such_function(${M})`);
+    const q = await c.query(`target=scale(${M},2)&from=-1h`);
     t.ok('runs a function', q.rows?.map((r) => r.value).join() === '1,3,5' && 'series' in q.rows[0], q);
-    const two = await c.query('target=plc_ts.boiler.temp&target=scale(plc_ts.boiler.temp,10)&from=-1h');
+    const line = await c.query('constantLine(5)');
+    t.ok('takes a target alone', line.rows?.length >= 2 && line.rows.every((r) => r.value === 5), line);
+    const two = await c.query(`target=${M}&target=scale(${M},10)&from=-1h`);
     t.ok('takes several targets and a time range', two.rows?.length === 6, two);
   },
 
   async opentsdb(t) {
     const c = await connect('opentsdb', need('OPENTSDB'));
     const at = Date.now() - 300000;
-    const put = await fetch(new URL('/api/put?sync', need('OPENTSDB')), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([0, 60, 120].map((s, i) => ({ metric: 'plc_ts.temp', timestamp: at + s * 1000, value: i + 0.5, tags: { site: i ? 'a' : 'b' } }))) });
+    const M = `plc_ts.${RUN}.temp`;
+    const put = await fetch(new URL('/api/put?sync', need('OPENTSDB')), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([0, 60, 120].map((s, i) => ({ metric: M, timestamp: at + s * 1000, value: i + 0.5, tags: { site: i ? 'a' : 'b' } }))) });
     t.ok('takes the test samples', put.ok, [put.status, await put.text()]);
-    for (let i = 0; i < 120 && (await c.query('start=1h-ago&m=none:plc_ts.temp')).rows?.length !== 3; i++) await wait(500);
-    await metrics(t, c, 'plc_ts.temp', ['time', 'site', 'value'], [2.5, 1.5, 0.5]);
-    const page = await c.rows('plc_ts.temp', { schema: 'metrics', filters: [{ col: 'site', op: '=', value: 'a' }] });
+    for (let i = 0; i < 120 && (await c.query(`start=1h-ago&m=none:${M}`)).rows?.length !== 3; i++) await wait(500);
+    await metrics(t, c, M, ['time', 'site', 'value'], [2.5, 1.5, 0.5]);
+    const page = await c.rows(M, { schema: 'metrics', filters: [{ col: 'site', op: '=', value: 'a' }] });
     t.ok('grid filters by a tag', page.rows?.length === 2 && page.rows.every((r) => r.site === 'a'), page);
-    const sum = await c.query('start=1h-ago&m=sum:1h-avg:plc_ts.temp{site=a}');
+    const sum = await c.query(`start=1h-ago&m=sum:1h-avg:${M}{site=a}`);
     t.ok('runs an aggregation', sum.rows?.length >= 1 && sum.rows.some((r) => r.value === 2 || r.value === 1.5), sum);
   },
 };
 
 /** What a store of metrics shows of one metric, whatever its language. */
-async function metrics(t, c, name, columns, newestFirst) {
+async function metrics(t, c, name, columns, newestFirst, wrong = 'no_such_metric_here((') {
   t.ok('connects', (await c.test()).success, await c.test());
   const s = await c.schema();
   t.ok('lists the metric with its columns', s.tables?.find((x) => x.name === name)?.columns.map((x) => x.name).join() === columns.join(), s.error || s.tables);
@@ -382,7 +389,7 @@ async function metrics(t, c, name, columns, newestFirst) {
   const today = new Date(Date.now() - 600000).toISOString().slice(0, 16);
   const some = await c.rows(name, { schema: 'metrics', filters: [{ col: 'time', op: '>', value: today }, { col: 'value', op: '>', value: 1 }], orderBy: 'value', orderDir: 'ASC' });
   t.ok('grid filters and sorts', some.rows?.map((r) => r.value).join() === '1.5,2.5' && some.total === 2, some);
-  const none = await c.query('no_such_metric_here((');
+  const none = await c.query(wrong);
   t.ok('says what is wrong with a bad query', !none.success && none.error?.length > 10, none);
   const edit = await c.write('/data/insert', { schema: 'metrics', table: name, values: { value: 1 } });
   t.ok('an edit is refused in words', !edit.success && /cannot be edited/.test(edit.error), edit);

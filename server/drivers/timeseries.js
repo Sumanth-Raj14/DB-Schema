@@ -420,21 +420,26 @@ function startOf({ col, op, value }) {
  * ponytail: every page reads its window again; keep the samples between pages
  * if scrolling far back in a busy metric turns out to be slow.
  */
-async function browseSamples(read, io, { filters, terms, limit, offset, oldestFirst }) {
+async function browseSamples(read, io, { filters, terms, limit, offset, oldestFirst }, rollsUp = false) {
   const newestFirst = (!terms.length && !oldestFirst) || (terms.length === 1 && terms[0].col === 'time' && terms[0].dir === 'DESC');
   const order = terms.length ? terms : [{ col: 'time', dir: oldestFirst ? 'ASC' : 'DESC' }];
-  let rows = [], complete = false;
+  let rows = [], complete = false, oldest = Infinity;
   // A filter on the time says how far back there is anything to find.
   const since = Math.max(...filters.map(startOf));
   const all = Math.min(WINDOWS.at(-1), Math.max(60, Math.ceil((Date.now() - since) / 1000) + 1));
-  for (const seconds of newestFirst ? [...WINDOWS.filter((w) => w < all), all] : [all]) {
-    try { rows = (await read(seconds)).filter((r) => filters.every((f) => matches(r, f))); } catch (err) {
-      if (rows.length) break;   // the longer look back was too much for the server
+  for (const seconds of newestFirst || rollsUp ? [...WINDOWS.filter((w) => w < all), all] : [all]) {
+    // Only what is older than the rows already here: Graphite answers a longer
+    // look back from coarser samples, where the recent ones may be missing.
+    let older;
+    try { older = (await read(seconds)).filter((r) => !(Date.parse(r.time) >= oldest)); } catch (err) {
+      if (rows.length && newestFirst) break;   // the longer look back was too much for the server
       if (!io?.cancelled) err.message += ' A filter on the time column makes it read less.';
       throw err;
     }
+    for (const r of older) oldest = Math.min(oldest, Date.parse(r.time));
+    rows = rows.concat(older.filter((r) => filters.every((f) => matches(r, f))));
     complete = seconds === all;
-    if (rows.length >= offset + limit) break;
+    if (newestFirst && rows.length >= offset + limit) break;
   }
   sortRows(rows, order);
   return { ...table(rows.slice(offset, offset + limit), columnsOf(rows)), total: complete ? rows.length : undefined };
@@ -532,9 +537,13 @@ export const execOpentsdb = (conn, text, readOnly = true, cancelToken, registerC
 export const introspectOpentsdb = (conn) => attempt(async (io) => {
   const headers = maybeBasic(conn);
   const names = await getJson(conn, { path: '/api/suggest', query: { type: 'metrics', max: MAX_METRICS }, headers, io });
-  // Which tags a metric has is only known where the server keeps that index.
-  const tags = await eachOf(names.slice(0, MAX_LABELLED), (n) => getJson(conn, { path: '/api/search/lookup', query: { m: n, limit: 100 }, headers, io })
-    .then((r) => [...new Set((r.results || []).flatMap((x) => Object.keys(x.tags || {})))].sort(), () => []));
+  // The index of tags is off unless the owner turned it on. Without it, ask for
+  // the last hour as one series: the answer names the tags it was made from.
+  const tags = await eachOf(names.slice(0, MAX_LABELLED), async (n) => {
+    const known = await getJson(conn, { path: '/api/search/lookup', query: { m: n, limit: 100 }, headers, io }).then((r) => r.results || [], () => []);
+    const from = known.length ? known : await getJson(conn, { path: '/api/query', query: { start: '1h-ago', m: `sum:1h-avg:${n}` }, headers, io }).catch(() => []);
+    return [...new Set(from.flatMap((x) => [...Object.keys(x.tags || {}), ...(x.aggregateTags || [])]))].sort();
+  });
   return schemaOf('opentsdb', '', ['metrics'], names.map((n, i) => metricTable(n, tags[i] || [])));
 });
 
@@ -570,7 +579,7 @@ export const introspectGraphite = (conn) => attempt(async (io) => {
 
 const browseGraphite = (conn, req, io) => browseSamples(async (seconds) => without(graphiteRows(await getJson(conn, {
   path: '/render', query: { target: req.table, from: `-${seconds}s`, format: 'json' }, headers: maybeBasic(conn), io,
-})).rows, 'series'), io, req);
+})).rows, 'series'), io, req, true);
 
 /* ── The data grid ───────────────────────────────────────────────────────── */
 

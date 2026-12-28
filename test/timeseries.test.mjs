@@ -1,7 +1,6 @@
 // The time-series engines without a server: which language a text is in, what
 // read-only refuses, and how each kind of answer becomes rows. The answers are
-// ones real servers gave (see scripts/verify-timeseries.mjs, which asks them);
-// OpenTSDB and Graphite were never run here, theirs follow the documentation.
+// ones real servers gave (see scripts/verify-timeseries.mjs, which asks them).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -166,6 +165,30 @@ test('T6 Graphite: structure, samples and targets', async () => {
   assert.deepEqual(new URLSearchParams(seen.at(-1).body).getAll('target'), ['averageSeries(a.*)', 'a.b']);
   await executeQuery(conn, 'target=a.b&from=-7d');
   assert.equal(new URLSearchParams(seen.at(-1).body).get('from'), '-7d');
+});
+
+test('T6 OpenTSDB: a server without its index of tags still names them', async () => {
+  const { conn, seen } = await standIn('opentsdb', (url) => ({
+    '/api/suggest': { json: ['sys.cpu'] },
+    '/api/search/lookup': { json: { results: [] } },
+    '/api/query': { json: [{ metric: 'sys.cpu', tags: { dc: 'x' }, aggregateTags: ['host'], dps: {} }] },
+  }[url.pathname]));
+  assert.deepEqual((await introspectSchema(conn)).tables[0].columns.map((x) => x.name), ['time', 'dc', 'host', 'value']);
+  assert.equal(seen.at(-1).url.searchParams.get('m'), 'sum:1h-avg:sys.cpu');
+});
+
+test('T6 Graphite: a longer look back is coarser, and does not replace the fine samples', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  // As its archives answer: every sample for an hour, then averages, where the
+  // last minutes are still empty.
+  const { conn } = await standIn('graphite', (url) => {
+    const fine = url.searchParams.get('from') === '-3600s';
+    return { json: [{ target: 'a.b', datapoints: fine ? [[1, now - 120], [2, now - 60]] : [[9, now - 9000], [null, now - 120], [7, now - 60]] }] };
+  });
+  const page = (more) => browseTable(conn, { table: 'a.b', schema: 'metrics', filters: [], terms: [], limit: 2, offset: 0, ...more });
+  assert.deepEqual((await page({ offset: 2 })).rows.map((r) => r.value), [9], 'the second page');
+  assert.equal((await page({ offset: 2 })).total, 3);
+  assert.deepEqual((await page({ terms: [{ col: 'time', dir: 'ASC' }] })).rows.map((r) => r.value), [9, 1], 'oldest first');
 });
 
 test('T6 sign-in goes out as each server expects it', async () => {
