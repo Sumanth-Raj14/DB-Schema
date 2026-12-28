@@ -38,12 +38,13 @@ describe('TranslateModal', () => {
     vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: false, error: 'Unexpected token', notes: [] });
     open();
     await screen.findByText('Unexpected token');
+    expect(screen.getByText('Translate with AI').closest('button').disabled).toBe(true);
     expect(screen.getByText('Open in new tab').closest('button').disabled).toBe(true);
   });
 
   it('asks the assistant only when told to, and only with a key', async () => {
     const rules = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'x', notes: [] });
-    const ai = vi.spyOn(api, 'aiChat').mockResolvedValue({ content: '```\ndb.orders.find({})\n```\n- No joins.' });
+    const ai = vi.spyOn(api, 'aiChat').mockResolvedValue({ success: true, text: '```\ndb.orders.find({})\n```\n- No joins.' });
     localStorage.setItem('translateTo', 'mongodb');
     open();
     expect(screen.getByText(/add your API key first/)).toBeTruthy();
@@ -57,6 +58,18 @@ describe('TranslateModal', () => {
     expect(screen.getByText(/Written by AI/)).toBeTruthy();
     expect(ai.mock.calls[0][0].system).toMatch(/orders \(qty int\)/);
     await waitFor(() => expect(rules).not.toHaveBeenCalled());
+  });
+
+  it('offers the assistant where the query came back unchanged, and says why it did', async () => {
+    vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'SELECT avg(p) FROM trades SAMPLE BY 1h', notes: [], level: 'same' });
+    const ai = vi.spyOn(api, 'aiChat').mockResolvedValue({ success: true, text: '```sql\nSELECT 7\n```' });
+    localStorage.setItem(AI_PROVIDER_LS, 'anthropic'); localStorage.setItem(aiKeyLS('anthropic'), 'k');
+    open({ engine: 'questdb' });
+    await screen.findByText(/Anything only one of them has is not translated/);
+    fireEvent.click(screen.getByText('Translate with AI'));
+    await screen.findByText('SELECT 7');
+    expect(ai.mock.calls[0][0].system).toMatch(/Source: QuestDB SQL/);
+    expect(screen.queryByText('Translate with AI')).toBeNull();
   });
 
   it('is reachable from the SQL editor toolbar', () => {

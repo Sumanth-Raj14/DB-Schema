@@ -541,7 +541,7 @@ Each starts its own throwaway server and fails if that does not start.
 - [x] L5: Every tool is reachable from the interface of the running app and does its work there
   CHECK: node scripts/verify-ui-wiring.mjs && echo L5 LIVE OK
   EXPECT: /^L5 LIVE OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=ffd022540c7a1adc3026376f1751f61c1d9dbd6b2bad5964911b8e826c8fb915; exit=0; EXPECT=matched; output-sha256=2ea5044e2cd554e6f90daef406e4cd947afd705c1aa34e8417aea9c579a3858a; output-bytes=5615; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ffd022540c7a1adc3026376f1751f61c1d9dbd6b2bad5964911b8e826c8fb915; exit=0; EXPECT=matched; output-sha256=6640a8bd18b55e8485cc46ccdf72f19c92024ffec351aabf6ad1eec20eb0de37; output-bytes=5615; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L6: The Databases tab opened from another PC’s address: it opens on the right schema, loads others in place, keeps its place between tabs, does not flicker, and SQL and copying work
   CHECK: node scripts/verify-databases-tab.mjs
@@ -554,9 +554,11 @@ L7 and L8 take the MySQL folder from MYSQL_BIN_DIR and use the LocalDB of SQL
 Server; without either the EXPECT does not match. "OK" means no translation gave
 other rows without a warning; a translation that says it needs a look may fail.
 All of these queries were seen while the rules were written. On 60 queries written
-by someone else and not yet seen, 138 of 246 translations gave the right rows
-and 15 gave other rows without a word (2026-12-28). Expect that for new queries,
-not the score these gates print. Oracle and the warehouses never ran.
+by a separate AI agent and not yet seen, 246 translations went: 138 gave the right
+rows, 49 were wrong with a warning, 44 stopped with an error without a warning and
+15 gave other rows without a word (2026-12-28, before the fixes that followed).
+Expect something like that for new queries, not the score these gates print.
+Oracle and the warehouses never ran.
 
 - [x] L7: Between PostgreSQL, MySQL, SQL Server, SQLite and DuckDB, no known query translates to one that silently returns other rows
   CHECK: npx cross-env SET=main,held,blind QUIET=1 node scripts/verify-translate.mjs
@@ -576,7 +578,7 @@ not the score these gates print. Oracle and the warehouses never ran.
 - [x] L10: Every catalogue engine has a dialect or a written form, and the route and the assistant prompt work for both kinds
   CHECK: node --test test/translateQuery.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7c634e98dcf9330623aa734d8c2b153e7c53a59127b1421e7b38e2df5e647b27; exit=0; EXPECT=matched; output-sha256=7514a1ebba20b546c282413131211076fa1a67553a04a03a64ac831f165cbb12; output-bytes=639; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7c634e98dcf9330623aa734d8c2b153e7c53a59127b1421e7b38e2df5e647b27; exit=0; EXPECT=matched; output-sha256=534ed5400a5fe1a6379110a96b5bb4c4110652a52275357b539e5270eca1edec; output-bytes=638; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Only on a Mac
 

@@ -20,8 +20,8 @@ const named = (tables, sql) => (tables || []).filter((t) => t?.name && new RegEx
  * TranslateModal — the query in the editor, written for another engine.
  *
  * Between SQL engines the server's translator does it at once and reports what
- * has no equivalent. When either side has no SQL the AI assistant is asked, and
- * only when the button is pressed. Nothing is ever run from here.
+ * has no equivalent. The AI assistant is for engines without SQL and for what the
+ * translator cannot do, and is asked only when the button is pressed. Nothing is ever run from here.
  */
 export default function TranslateModal({ sql, engine, tables, onClose, onOpen }) {
   const start = CATALOG_BY_TYPE[engine] ? engine : 'postgresql';
@@ -66,7 +66,7 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
       const schemaText = used.map((t) => `${t.name} (${(t.columns || []).map((c) => `${c.name} ${c.type}`).join(', ')})`).join('\n');
       const r = await api.aiChat({ provider, apiKey, model, ...buildTranslateMessages({ sql: text, from: { label: label(from), form: a?.form }, to: { label: label(to), form: b?.form }, schemaText }) });
       if (now.current !== pair) return;
-      const got = readTranslation(r?.content || r?.text);
+      const got = readTranslation(r?.text);
       setAnswer({ for: pair, ...got, level: 'ai', error: got.sql ? null : 'The assistant did not return a query. Try again.' });
     } catch (e) {
       if (now.current === pair) setAnswer({ for: pair, notes: [], error: e.message });
@@ -78,6 +78,13 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
   const shown = answer?.for === pair ? answer : null;
   const copy = () => navigator.clipboard?.writeText(shown.sql).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {});
   const untested = [from, to].filter((t) => !dialectOf(t)?.ran).map(label).join(', ');
+  // Offered wherever the translator failed, was not sure, or left things as they were.
+  const unsure = shown && shown.level !== 'ai' && from !== to && (shown.error || shown.notes.length > 0 || ['same', 'syntax'].includes(shown.level));
+  const aiButton = (
+    <button type="button" className="btn" onClick={askAi} disabled={!apiKey || asking} title={apiKey ? undefined : 'Open the Assistant (top-right) and add your API key first.'}>
+      <Sparkles size={13} /> Translate with AI
+    </button>
+  );
   const engines = GROUPS.map(([group, list]) => (
     <optgroup key={group} label={group}>{list.map((e) => <option key={e.type} value={e.type}>{e.label}</option>)}</optgroup>
   ));
@@ -108,13 +115,13 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
           <div className={styles.panes}>
             <pre className={base.sql}>{text}</pre>
             {shown?.sql ? <pre className={base.sql} data-testid="translated">{shown.sql}</pre>
-              : shown?.error ? <div className={base.error}>{shown.error}</div>
+              : shown?.error ? <div className={styles.failed}><div className={base.error}>{shown.error}</div>{from !== to && aiButton}</div>
                 : byAi && !asking ? (
                   <div className={base.setup}>
                     <Sparkles size={20} className={base.setupIcon} />
                     <div className={base.setupTitle}>One of these does not use SQL, so the AI assistant has to translate.</div>
-                    {apiKey ? <button type="button" className="btn btn-primary" onClick={askAi}>Translate with AI</button>
-                      : <div className={base.setupSub}>Open the Assistant (top-right) and add your API key first.</div>}
+                    {aiButton}
+                    {!apiKey && <div className={base.setupSub}>Open the Assistant (top-right) and add your API key first.</div>}
                   </div>
                 ) : <div className={base.center}><Loader2 size={18} className={base.spin} /> Translating…</div>}
           </div>
@@ -127,11 +134,13 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
           )}
           {shown?.sql && (
             <div className={styles.hint}>
-              {shown.level === 'same' && <p>These two use the same SQL, so nothing had to change.</p>}
+              {shown.level === 'same' && <p>Both are treated as the same SQL, so the query is unchanged. Anything only one of them has is not translated.</p>}
+              {shown.level === 'ran' && <p>Tested with sample queries, not with this one. Read the result before you run it.</p>}
               {shown.level === 'rules' && <p>{`Not tested on a real server: ${untested}. Read the result before you run it.`}</p>}
               {shown.level === 'syntax' && <p>For this pair only the grammar is translated. Check every function and date yourself.</p>}
               {shown.level === 'ai' && <p>Written by AI. Read the result before you run it.</p>}
               <p>MySQL and SQL Server ignore upper and lower case when they compare text, and Oracle treats empty text as NULL. A translated query can find other rows because of that.</p>
+              {unsure && aiButton}
             </div>
           )}
         </div>
