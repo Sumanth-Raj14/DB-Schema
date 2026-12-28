@@ -11,7 +11,7 @@
  *
  * Nothing it touches is shared: a fresh app DB (so no saved connection points at
  * anything real), a temp git repo (VCS_REPO_DIR), temp engines, all removed at
- * the end. The UI runs on port 5175.
+ * the end. The UI runs on UI_PORT, or on any free odd port.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,8 +31,6 @@ import { startLdapServer } from '../test/helpers/ldapServer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-wiring-'));
-const UI_PORT = 5175;
-const UI = `http://127.0.0.1:${UI_PORT}`;
 
 let failures = 0;
 // embedded-postgres has an exit hook that ends an unfinished run with 0.
@@ -50,13 +48,9 @@ function freePort() {
     s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
   });
 }
-function portBusy(port) {
-  return new Promise((resolve) => {
-    const s = net.createServer();
-    s.once('error', () => resolve(true));
-    s.listen(port, '127.0.0.1', () => s.close(() => resolve(false)));
-  });
-}
+let UI_PORT = Number(process.env.UI_PORT);
+while (!UI_PORT || UI_PORT % 2 === 0) UI_PORT = await freePort();
+const UI = `http://127.0.0.1:${UI_PORT}`;
 async function waitHttp(url, ms = 60000) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -70,8 +64,6 @@ const procs = [];
 const cleanups = [];
 
 async function main() {
-  if (await portBusy(UI_PORT)) throw new Error(`port ${UI_PORT} is in use — stop whatever is on it first`);
-
   /* ── throwaway engines ─────────────────────────────────────────────── */
   const shopFile = path.join(tmp, 'shop.db');
   const copyFile = path.join(tmp, 'copy.db');

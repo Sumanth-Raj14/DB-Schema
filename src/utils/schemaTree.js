@@ -74,18 +74,19 @@ function group(id, label, items, makeNode) {
 /** Build the root tree for one connected database. */
 export function buildTree(model, connectionName = 'Server') {
   const schemaNodes = model.schemas.map((s) => {
+    const cols = (t) => (s.pending ? '' : `${t.columns.length} cols`);
     const groups = [];
     if (s.tables.length) {
       groups.push(group(`g:tab:${s.name}`, 'Tables', s.tables, (t) => ({
         id: `tab:${s.name}.${t.name}`, type: 'table', label: t.name,
-        sub: `${t.columns.length} cols${t.rowCount != null ? ` · ${t.rowCount} row${t.rowCount === 1 ? '' : 's'}` : ''}`,
+        sub: [cols(t), t.rowCount != null && `${t.rowCount} row${t.rowCount === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
         data: t, children: tableChildren(t),
       })));
     }
     if (s.views.length) {
       groups.push(group(`g:view:${s.name}`, 'Views', s.views, (v) => ({
         id: `view:${s.name}.${v.name}`, type: 'view', label: v.name,
-        sub: `${v.columns.length} cols`, data: v, children: tableChildren(v),
+        sub: cols(v), data: v, children: tableChildren(v),
       })));
     }
     const routines = s.routines || [];
@@ -109,7 +110,7 @@ export function buildTree(model, connectionName = 'Server') {
         sub: (en.values || []).join(', '), data: en,
       })));
     }
-    return { id: `schema:${s.name}`, type: 'schema', label: s.name, sub: `${s.tables.length} tables`, children: groups };
+    return { id: `schema:${s.name}`, type: 'schema', label: s.name, pending: s.pending, sub: `${s.tables.length} tables`, children: groups };
   });
 
   const dbChildren = [...schemaNodes];

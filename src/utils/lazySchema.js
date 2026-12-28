@@ -18,6 +18,7 @@ export {
   pendingSchemas,
   prioritySchemas,
   mergeDetail,
+  keepLoaded,
   danglingReferences,
   requireComplete,
   describeModel,

@@ -1,3 +1,5 @@
+import { forget } from './schemaCache.js';
+
 // Over http the dev server proxies /api to the API, and in a browser the app is
 // served from the same origin — so a relative path is right. Electron's packaged
 // build runs from file://, where a relative '/api' resolves to file:///api and
@@ -11,7 +13,7 @@ const TOKEN_KEY = 'bbf_auth_token';
 
 export const auth = {
   getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } },
-  setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
+  setToken(t) { forget(); try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
 };
 
 async function request(path, options = {}) {

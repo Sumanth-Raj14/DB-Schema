@@ -543,6 +543,11 @@ Each starts its own throwaway server and fails if that does not start.
   EXPECT: /^L5 LIVE OK\s*$/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=ffd022540c7a1adc3026376f1751f61c1d9dbd6b2bad5964911b8e826c8fb915; exit=0; EXPECT=matched; output-sha256=3d4ea402c21b1fffbddce4165a378063ab88dca44e417683602b1177ac075700; output-bytes=5234; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
+- [ ] L6: The Databases tab opened from another PC’s address: it opens on the right schema, loads others in place, keeps its place between tabs, does not flicker, and SQL and copying work
+  CHECK: node scripts/verify-databases-tab.mjs
+  EXPECT: /^DATABASES TAB OK\s*$/m
+  EVIDENCE: pending
+
 ## Only on a Mac
 
 - [x] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner

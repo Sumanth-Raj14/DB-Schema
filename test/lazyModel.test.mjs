@@ -10,6 +10,7 @@ import {
   LEVELS, emptyModel, isComplete, schemaName, pendingSchemas, prioritySchemas,
   mergeDetail, danglingReferences, requireComplete, describeModel,
   shouldBeLazy, LAZY_THRESHOLD,
+  keepLoaded,
 } from '../server/lazyModel.js';
 
 /** An outline: schema names known, no columns anywhere. */
@@ -250,4 +251,15 @@ test('a complete model does not mention loading at all', () => {
   m = mergeDetail(m, { tables: [] }, ['audit', 'staging']);
   assert.ok(!describeModel(m).includes('loaded in full'));
   assert.equal(describeModel(emptyModel('postgres', 'x')), 'Nothing loaded.');
+});
+
+test('a refresh keeps the schemas opened since, and drops those that are gone', () => {
+  const t = (schema, name, columns) => ({ schema, name, columns });
+  const outline = { schemas: ['a', 'b'], tables: [t('a', 'x', []), t('b', 'y', [])], partial: true, loadedSchemas: [] };
+  const fresh = mergeDetail(outline, { tables: [t('a', 'x', ['new'])] }, ['a']);
+  const current = { schemas: ['a', 'b', 'gone'], loadedSchemas: ['a', 'b', 'gone'], tables: [t('a', 'x', ['old']), t('b', 'y', ['kept']), t('gone', 'z', ['no'])] };
+  const kept = keepLoaded(fresh, current);
+  assert.deepEqual(kept.tables.map((x) => [x.name, ...x.columns]).sort(), [['x', 'new'], ['y', 'kept']]);
+  assert.equal(isComplete(kept), true);
+  assert.equal(keepLoaded(fresh, undefined), fresh);
 });

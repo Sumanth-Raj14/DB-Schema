@@ -10,6 +10,8 @@ import {
   parseFilter, matches, matcher, loadBookmarks, toggleBookmark, bookmarksFor, pruneBookmarks, bookmarkId,
 } from '../utils/objectFilter';
 import { DRAG_MIME, serializeSelection, sqlForDrop, quoteKindFor } from '../utils/objectDrag';
+import { firstSchema } from '../utils/relationalModel';
+import { places } from '../utils/schemaCache';
 import styles from './SchemaTree.module.css';
 
 const ROW_H = 26;
@@ -155,9 +157,10 @@ function rowTitle(node) {
 
 /**
  * SchemaTree — virtualized database object explorer.
- * Props: model (RelationalSchema), connectionName, onShowInDiagram(tableNode), toast
+ * Props: model (RelationalSchema), connectionName, onShowInDiagram(tableNode),
+ * onNeedSchema(names) for schemas opened with only their names loaded, toast
  */
-export default function SchemaTree({ model, connectionName, connectionId, onShowInDiagram, onViewData, onTableOp, toast }) {
+export default function SchemaTree({ model, connectionName, connectionId, onNeedSchema, onShowInDiagram, onViewData, onTableOp, toast }) {
   const roots = useMemo(() => {
     const built = buildTree(model, connectionName);
     augmentChecks(built);
@@ -165,13 +168,20 @@ export default function SchemaTree({ model, connectionName, connectionId, onShow
   }, [model, connectionName]);
 
   // Expand the server→database→first schema→Tables group by default.
+  const placeKey = `${connectionId}:${model.database}:tree`;
   const [expanded, setExpanded] = useState(() => {
+    if (places.has(placeKey)) return places.get(placeKey);
     const s = new Set();
     const server = roots[0]; s.add(server.id);
     const db = server.children[0]; s.add(db.id);
-    const schema = db.children[0]; if (schema) { s.add(schema.id); const tablesGrp = schema.children[0]; if (tablesGrp) s.add(tablesGrp.id); }
+    const first = firstSchema(model); const schema = db.children.find((n) => n.label === first); if (schema) { s.add(schema.id); const tablesGrp = schema.children[0]; if (tablesGrp) s.add(tablesGrp.id); }
     return s;
   });
+  useEffect(() => { places.set(placeKey, expanded); }, [placeKey, expanded]);
+  useEffect(() => {
+    const need = (roots[0].children[0]?.children || []).filter((n) => n.pending && expanded.has(n.id)).map((n) => n.label);
+    if (need.length) onNeedSchema?.(need);
+  }, [roots, expanded, onNeedSchema]);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   // Multi-select for drag / copy. An array, not a Set: the order decides which

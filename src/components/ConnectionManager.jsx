@@ -11,6 +11,7 @@ import styles from './ConnectionManager.module.css';
 import { Database, Plus, Plug, Trash2, RefreshCw, Terminal, X, Loader, AlertTriangle, Save, Star, Pencil, Copy, Shield, CheckCircle2, Clock, FolderClosed, Network, Zap, ChevronDown, ChevronRight, Cloud, Radar } from 'lucide-react';
 import { ENGINES, ENGINE_LABELS, ENGINE_BY_TYPE, ENGINE_GROUPS, SUPPORT_NOTE, NATIVE_COUNT, chipCode, defaultPortFor, isFileBased } from '../utils/engines';
 import { loadFavorites, toggleFavorite, loadRecent, pushRecent, pruneMissing } from '../utils/connectionPrefs';
+import { forget } from '../utils/schemaCache';
 import { envOf, isProduction } from '../utils/environment';
 import { sslPathHints, loadPrefs } from '../utils/appPrefs';
 import Diagnostics from './Diagnostics';
@@ -174,6 +175,8 @@ export default function ConnectionManager() {
       }
       if (editingId) {
         await api.updateConnection(editingId, body);
+        forget(editingId); // it may be another server now
+        if (activeConnection?.id === editingId) setActiveConnection((await api.getConnections()).connections.find((c) => c.id === editingId) || null);
         toast('Connection updated', 'success');
       } else {
         await api.createConnection(body);
@@ -216,6 +219,7 @@ export default function ConnectionManager() {
   const handleDelete = async (id) => {
     try {
       await api.deleteConnection(id);
+      forget(id);
       toast('Connection deleted', 'info');
       loadConnections();
       if (activeConnection?.id === id) setActiveConnection(null);

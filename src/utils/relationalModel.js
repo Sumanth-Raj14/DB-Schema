@@ -257,11 +257,19 @@ export function buildRelationalSchema(raw, opts = {}) {
   const schemas = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
   schemas.forEach((s) => {
     s.system = isSystemSchema(s.name); // renderers hide these unless asked
+    s.pending = !!raw.partial && !arr(raw.loadedSchemas).includes(s.name); // names only so far
     s.tables.sort((a, b) => a.name.localeCompare(b.name));
     s.views.sort((a, b) => a.name.localeCompare(b.name));
   });
 
-  return { engine, database, schemas, extensions: arr(raw.extensions), generatedAt: raw.generatedAt ?? null };
+  return { engine, database, defaultSchema: raw.defaultSchema, schemas, extensions: arr(raw.extensions), generatedAt: raw.generatedAt ?? null };
+}
+
+/** The schema to open first: the default one, unless there is nothing in it. */
+export function firstSchema(model) {
+  const names = [model.defaultSchema, 'public', 'dbo', 'main', ...model.schemas.map((s) => s.name)];
+  const has = (n) => model.schemas.some((s) => s.name === n && s.tables.length + s.views.length > 0);
+  return names.find(has) || model.schemas[0]?.name;
 }
 
 /** All tables+views across every schema, flat. */

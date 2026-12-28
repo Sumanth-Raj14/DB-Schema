@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { KeyRound, Link2, Hash, Table2, Eye, ZoomIn, ZoomOut, Maximize2, Search, Wand2, Grid3x3, Lock, LockOpen, ChevronRight, ChevronDown, Download, Image as ImageIcon, Code, Plus, Trash2, ArrowRight, X, StickyNote, Layers, Undo2, Redo2, AlignLeft, AlignCenterHorizontal, AlignRight, AlignStartVertical, AlignCenterVertical, AlignEndVertical, LayoutGrid, Printer, GitCompare } from 'lucide-react';
 import html2canvas from 'html2canvas';
-import { computeRelationships } from '../utils/relationalModel';
+import { computeRelationships, firstSchema } from '../utils/relationalModel';
+import { places } from '../utils/schemaCache';
 import { schemaToSQL } from '../utils/ddlGenerate';
 import { layoutSchema, edgePath, nodeId, visibleNodeIds, visibleColumns } from '../utils/erdLayout';
 import { layoutMultiSchema } from '../utils/multiSchemaLayout';
@@ -286,16 +287,16 @@ function downloadErdBlob(blob, filename) {
  *   model      RelationalSchema (from buildRelationalSchema)
  *   schemaName optional initial schema namespace to show
  */
-export default function LiveDiagram({ model, schemaName: initialSchema, focusRequest, toast, connectionId, onOpenData, compareOverlay, onClearCompare }) {
+export default function LiveDiagram({ model, schemaName: initialSchema, focusRequest, toast, connectionId, onNeedSchema, onOpenData, compareOverlay, onClearCompare }) {
   const schemaNames = model.schemas.map((s) => s.name);
   // Open on a schema that HAS something to draw. schemas[0] is usually `public`,
   // which in a real multi-schema database (kipp_data_a, say) is often empty
   // while every table lives elsewhere — the ERD then opened on a blank canvas
   // saying "No tables or views in public", which is true and useless.
-  const firstWithTables = model.schemas.find((s) => (s.tables?.length || 0) + (s.views?.length || 0) > 0);
-  const [schemaName, setSchemaName] = useState(
-    initialSchema || firstWithTables?.name || schemaNames[0] || 'main',
-  );
+  // Coming back to the tab, it opens where it was left.
+  const placeKey = `${connectionId}:${model.database}:erd`;
+  const [kept] = useState(() => { const k = places.get(placeKey); return schemaNames.includes(k?.schemaName) ? k : null; });
+  const [schemaName, setSchemaName] = useState(initialSchema || kept?.schemaName || firstSchema(model) || 'main');
   const [showTypes, setShowTypes] = useState(true);
   const [search, setSearch] = useState('');
   // What each card shows: every column, only keys, or the table name alone.
@@ -303,6 +304,10 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const [displayMode, setDisplayMode] = useState('all'); // all | keys | entity
   const [selected, setSelected] = useState(() => new Set()); // table names
   const [hovered, setHovered] = useState(null);
+  // Only once the pointer rests: dimming the rest at every card it crosses made
+  // the whole diagram flicker.
+  const hoverTimer = useRef(0);
+  const hover = (name) => { clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(setHovered, 150, name); };
   const [lasso, setLasso] = useState(null); // { x0,y0,x1,y1 } in viewport-screen coords
   const [editing, setEditing] = useState(null); // table being edited (DDL preview)
   const [creating, setCreating] = useState(false); // "New table" (CREATE TABLE) modal
@@ -312,6 +317,8 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
 
   const ns = model.schemas.find((s) => s.name === schemaName) || model.schemas[0];
   const tables = useMemo(() => (ns ? [...ns.tables, ...ns.views] : []), [ns]);
+  const pending = !!ns?.pending; // a big database: only its names so far
+  useEffect(() => { if (pending) onNeedSchema?.([schemaName]); }, [pending, schemaName, onNeedSchema]);
 
   /* ---- diagram meta: sticky notes, table colors, named views (persisted) ---- */
   const metaStoreKey = metaKey(model, schemaName);
@@ -581,8 +588,9 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const viewportRef = useRef(null);
   const canvasRef = useRef(null);   // the transformed world canvas — captured for PNG export
   const exportRef = useRef(null);   // Export Image dropdown wrapper (outside-click close)
-  const [zoom, setZoom] = useState(DEFAULT_ZOOM);
-  const [pan, setPan] = useState({ x: 40, y: 40 });
+  const [zoom, setZoom] = useState(kept?.zoom ?? DEFAULT_ZOOM);
+  const [pan, setPan] = useState(kept?.pan ?? { x: 40, y: 40 });
+  useEffect(() => { places.set(placeKey, { schemaName, zoom, pan }); }, [placeKey, schemaName, zoom, pan]);
   const [vpSize, setVpSize] = useState({ w: 0, h: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const panState = useRef(null);
@@ -664,10 +672,13 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // readable default — the standard "here's the interesting part" intro.
   // Also re-frame when the detail level changes: keys-only cards are much
   // shorter, so the diagram re-packs and the old zoom leaves it stranded.
+  // And when the columns of a schema arrive, which changes every card's height.
+  const keepFrame = useRef(!!kept);
   useEffect(() => {
+    if (keepFrame.current) { keepFrame.current = false; return undefined; }
     const r = requestAnimationFrame(frameDefault);
     return () => cancelAnimationFrame(r);
-  }, [frameDefault, schemaName, displayMode]);
+  }, [frameDefault, schemaName, displayMode, pending]);
 
   // Re-run the automatic layout, discarding manual positions, then fit-all so the
   // freshly arranged whole is visible.
@@ -1048,7 +1059,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     if (!hovered) return null;
     const s = new Set([hovered]);
     edges.forEach((e) => { if (e.fromTable === hovered) s.add(e.toTable); if (e.toTable === hovered) s.add(e.fromTable); });
-    return s;
+    return s.size > 1 ? s : null; // related to nothing: nothing to pick out
   }, [hovered, edges]);
 
   // Precompute edge geometry once per layout change. Edge paths live in world
@@ -1727,8 +1738,8 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             const tintStyle = tintVar ? { [isView ? '--accent-purple' : '--accent-blue']: tintVar } : null;
             const nodeProps = {
               className: `${styles.node} ${showDetail ? '' : styles.nodeCompact} ${dim ? styles.nodeDim : ''} ${selected.has(t.name) ? styles.nodeSelected : ''} ${matches(t.name, t) ? styles.nodeMatch : ''} ${locked ? '' : styles.nodeDraggable}`,
-              onMouseEnter: () => setHovered(t.name),
-              onMouseLeave: () => setHovered(null),
+              onMouseEnter: () => hover(t.name),
+              onMouseLeave: () => hover(null),
               onPointerDown: (e) => startNodeDrag(e, t.name, id),
               onDoubleClick: (e) => { e.stopPropagation(); setEditing(t); },
               onContextMenu: (e) => {
@@ -1764,7 +1775,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
                   <div className={`${styles.compactAccent} ${isView ? styles.compactAccentView : ''}`} style={{ width: barW }} />
                   <div className={styles.compactMain} style={{ padding: `0 ${pad}px`, gap: statsFs * 0.35 }}>
                     <div className={styles.compactName} style={{ fontSize: nameFs }}>{t.name}</div>
-                    {showStats && (
+                    {showStats && !pending && (
                       <div className={styles.compactStats} style={{ fontSize: statsFs }}>
                         {t.columns.length}c
                         {fkCount > 0 && ` · ${fkCount} FK`}

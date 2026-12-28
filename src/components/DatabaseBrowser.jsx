@@ -19,6 +19,7 @@ import AdvisorPanel from './AdvisorPanel';
 import DataModal from './DataModal';
 import SqlPreviewModal from './SqlPreviewModal';
 import { pushRecent } from '../utils/connectionPrefs';
+import { schemas, places, forget } from '../utils/schemaCache';
 import { schemaToSQL } from '../utils/ddlGenerate';
 import styles from './DatabaseBrowser.module.css';
 import { Database, Table, KeyRound, Link2, ArrowRight, Loader, AlertTriangle, RefreshCw, Import, Layers, GitCompare, CheckCircle2, Copy, X, Network, List, Bot, ShieldCheck, Code, MoreHorizontal, FileText, Activity, UserCog, Search, BookOpen, Upload, Eye, Sprout } from 'lucide-react';
@@ -31,7 +32,7 @@ import ObjectEditorModal from './ObjectEditorModal';
 import DbHealthModal from './DbHealthModal';
 import {
   shouldBeLazy, mergeDetail, isComplete, requireComplete, prioritySchemas,
-  pendingSchemas, describeModel,
+  pendingSchemas, describeModel, keepLoaded,
 } from '../utils/lazySchema';
 import ServerInfoModal from './ServerInfoModal';
 import SearchAllModal from './SearchAllModal';
@@ -57,7 +58,7 @@ const isSystemDatabase = (name) => SYSTEM_DB_RE.test(String(name || ''));
 
 export default function DatabaseBrowser() {
   const { activeConnection, toast, setActiveModal, setActiveConnection, measurements, rows } = useSchema();
-  const [schema, setSchema] = useState(null);
+  const [, setReads] = useState(0); // redraw after a read: what was read is in `schemas`
   const [drift, setDrift] = useState(null);
   const [driftDialect, setDriftDialect] = useState('postgresql');
   const [driftTitle, setDriftTitle] = useState(null);
@@ -67,12 +68,13 @@ export default function DatabaseBrowser() {
   const [expandedTable, setExpandedTable] = useState(null);
   const [showManager, setShowManager] = useState(false);
   const [connections, setConnections] = useState([]);
-  const [view, setView] = useState('diagram'); // 'diagram' | 'list'
+  const [view, setView] = useState(() => places.get('view') || 'diagram'); // 'diagram' | 'list'
+  useEffect(() => { places.set('view', view); }, [view]);
   const [rightPane, setRightPane] = useState(null); // null | 'ai' | 'advisor'
   const [focusRequest, setFocusRequest] = useState(null);
   const focusNonce = useRef(0);
-  const [openTabs, setOpenTabs] = useState([]); // connections kept open as tabs
-  const schemaCache = useRef({});               // introspection cached per connection id
+  const [openTabs, setOpenTabs] = useState(() => places.get('tabs') || []); // connections kept open as tabs
+  useEffect(() => { places.set('tabs', openTabs); }, [openTabs]);
   const [dataView, setDataView] = useState(null); // table being browsed (data grid)
   // Schema-compare result painted onto the ERD: { tints: {table: colour}, summary }.
   const [compareOverlay, setCompareOverlay] = useState(null);
@@ -80,7 +82,7 @@ export default function DatabaseBrowser() {
   const [sqlExport, setSqlExport] = useState(false); // schema SQL export modal
   const [dbList, setDbList] = useState(null);     // all databases on this server
   const [activeDb, setActiveDb] = useState(null); // null → the connection's own database
-  const [dbConnId, setDbConnId] = useState(null); // connection id that dbList/activeDb belong to
+  const [dbConn, setDbConn] = useState(null);     // the connection dbList/activeDb belong to
   const loadSeq = useRef(0);                       // guards against out-of-order introspections
   const [showSystem, setShowSystem] = useState(false); // reveal catalog/extension schemas
   const [moreOpen, setMoreOpen] = useState(false);      // overflow menu for secondary actions
@@ -139,10 +141,7 @@ export default function DatabaseBrowser() {
 
   const closeTab = useCallback((id, e) => {
     e?.stopPropagation();
-    // Cache keys are `${id}:${db}` — clear every database of this connection.
-    Object.keys(schemaCache.current)
-      .filter((k) => k.startsWith(`${id}:`))
-      .forEach((k) => { delete schemaCache.current[k]; });
+    forget(id);
     setOpenTabs((tabs) => {
       const next = tabs.filter((t) => t.id !== id);
       if (activeConnection?.id === id) setActiveConnection(next.length ? next[next.length - 1] : null);
@@ -154,6 +153,27 @@ export default function DatabaseBrowser() {
     setView('diagram');
     setFocusRequest({ schema: node.data?.schema, name: node.label, nonce: ++focusNonce.current });
   }, []);
+
+  // Reset the per-connection database state DURING RENDER when the active
+  // connection changes. Doing this here (React's sanctioned "adjust state on
+  // prop change" pattern) rather than in an effect guarantees activeDb belongs
+  // to the current connection in the very same commit — otherwise the introspect
+  // effect below would fire once with the *previous* connection's database name.
+  if (activeConnection && activeConnection !== dbConn) {
+    const was = places.get(`${activeConnection.id}:`);
+    setDbConn(activeConnection);
+    setActiveDb(was?.activeDb || activeConnection.database || null);
+    setDbList(was?.dbList ?? null);
+  }
+  useEffect(() => {
+    if (activeConnection) places.set(`${activeConnection.id}:`, { activeDb, dbList });
+  }, [activeConnection, activeDb, dbList]);
+
+  // What was read of THIS database. Looked up by its key rather than held in
+  // state, so one database's tables can never show under another's name.
+  const schemaKey = activeConnection ? `${activeConnection.id}:${activeDb || ''}` : null;
+  const schema = schemas.get(schemaKey) ?? null;
+  const keepSchema = useCallback((read) => { schemas.set(schemaKey, read); setReads((n) => n + 1); }, [schemaKey]);
 
   // Native relational model — what the live ER diagram renders from (no PLC conversion).
   const fullModel = useMemo(
@@ -244,17 +264,6 @@ export default function DatabaseBrowser() {
     loadConnections(); // always load so the "Compare DB" picker has options
   }, [activeConnection, loadConnections]);
 
-  // Reset the per-connection database state DURING RENDER when the active
-  // connection changes. Doing this here (React's sanctioned "adjust state on
-  // prop change" pattern) rather than in an effect guarantees activeDb belongs
-  // to the current connection in the very same commit — otherwise the introspect
-  // effect below would fire once with the *previous* connection's database name.
-  if (activeConnection && activeConnection.id !== dbConnId) {
-    setDbConnId(activeConnection.id);
-    setActiveDb(activeConnection.database || null);
-    setDbList(null);
-  }
-
   // Enumerate sibling databases on the server so the user can switch between
   // them without editing the connection (DBeaver-style navigator). When the
   // connection names no database (or an invalid one), auto-pick the first real
@@ -294,15 +303,8 @@ export default function DatabaseBrowser() {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [moreOpen]);
 
-  const loadSchema = useCallback(async (force = false) => {
+  const loadSchema = useCallback(async () => {
     if (!activeConnection) return;
-    // Cached introspection → instant tab/database switches (Refresh reloads).
-    const cacheKey = `${activeConnection.id}:${activeDb || ''}`;
-    if (!force && schemaCache.current[cacheKey]) {
-      setSchema(schemaCache.current[cacheKey]);
-      setError(null); setErrorDiag(null); setDrift(null);
-      return;
-    }
     // Sequence guard: a newer switch (connection or database) supersedes this
     // request, so a slow introspection can't clobber the current schema when it
     // resolves out of order.
@@ -311,6 +313,7 @@ export default function DatabaseBrowser() {
     setLoading(true);
     setError(null);
     setErrorDiag(null);
+    setDrift(null); // stale once the live schema reloads
     try {
       // Look first, then decide. The outline is one cheap query; on anything
       // small it is followed immediately by the full read, so a ten-table
@@ -320,15 +323,19 @@ export default function DatabaseBrowser() {
 
       let result;
       if (outline.success && shouldBeLazy(outline.outlineCounts?.total)) {
-        // Too big to load whole. Keep the outline and fill in the schema the
-        // user is most likely to want; the rest load on demand.
-        const first = prioritySchemas(outline, { defaultSchema: outline.defaultSchema })[0];
+        // Too big to load whole. Keep the outline and fill in what was open
+        // before, or the schema the user is most likely to want; the rest load
+        // when they are opened.
+        const order = prioritySchemas(outline, { defaultSchema: outline.defaultSchema });
+        const open = order.filter((n) => schemas.get(schemaKey)?.loadedSchemas?.includes(n));
+        const wanted = open.length ? open : order.slice(0, 1);
         result = outline;
-        if (first) {
-          const detail = await api.introspectSchema(activeConnection.id, activeDb || undefined, { schemas: [first] });
+        if (wanted.length) {
+          const detail = await api.introspectSchema(activeConnection.id, activeDb || undefined, { schemas: wanted });
           if (stale()) return;
-          if (detail.success) result = mergeDetail(outline, detail, [first]);
+          if (detail.success) result = mergeDetail(outline, detail, wanted);
         }
+        result = keepLoaded(result, schemas.get(schemaKey));
       } else {
         // Small enough, or the outline is unsupported on this engine: load it
         // all, exactly as before.
@@ -336,9 +343,7 @@ export default function DatabaseBrowser() {
       }
       if (stale()) return;
       if (result.success) {
-        setSchema(result);
-        schemaCache.current[cacheKey] = result;
-        setDrift(null); // stale once the live schema reloads
+        keepSchema(result);
         pushRecent(activeConnection.id);
       } else {
         setError(result.error || 'Introspection failed');
@@ -349,25 +354,21 @@ export default function DatabaseBrowser() {
     } finally {
       if (!stale()) setLoading(false);
     }
-  }, [activeConnection, activeDb]);
+  }, [activeConnection, activeDb, schemaKey, keepSchema]);
 
-  /** Fill in one more schema on demand. */
+  /** Fill in more schemas on demand. Resolves to the schema as it is after that. */
   const loadSchemaDetail = useCallback(async (names) => {
-    if (!activeConnection || !schema) return schema;
-    const pending = pendingSchemas(schema, names);
-    if (!pending.length) return schema;
-    setLoading(true);
+    const pending = pendingSchemas(schemas.get(schemaKey), names);
+    if (!pending.length) return schemas.get(schemaKey);
     try {
       const detail = await api.introspectSchema(activeConnection.id, activeDb || undefined, { schemas: pending });
-      if (!detail.success) { toast?.(detail.error || 'Could not load that schema', 'error'); return schema; }
-      const next = mergeDetail(schema, detail, pending);
-      setSchema(next);
-      schemaCache.current[`${activeConnection.id}:${activeDb || ''}`] = next;
-      return next;
-    } finally {
-      setLoading(false);
+      if (detail.success) keepSchema(mergeDetail(schemas.get(schemaKey), detail, pending));
+      else toast?.(detail.error || 'Could not load that schema', 'error');
+    } catch (err) {
+      toast?.(err.message, 'error');
     }
-  }, [activeConnection, activeDb, schema, toast]);
+    return schemas.get(schemaKey);
+  }, [activeConnection, activeDb, schemaKey, keepSchema, toast]);
 
   /**
    * Make sure the whole schema is loaded before an operation that would
@@ -401,9 +402,8 @@ export default function DatabaseBrowser() {
   };
 
   useEffect(() => {
-    if (!activeConnection) { setSchema(null); setError(null); return; }
-    if (awaitingDb) { setSchema(null); return; } // wait for a database to be chosen
-    loadSchema();
+    if (!activeConnection) { setError(null); return; }
+    if (!awaitingDb) loadSchema(); // otherwise wait for a database to be chosen
   }, [activeConnection, awaitingDb, loadSchema]);
 
   const handleImportToEditor = () => {
@@ -577,7 +577,7 @@ export default function DatabaseBrowser() {
           <button className={`${styles.actionBtn} ${showManager ? styles.actionBtnActive : ''}`} onClick={() => setShowManager(!showManager)} title="Manage connections">
             <Database size={14} /> Manage
           </button>
-          <button className={styles.actionBtn} onClick={() => loadSchema(true)} disabled={loading}>
+          <button className={styles.actionBtn} onClick={() => loadSchema()} disabled={loading}>
             <RefreshCw size={14} className={loading ? styles.spin : ''} /> Refresh
           </button>
           {systemSchemaCount > 0 && (
@@ -784,7 +784,8 @@ export default function DatabaseBrowser() {
         </div>
       )}
 
-      {loading && (
+      {/* A refresh leaves what is on the screen where it is. */}
+      {loading && !schema && (
         <div className={styles.loading}>
           <Loader size={20} className={styles.spin} />
           Introspecting schema from {schema?.database || activeConn.database}...
@@ -803,14 +804,15 @@ export default function DatabaseBrowser() {
         </div>
       )}
 
-      {schema && !loading && model && (
-        <div className={styles.splitPane}>
+      {/* The key: nothing of one database may stay on the screen under another. */}
+      {schema && model && (
+        <div key={schemaKey} className={styles.splitPane}>
           <div className={styles.treePane}>
-            <SchemaTree model={model} connectionName={activeConn.name} connectionId={activeConn.id} toast={toast} onShowInDiagram={showInDiagram} onViewData={(node) => setDataView(node.data)} onTableOp={(node, op) => setTableOp({ schema: node.data?.schema ?? null, table: node.label, op, nonce: Date.now() })} />
+            <SchemaTree model={model} onNeedSchema={loadSchemaDetail} connectionName={activeConn.name} connectionId={activeConn.id} toast={toast} onShowInDiagram={showInDiagram} onViewData={(node) => setDataView(node.data)} onTableOp={(node, op) => setTableOp({ schema: node.data?.schema ?? null, table: node.label, op, nonce: Date.now() })} />
           </div>
           <div className={styles.mainPane}>
             <div className={styles.mainContent}>
-              {view === 'diagram' && <LiveDiagram onOpenData={openTableData} compareOverlay={compareOverlay} onClearCompare={() => setCompareOverlay(null)} model={model} focusRequest={focusRequest} toast={toast} connectionId={activeConn.id} />}
+              {view === 'diagram' && <LiveDiagram onNeedSchema={loadSchemaDetail} onOpenData={openTableData} compareOverlay={compareOverlay} onClearCompare={() => setCompareOverlay(null)} model={model} focusRequest={focusRequest} toast={toast} connectionId={activeConn.id} />}
               {view === 'list' && <ListView schema={listSchema} expandedTable={expandedTable} setExpandedTable={setExpandedTable} styles={styles} />}
               {view === 'dashboard' && <DashboardView connection={{ ...activeConn, database: activeDb || activeConn.database }} toast={toast} />}
             </div>
@@ -833,7 +835,7 @@ export default function DatabaseBrowser() {
         </div>
       )}
 
-      {schema && !loading && !model && (
+      {schema && !model && (
         <div className={styles.empty}>
           No tables in the visible schemas of <strong>{activeDb || activeConn.database}</strong>.
           {hiddenTableCount > 0 && !showSystem && (
@@ -860,7 +862,7 @@ export default function DatabaseBrowser() {
         database={activeDb || activeConn?.database}
         schema={schema}
         toast={toast}
-        onApplied={() => loadSchema(true)}
+        onApplied={() => loadSchema()}
       />
       {transferOpen && model && (
         <SchemaTransferModal
@@ -890,7 +892,7 @@ export default function DatabaseBrowser() {
           database={activeDb || activeConn?.database}
           model={model}
           onClose={() => setSeedOpen(false)}
-          onDone={() => loadSchema(true)}
+          onDone={() => loadSchema()}
           toast={toast}
         />
       )}
@@ -901,12 +903,12 @@ export default function DatabaseBrowser() {
           connection={activeConn}
           database={activeDb || activeConn?.database}
           onClose={() => setTableOp(null)}
-          onDone={() => loadSchema(true)}
+          onDone={() => loadSchema()}
           toast={toast}
         />
       )}
       {encryptionOpen && activeConn && (
-        <EncryptionModal connection={activeConn} onClose={() => setEncryptionOpen(false)} onDone={() => loadSchema(true)} toast={toast} />
+        <EncryptionModal connection={activeConn} onClose={() => setEncryptionOpen(false)} onDone={() => loadSchema()} toast={toast} />
       )}
       <RestoreModal
         open={restoreOpen}
@@ -915,7 +917,7 @@ export default function DatabaseBrowser() {
         database={activeDb || activeConn?.database}
         getModel={backupModel}
         toast={toast}
-        onDone={() => loadSchema(true)}
+        onDone={() => loadSchema()}
       />
       <DbRolesModal
         open={dbRolesOpen}

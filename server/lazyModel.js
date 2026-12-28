@@ -121,6 +121,18 @@ export function mergeDetail(model, detail, schemas) {
   return next;
 }
 
+/**
+ * A fresh read of a big database, with the schemas opened since kept from
+ * `current`: a refresh must not close what the reader has open.
+ */
+export function keepLoaded(fresh, current) {
+  const there = new Set((fresh.schemas || []).map(schemaName));
+  const names = pendingSchemas(fresh, current?.loadedSchemas).filter((n) => there.has(n));
+  if (!names.length) return fresh;
+  const only = (list) => (list || []).filter((x) => names.includes(x.schema));
+  return mergeDetail(fresh, { tables: only(current.tables), routines: only(current.routines), sequences: only(current.sequences) }, names);
+}
+
 /** Engine-level fields worth carrying over from a detail load. */
 function pickMeta(detail) {
   const out = {};
