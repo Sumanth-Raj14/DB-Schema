@@ -458,6 +458,69 @@ can never come from a server that was not there.
   EXPECT: /Tests\s+\d+ passed \(\d+\)/
   EVIDENCE: pending
 
+- [ ] T8: Graphite and OpenTSDB, which run only on Linux, connect, list their metrics and tags, page the grid, run functions and aggregations and refuse edits, on real servers in GitHub’s runner
+  CHECK: node scripts/verify-ci-live.mjs timeseries
+  EXPECT: CI LIVE OK
+  EVIDENCE: pending
+
+## Other engines, on real servers
+
+Like T1-T5 these need their servers: verify-nosql.mjs takes addresses from PLC_NOSQL_*,
+verify-mysql.mjs the server folders from MYSQL_BIN_DIR and MARIADB_BIN_DIR, and
+verify-mssql.mjs makes and removes its own LocalDB instance.
+
+- [ ] E1: MySQL and MariaDB: exact values in every time zone, manual transactions, routines, streamed exports and dumps that restore as their own client reads them
+  CHECK: node scripts/verify-mysql.mjs
+  EXPECT: MYSQL OK
+  EVIDENCE: pending
+
+- [ ] E2: SQL Server: exact numbers and dates, scripts with GO, manual transactions, identity columns, imports that update or skip, roles, plans, pooled connections and a round trip with PostgreSQL
+  CHECK: node scripts/verify-mssql.mjs
+  EXPECT: MSSQL OK
+  EVIDENCE: pending
+
+- [ ] E3: MongoDB through the app on a real server
+  CHECK: node scripts/verify-nosql.mjs mongodb
+  EXPECT: /^mongodb: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] E4: Redis 5 and 8, with and without TLS, through the app on real servers
+  CHECK: node scripts/verify-nosql.mjs redis
+  EXPECT: /^redis: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] E5: Elasticsearch and OpenSearch through the app on real servers
+  CHECK: node scripts/verify-nosql.mjs elastic && node scripts/verify-nosql.mjs opensearch
+  EXPECT: /^elastic: all \d+ checks passed$[\s\S]*^opensearch: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] E6: Cassandra through the app on a real server
+  CHECK: node scripts/verify-nosql.mjs cassandra
+  EXPECT: /^cassandra: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] E7: Neo4j through the app on a real server
+  CHECK: node scripts/verify-nosql.mjs neo4j
+  EXPECT: /^neo4j: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] E8: Snowflake, BigQuery and Databricks connect, run, list and read the schema against local stand-ins; never tried with a real account
+  CHECK: node --test test/warehouses.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: pending
+
+- [ ] E9: Discovery finds servers announced over real multicast by a responder that shares no code with it
+  CHECK: node scripts/verify-discovery.mjs
+  EXPECT: DISCOVERY OK
+  EVIDENCE: pending
+
+## Only on a Mac
+
+- [ ] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner
+  CHECK: node scripts/verify-ci-live.mjs applescript
+  EXPECT: CI LIVE OK
+  EVIDENCE: pending
+
 ## Cannot be built here
 
 - [ ] Z1: ValentinaDB and Valentina Server administration — register databases and projects, manage the licence, server state, backups, INI file, diagnose/clone/compact/defragment, print via a Valentina-attached printer, and the SQLite-to-ValentinaDB converter
@@ -466,12 +529,8 @@ can never come from a server that was not there.
 - [ ] Z2: ValentinaDB-specific data types and editors — KeyValue fields, ObjectPtr links and their broken-link warnings
   EVIDENCE: pending
 
-- [ ] Z3: AppleScript started from a form's script on macOS
-  EVIDENCE: pending
-
 ABANDON: Z1 ValentinaDB and Valentina Server are a proprietary product with no public wire protocol, driver or specification. Nothing in this tool can speak to them. Handoff: the owner would have to license Valentina Server and its SDK; the underlying DuckDB and SQLite that Valentina Server fronts are already supported directly.
 ABANDON: Z2 These types exist only inside ValentinaDB, which this tool cannot connect to (see Z1). Handoff: none available; the equivalent needs for JSON, arrays and foreign keys are covered by the existing cell viewer and virtual foreign keys.
-ABANDON: Z3 The call exists (app.runAppleScript) but AppleScript runs only on macOS and this was built and tested on Windows, so it has never been run. Handoff: someone with a Mac has to try it once.
 
 <!--
 Working notes, not parsed.

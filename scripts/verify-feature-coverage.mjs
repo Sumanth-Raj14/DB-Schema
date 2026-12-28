@@ -40,8 +40,6 @@ const LIST_DIR = join(ROOT, 'docs', 'vendor-features');
 const have = (file, pattern) => ({ verdict: 'have', file, pattern });
 /** gate(id) - decided by a gate in GATES.md. */
 const gate = (id) => ({ verdict: 'gate', id });
-/** decision(id) - blocked on an owner input. */
-const decision = (id) => ({ verdict: 'decision', id });
 /** abandon(id, why) - impossible here. */
 const abandon = (id, why) => ({ verdict: 'abandon', id, why });
 /** na(why) - deliberately out of scope. */
@@ -137,7 +135,7 @@ const RULES = {
   'Forms: Form Editor / QProcess: Execute Command Line Applications': gate('B55'),
   'Forms: Form Editor / QSysInfo: Return OS, Version of OS': gate('B55'),
   'Forms: Form Editor / QProcess Signals: Control asynchronous applications': gate('B55'),
-  'Forms: Form Editor / QProcess: Execute AppleScript scripts (macOS)': abandon('Z3', 'built, but AppleScript runs only on macOS and has never been tried there'),
+  'Forms: Form Editor / QProcess: Execute AppleScript scripts (macOS)': gate('Z3'),
   'Forms: Form Entry / Open | Data Entry Forms in Local Projects': gate('B53'),
   'Forms: Form Entry / EDIT records of a VIEW for PostgreSQL, MySQL, ValentinaDB and SQLite': gate('B51'),
   'Forms: Form Editor / *': gate('B12'),
@@ -286,7 +284,7 @@ const RULES = {
   'SQL Editor / Copy Snippet Code to Editor and Execute': have('src/components/SnippetPicker.jsx', /export default function SnippetPicker/),
   'SQL Editor / Cursors, multiple. Insert or modify text in several lines or positions at once': have('node_modules/@uiw/codemirror-extensions-basic-setup/esm/index.js', /allowMultipleSelections/),
   'SQL Editor / Default Schema Menu: MySQL': have('src/utils/editorCommands.js', /defaultSchemaOptions/),
-  'SQL Editor / Default Schema Menu: MS SQL Server': have('src/utils/editorCommands.js', /qualifyTable/),
+  'SQL Editor / Default Schema Menu: MS SQL Server': have('src/utils/peekQuery.js', /defaultSchema/),
   'SQL Editor / Drag | Drop Multiple SQL Objects with Selector Panel': have('src/components/SqlEditor.jsx', /objectDrag|sqlForDrop/),
   'SQL Editor / Edit RESULT of VIEW for PostgreSQL, MySQL, ValentinaDB and SQLite': have('src/utils/updatableView.js', /isUpdatable/),
   'SQL Editor / Edit Query Result, then Update Records': have('src/components/DataModal.jsx', /const commitEdit = async/),

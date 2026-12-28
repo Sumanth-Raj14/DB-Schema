@@ -24,7 +24,7 @@ A **universal database workbench** by **Blackbox Factories** — connect, explor
 
 ## Engines
 
-**Tested against real servers** (each has a `npm run verify:…` script): PostgreSQL · TimescaleDB · MySQL · MariaDB · SQL Server · SQLite · DuckDB · MongoDB · Redis · Elasticsearch · OpenSearch · Cassandra · Neo4j · QuestDB · InfluxDB 1, 2 and 3 · Prometheus · VictoriaMetrics · GreptimeDB.
+**Tested against real servers** (each has a `npm run verify:…` script): PostgreSQL · TimescaleDB · MySQL · MariaDB · SQL Server · SQLite · DuckDB · MongoDB · Redis · Elasticsearch · OpenSearch · Cassandra · Neo4j · QuestDB · InfluxDB 1, 2 and 3 · Prometheus · VictoriaMetrics · GreptimeDB · Graphite · OpenTSDB.
 
 **Tested against stand-ins only:** Snowflake, BigQuery and Databricks, because that needs a paid account. **Not tested against a server:** Oracle, and the engines that speak PostgreSQL's or MySQL's protocol but are not listed above (CockroachDB, YugabyteDB, Redshift, Aurora, Azure Synapse and others). Every other database connects through its JDBC or ODBC driver.
 

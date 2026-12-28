@@ -1,7 +1,10 @@
 # Competitor coverage — Valentina Studio, DBeaver, DbSchema
 
 What this tool has, what it does not, measured against three published feature
-lists. Written 2026-10-01 against the current tree.
+lists. Written 2026-10-01. **Most of what it calls missing has been built since**,
+including the report designer, forms and scripts. For today's state, row by row, run
+`node scripts/verify-feature-coverage.mjs`; what each feature is proven by is in
+[`GATES.md`](GATES.md).
 
 Verdicts are deliberately blunt:
 
