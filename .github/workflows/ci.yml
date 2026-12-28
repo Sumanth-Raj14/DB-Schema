@@ -7,6 +7,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash   # sets pipefail, so `| tee` does not hide a failure
     env:
       # CI never launches a browser or the desktop shell; skip the ~400MB of
       # binaries puppeteer/electron would otherwise download on install.
@@ -31,10 +34,17 @@ jobs:
         run: npm run lint
 
       - name: Unit tests (node:test)
-        run: npm test
+        run: npm test 2>&1 | tee unit.log
 
       - name: Component tests (vitest)
-        run: npm run test:ui
+        run: npm run test:ui 2>&1 | tee ui.log
+
+      # The log needs a GitHub sign-in to read; an annotation does not.
+      - name: Name the failing tests
+        if: failure()
+        run: |
+          names=$(cat unit.log ui.log 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E '^(not ok|✖| *(FAIL|×) )' | cut -c1-180 | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Failing tests::${names:-see the log}"
 
       - name: Production build
         run: npm run build

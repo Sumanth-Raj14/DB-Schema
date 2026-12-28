@@ -7,15 +7,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { lessons } from '../src/learn/lessons.js';
 import { foundationLessons } from '../src/learn/lessonsFoundations.js';
 import { advancedLessons } from '../src/learn/lessonsAdvanced.js';
-import { seedDatabase } from '../scripts/seed-learn-db.mjs';
+import { ensureLearnDb, seedDatabase } from '../scripts/seed-learn-db.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LEARN_DB = join(ROOT, 'data', 'learn.db');
+const LEARN_DB = ensureLearnDb();
 const ALL = [...lessons, ...foundationLessons, ...advancedLessons];
 
 const readOnly = ALL.filter((l) => !l.sandbox);

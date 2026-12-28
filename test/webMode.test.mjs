@@ -5,6 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isPublicHost, checkWebConfig, describeWebConfig, distDir, webModeEnabled } from '../server/webMode.js';
 
+// Any folder that exists stands in for the built app: whether this copy has been
+// built is not what these tests are about, and a fresh clone has no dist/.
+process.env.WEB_DIST = import.meta.dirname;
+
 const deps = { countUsers: () => 2, countAdmins: () => 1 };
 
 const publicEnv = (over = {}) => ({

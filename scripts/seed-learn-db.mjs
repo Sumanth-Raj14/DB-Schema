@@ -74,14 +74,33 @@ export function seedDatabase(db) {
   return db;
 }
 
-// CLI entrypoint: (re)create data/learn.db on disk (rollback journal, not WAL —
-// it's opened read-only in production so it must have no -wal/-shm sidecars).
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const DB = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'learn.db');
-  try { fs.unlinkSync(DB); } catch { /* fresh */ }
-  const db = new Database(DB);
+/** Where the server keeps it, unless it is told otherwise. */
+export const LEARN_DB = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'learn.db');
+
+/**
+ * Create the practice database if it is not there. It is not in the repository
+ * (data/ is the user's own files), so a fresh copy has to make it itself.
+ * Written beside its final name and renamed, so two processes starting together
+ * never open a half-filled file. Rollback journal, not WAL: it is opened
+ * read-only, so it must have no -wal/-shm sidecars.
+ */
+export function ensureLearnDb(file = LEARN_DB) {
+  if (fs.existsSync(file)) return file;
+  fs.mkdirSync(dirname(file), { recursive: true });
+  const part = `${file}.${process.pid}`;
+  fs.rmSync(part, { force: true });
+  const db = new Database(part);
   db.pragma('journal_mode = DELETE');
   seedDatabase(db);
+  db.close();
+  try { fs.renameSync(part, file); } catch (e) { fs.rmSync(part, { force: true }); if (!fs.existsSync(file)) throw e; }
+  return file;
+}
+
+// CLI entrypoint: (re)create data/learn.db on disk.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  fs.rmSync(LEARN_DB, { force: true });
+  const db = new Database(ensureLearnDb(), { readonly: true });
   const counts = ['categories', 'customers', 'products', 'orders', 'order_items']
     .map((t) => `${t}=${db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c}`).join(', ');
   db.close();
