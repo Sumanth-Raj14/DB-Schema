@@ -14,22 +14,22 @@ Ids are grouped: `D*` datasources, `P*` already present (regression guards),
 - [x] D1: every database named by DbSchema, DBeaver and Valentina resolves to a catalogue engine the server can dispatch, or appears in a reasoned exclusion list
   CHECK: node scripts/verify-datasource-lists.mjs
   EXPECT: datasource list verification passed
-  EVIDENCE: automatic-evidence=v1; definition-sha256=fb0cb9c76ca7710349606e323a7c3bd053063aa49bb4a5c4cfbeaa960a66fc83; exit=0; EXPECT=matched; output-sha256=7ed22aab3745b8aa3fd8e992886fdc63743e0ab681efcbc3a0b9f4bd4d8279ef; output-bytes=1097; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fb0cb9c76ca7710349606e323a7c3bd053063aa49bb4a5c4cfbeaa960a66fc83; exit=0; EXPECT=matched; output-sha256=4988a214a2af5d6884ef5267ff85e88384bed720dc0225df5193bbf3d6dcf1ef; output-bytes=1097; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] D2: the connection picker and the server dispatcher cannot disagree about any engine
   CHECK: node --test test/engineCatalog.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=fbe8e878d7d070eca9d30bd88c97f188be63eddb3e2cf8424dfba6f92a3588d1; exit=0; EXPECT=matched; output-sha256=c06f1298762266f7ae524b94d2f90a8453f29d9676f77e0d92ce1c2883acf4e9; output-bytes=1063; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=fbe8e878d7d070eca9d30bd88c97f188be63eddb3e2cf8424dfba6f92a3588d1; exit=0; EXPECT=matched; output-sha256=b118602c1ae587c408c210a787701f668001d5a6bf0d4104a96a980acfb5ee55; output-bytes=1063; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] D3: every engine advertised as a one-click JDBC download has a jar that is actually reachable on Maven Central
   CHECK: node scripts/verify-drivers.mjs
   EXPECT: VERIFY DRIVERS OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=84ef9c730b21a64d92f0a687a50bd81a07ca69d565349508e84d5535d1dbe413; exit=0; EXPECT=matched; output-sha256=56c6c90790f53331028f152abd00e066c97ff022134e6e87aca7bbb5cdd053eb; output-bytes=586; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=84ef9c730b21a64d92f0a687a50bd81a07ca69d565349508e84d5535d1dbe413; exit=0; EXPECT=matched; output-sha256=d8f5f3c7d3ee92f9c4c093aa6f716390e232ada2e68310f7388f0bdddf115ac7; output-bytes=599; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] D4: every engine the picker offers is reachable in a group, with a chip, and declares its support tier
   CHECK: node --test test/engineCoverage.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=4a11cd2102cab67bd6d49a309eb3a1d556d15e7b1b741dac3a4b1e2fcf03ac33; exit=0; EXPECT=matched; output-sha256=cc089852d108bd1fc2a6eb17ecb4b778f193abfae512a9f9af130e32546c08ac; output-bytes=422; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=4a11cd2102cab67bd6d49a309eb3a1d556d15e7b1b741dac3a4b1e2fcf03ac33; exit=0; EXPECT=matched; output-sha256=4eccbeb83a1132a44814db1a97af8be497f29cd6bdfe6ca63b7c58e95edc241b; output-bytes=422; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Already present — regression guards
 
@@ -105,119 +105,119 @@ wrong six times out of twenty-five.
 - [x] P14: the whole suite stays green — lint, node tests, component tests, production build
   CHECK: node scripts/verify-build-gate.mjs
   EXPECT: BUILD GATE OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=67065d6b14dc944709527b7b54fe64e1ab5856c50f4a274227bb20c7489f9a75; exit=0; EXPECT=matched; output-sha256=0b2e831a16cfb1f968f50ae505cf73ea1ef13123fa91be34f3736e85a12c6bc3; output-bytes=414; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=67065d6b14dc944709527b7b54fe64e1ab5856c50f4a274227bb20c7489f9a75; exit=0; EXPECT=matched; output-sha256=fd5ee0ddf6b31d2be44a475ac95728bc741442f244016f3427b318b975770e86; output-bytes=431; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] F1: every row of the owner's vendor feature list is accounted for — implemented with named evidence, or tracked as a gate, a decision, an abandonment or a reasoned exclusion
   CHECK: node scripts/verify-feature-coverage.mjs
   EXPECT: feature coverage verification passed
-  EVIDENCE: automatic-evidence=v1; definition-sha256=cc29d2ec76b072286900f3f4cecd0642715c9c9258ac1d6707353c5e1fd2c65c; exit=0; EXPECT=matched; output-sha256=dd63c8b5abd1ad153761fa94cedd4193039c710f874f3f63703b540ddcf067b0; output-bytes=219; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=cc29d2ec76b072286900f3f4cecd0642715c9c9258ac1d6707353c5e1fd2c65c; exit=0; EXPECT=matched; output-sha256=ee5b6e13cb3d6565484ca017268eb563f31db488aba44948e3b5597a801ec50d; output-bytes=219; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## To build
 
 - [x] B1: Valentina "Error Look Up" — explain a vendor error code in plain words, for SQL Server and the other engines we drive
   CHECK: node --test test/errorLookup.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7db7ef6a77b318725aac9d24b6644b798982859aff90ac5442cd24e0cbf30452; exit=0; EXPECT=matched; output-sha256=b0b0055b90cf27cef26bfb4c23dd0a32299411b1a96d959eb30755035a309db6; output-bytes=2337; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7db7ef6a77b318725aac9d24b6644b798982859aff90ac5442cd24e0cbf30452; exit=0; EXPECT=matched; output-sha256=daf5477b66143d856991c82df619516bd71961921dfad2ddd32645513bfde9b8; output-bytes=2331; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B2: Valentina "Errors Console Panel" — one accumulating list of every statement error in the session, separate from per-statement results
   CHECK: node --test test/errorLog.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=6e4ec5b13e3f36ad233e7494fc43ffb85ac6bbc61c1a324fc98fac9a5ab6b692; exit=0; EXPECT=matched; output-sha256=54ce0407e5f1363bd9e3df3a251de0f40cb6195be94cedf0b9a30467b2e99a25; output-bytes=1619; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=6e4ec5b13e3f36ad233e7494fc43ffb85ac6bbc61c1a324fc98fac9a5ab6b692; exit=0; EXPECT=matched; output-sha256=72cbfb7ab1b3265513808aa61181799b063bc0dffdaedec1c3e8663ca4a356d2; output-bytes=1621; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B3: database-specific cell editors — SQL Server RowVersion, DateTimeOffset, SmallDateTime, UniqueIdentifier, VarBinary, Image; PostgreSQL arrays, Enum and Geometry
   CHECK: node --test test/cellTypes.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=866fd96e4b8bc85cd0234c6d54538d58d155a7f6475aa62af8545a2151992b7f; exit=0; EXPECT=matched; output-sha256=899d83165dd4c77ae0be0070d0ec10699f7291782debaf13f7df1bf1510f5428; output-bytes=1756; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=866fd96e4b8bc85cd0234c6d54538d58d155a7f6475aa62af8545a2151992b7f; exit=0; EXPECT=matched; output-sha256=fbfb0d23db0f0d92956ca533cbf7c4c2962e74d37516cd7a9aac4d26432f8418; output-bytes=1752; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B4: MySQL Workbench `.mwb` diagram import
   CHECK: node --test test/fromMwb.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=8c45854b7a7171ebcea61dbab8ebf6fa6a7c0e93011c36d5bf6e883efd1a4289; exit=0; EXPECT=matched; output-sha256=90c5d4cdee69479818db2322a84a01bd9feafd760644c1a9f80520f3987baeaa; output-bytes=1160; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=8c45854b7a7171ebcea61dbab8ebf6fa6a7c0e93011c36d5bf6e883efd1a4289; exit=0; EXPECT=matched; output-sha256=b36b1ac0ff14e83693e68aa6e28c9fe2316b4e0c99c9e0849e3a9719a7fbcafb; output-bytes=1159; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B5: virtual links reach the query editor, data editor and autocompletion, not only the ERD
   CHECK: node --test test/virtualLinks.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=566bf64e3c67b5c0c39f4545eedb5da86fa82f9256b1ae565c70715f5c0cdddf; exit=0; EXPECT=matched; output-sha256=bce7130e30da740bd8f6027ef52ae05b4f0ac8dbe47f7ae78307b0cbb2c41198; output-bytes=1070; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=566bf64e3c67b5c0c39f4545eedb5da86fa82f9256b1ae565c70715f5c0cdddf; exit=0; EXPECT=matched; output-sha256=5b917f081a1a10eda5c207508801e9f0cf23227276102b05853b97bfd04d9b29; output-bytes=1065; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B6: data transfer reads in pages, so a table larger than the current read cap can actually be moved rather than copied partially with a warning
   CHECK: node --test test/bulkScope.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=8869ea550e9cb1a750221a3f8312e30ee5af80fe63b9eaaccfd6414483fcf0fa; exit=0; EXPECT=matched; output-sha256=9572a244b9fdc027a62f6cc5d056fd2fd63723e2040fdec49d1c990224b83ded; output-bytes=1744; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=8869ea550e9cb1a750221a3f8312e30ee5af80fe63b9eaaccfd6414483fcf0fa; exit=0; EXPECT=matched; output-sha256=531ed7c1f66b038732c3337c822272defdfbeb075aecf97efb81c68ee86b17a3; output-bytes=1738; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B7: keyboard shortcut SETS with conflict warnings (Valentina "Keyboard Shortcuts Sets / Warnings")
   CHECK: node --test test/keymapSets.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=cb663569548349a06bc1282f62973e396be860ef9fa9f150f2d9b95df85db1aa; exit=0; EXPECT=matched; output-sha256=b68f186f8701978e30ff8fa68b8057f18572550252ba26e3cffe35135f7d763f; output-bytes=977; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=cb663569548349a06bc1282f62973e396be860ef9fa9f150f2d9b95df85db1aa; exit=0; EXPECT=matched; output-sha256=d4e4529f80c82af43250f04b9c8ada823605fb68eb0dcdbbc9dd68e859ad297c; output-bytes=976; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B8: SQL editor — "execute only the selected SQL", find/replace within a selection, and move line/statement commands
   CHECK: node --test test/editorCommands.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=2be3d4f8f0f330c7a263d36b34e3ffbf07444aa471b50ac296e3bcf5298abf9c; output-bytes=3359; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=0858f4f15f47d7bb38b8bb3c546d8ce8f05f632480bb254c1b3b7b61553e1faf; output-bytes=3275; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B9: Valentina Script Editor — a JavaScript editor with autocomplete and code templates, WITHOUT the QProcess shell-out surface
   CHECK: node --test test/scriptRuntime.test.mjs test/scriptTemplates.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=c23f9fad9625f4cefb766d825ef5950c462adbe33b5cdf831dc60ef7cf1d71e2; exit=0; EXPECT=matched; output-sha256=01f5cebd8c570bf244ee2bc37411475c35ccdd19780d6d9a6af9e0a0a8bf7672; output-bytes=2896; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=c23f9fad9625f4cefb766d825ef5950c462adbe33b5cdf831dc60ef7cf1d71e2; exit=0; EXPECT=matched; output-sha256=437e25c1e2901bfb836831fc668da0f5272f619f093fc6b94ff3e33b7af3d44a; output-bytes=2896; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B10: Project Manager — named projects holding datasources, saved reports, scripts and resources
   CHECK: node --test test/projects.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=899ce7e64e71cfb329019ef37c890274494371c431e38a57efb620f9dfe39a0f; exit=0; EXPECT=matched; output-sha256=02105e1b10f254a6b3a51b54a8b03741cc8331a10fe421d9f7cf500e0a0d4296; output-bytes=1112; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=899ce7e64e71cfb329019ef37c890274494371c431e38a57efb620f9dfe39a0f; exit=0; EXPECT=matched; output-sha256=df7c67adcd46d2ae37467e8990edbfaf5efb5e4d341b0efce70cc4c219c34fbf; output-bytes=1112; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B11: report model and renderer — parts (header, detail, footer, last-page footer, multi-part through sections), controls with size, rotation, foreground/background, text and border opacity, justified text and fill-in, conditional styles (=, <, >), parameters, watermark, double-sided labels, and lossless JSON save/load of all of it including each control's position (the position as printed, and a second detail part, are B43)
   CHECK: node --test test/reportModel.test.mjs test/reportRender.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=e97ef3c1eede563ab44d4ab745561ad2032abc097a5b100917b0a867c6a8f07d; exit=0; EXPECT=matched; output-sha256=bc4749016810d6fc0c68bd4e837c53e78e3c0302befc72e443b25e9e1ad744f9; output-bytes=3452; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=e97ef3c1eede563ab44d4ab745561ad2032abc097a5b100917b0a867c6a8f07d; exit=0; EXPECT=matched; output-sha256=9dd5343bdea0386f7f9a87045fa446cb4da104a109b968df59195d08f1e43995; output-bytes=3454; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B43: the rendered report puts every control at its own x/y position, and draws every detail part of a multi-part report, not only the first
   CHECK: node --test --test-name-pattern=B43 test/reportLayout.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=5c94755d6ba8c061965a6d31513565bb336a4e0ce17d8248903cb328716cd69a; exit=0; EXPECT=matched; output-sha256=de6ca36443f51263f0e1fed0b488f405c96d5c784e33b7a50a132fe392f55435; output-bytes=280; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=5c94755d6ba8c061965a6d31513565bb336a4e0ce17d8248903cb328716cd69a; exit=0; EXPECT=matched; output-sha256=430673732b9c5b66c3b78e963b08665c42b0c9888123f5582582f61ce8fb4111; output-bytes=281; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B39: visual report designer — drag and drop controls and fields, part tabs reordered by dragging, convert a control's type from a context menu, multi-select copy/paste/delete of parameters, reachable from the report dialog
   CHECK: node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B39
   EXPECT: /^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=5982881300bce8db108ec491571d2f019ba342e4be066f5e7555623ce726de29; exit=0; EXPECT=matched; output-sha256=74ff117a6c9099b7ecbcc5ada3bc0b949fbe433c52d871f5caf862277920722c; output-bytes=260; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=5982881300bce8db108ec491571d2f019ba342e4be066f5e7555623ce726de29; exit=0; EXPECT=matched; output-sha256=b8c6cb4262ef89294fa533ac08eee1d749bf03538feba1b585c56c97f895621a; output-bytes=260; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B40: report scripts — JavaScript in the sandboxed worker, SQL through the read-only write gate, MongoDB query as JSON or JavaScript, each run logged
   CHECK: node --test test/reportScripts.test.mjs test/scriptRuntime.test.mjs test/readOnlySqlEngines.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B40
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=25c6f22426c39e4969b5113106c08ebffeb59fed42a7329ec2afb5137fd24c13; exit=0; EXPECT=matched; output-sha256=697edce1e50b3ea890374cfaf16c961738ac844dffa7eacc1cb15ee0e7437e08; output-bytes=6309; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=25c6f22426c39e4969b5113106c08ebffeb59fed42a7329ec2afb5137fd24c13; exit=0; EXPECT=matched; output-sha256=ea0210540a9a654ecb3b6bae34aef4039778cb258e8c38ea47dbf6cfcae0e019; output-bytes=6305; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B41: the print log records, with each print from the report dialog and from the designer, the printer chosen in the app's printer picker (the default preselected) and the print options; the browser says plainly why it cannot name a printer (that the desktop list is real and is the printer the job went to is B44)
   CHECK: node --test test/printLog.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B41
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=5bb11a31eb68fbdeee48251b78e64fdfe0428ca517c82ecb5e5b7a36b32ca85b; exit=0; EXPECT=matched; output-sha256=8a9a49d121c2955abb3b7940f988c5424a0ea8dd983a6edfcbcd16fc283453ea; output-bytes=883; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=5bb11a31eb68fbdeee48251b78e64fdfe0428ca517c82ecb5e5b7a36b32ca85b; exit=0; EXPECT=matched; output-sha256=1346cea53e6b7d9b61a890f9f4908aa731b7a403d8e8e5f893b9cff9853d3f10; output-bytes=883; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B44: in the desktop app the logged printer is the printer the job really went to — the picker's list comes from Electron's own printer list over the preload bridge, and the job is sent to the chosen printer instead of being re-chosen, unseen, in the system print dialog
   CHECK: node --test test/printReport.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B44
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=0777d546539c6ce8e6ca7ae2191cd7bc622aef874ad29a2396d0a4928840a983; exit=0; EXPECT=matched; output-sha256=1bfbcb2baa2451847ea4323cf215bf336dfc94cd0f5330a6b2073a7de886764d; output-bytes=642; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=0777d546539c6ce8e6ca7ae2191cd7bc622aef874ad29a2396d0a4928840a983; exit=0; EXPECT=matched; output-sha256=7d9fe4b8572f3d99ea5f410513919e5fe5b285a15ae578196c1088a6794c3825; output-bytes=642; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B42: report profiling — render cost per region counted in draws, and where regions split across pages (region, row and starting page), shown under the designer's preview (the time per region is B45)
   CHECK: node --test test/reportRender.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B42
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=f1c54c5c413d21ed48370f4d54578bc972dd93b5d49d99038047fe46f51f7da8; exit=0; EXPECT=matched; output-sha256=fbb4a37fb9e09506b3e791e36a02b51bead884bf167680716f78a13365a7ddb2; output-bytes=2367; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=f1c54c5c413d21ed48370f4d54578bc972dd93b5d49d99038047fe46f51f7da8; exit=0; EXPECT=matched; output-sha256=67aa062420c2cd937e7856096182524d548291121839e6337da83bf104f27b84; output-bytes=2366; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B45: report profiling measures render time per region — a region that is costlier to draw reports more milliseconds than a cheap one, and the designer shows that measured time
   CHECK: node --test --test-name-pattern=B45 test/reportLayout.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B45
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7dbe14f70b23729866834e4e079e3f733705754f5a33914df730b78c9c0268bf; exit=0; EXPECT=matched; output-sha256=ba2e70d78ed84115d820b44892938a676cf21958766a1bbffe3d2e4cd554733f; output-bytes=461; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7dbe14f70b23729866834e4e079e3f733705754f5a33914df730b78c9c0268bf; exit=0; EXPECT=matched; output-sha256=c7e03b97b69c6ff8fe9db3b7d5c86d58f6fbf59e79c25578515bc333dac7ea80; output-bytes=461; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B46: report objects support JavaScript — a control or part carries its own script or JavaScript expression over fields and parameters, evaluated in the sandboxed worker when the report renders
   CHECK: node --test --test-name-pattern=B46 test/reportScripts.test.mjs test/reportLayout.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B46
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=58cf8cbdffa0844ef5844a16164e5aa9b4acef0f0c0892057ea29b9569c45b5d; exit=0; EXPECT=matched; output-sha256=a1538885d3ccd1901b625ca35c23cf49eb0731638c41947b04f94605f5778de2; output-bytes=960; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=58cf8cbdffa0844ef5844a16164e5aa9b4acef0f0c0892057ea29b9569c45b5d; exit=0; EXPECT=matched; output-sha256=1c50c804e0295873e0e23f282aaf803f8a450c6deff72601646eb207b11add24; output-bytes=961; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B47: a report can be generated from JSON data — a JSON document of rows, pasted or opened from a file, is a report data source alongside JavaScript, SQL and MongoDB
   CHECK: node --test --test-name-pattern=B47 test/reportScripts.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B47
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=1645dc67330683d666aa275256044a6f2c21de35dfc7d28bde928eca0d866bef; exit=0; EXPECT=matched; output-sha256=b6eeca6a9ff2efd51d824e265a28d17dfe2bad015fd6e5889d6a267d5fc28b42; output-bytes=493; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1645dc67330683d666aa275256044a6f2c21de35dfc7d28bde928eca0d866bef; exit=0; EXPECT=matched; output-sha256=b361ae86a210693a75927fe386c075bcb1400dc4a99207caec485d641a46418c; output-bytes=493; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B48: multi-column report layout — detail rows flow into several columns, filled across or down, with column header and column footer regions, while the page header and footer still print
   CHECK: node --test --test-name-pattern=B48 test/reportLayout.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/ReportDesigner.test.jsx -t B48
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed(?: \| \d+ skipped)? \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=99f0080d19798ba3b4fe0df11357ae165665400a1a9ce2061fa00db093399478; exit=0; EXPECT=matched; output-sha256=176a6e2b7b3a8ee220764705a080a509ed40b62d5f8b84f959768ee5956429bf; output-bytes=815; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=99f0080d19798ba3b4fe0df11357ae165665400a1a9ce2061fa00db093399478; exit=0; EXPECT=matched; output-sha256=21847c773c9cc5b4b62c8c61fd3fee189d623b3f738907e2381fe53b6a82f4c5; output-bytes=815; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B12: forms work end to end in a real browser — a form designed by drag and drop, saved and used; every built-in control; subforms; filters; editing a view; JavaScript and Python scripts with own and third-party modules; reports printed from a script; opened from the command line
   CHECK: node scripts/verify-forms.mjs
@@ -227,170 +227,170 @@ wrong six times out of twenty-five.
 - [x] B49: the form document — layouts, multi-control edits, a form generated from a table, and files that round-trip or are cut down to what is known
   CHECK: node --test --test-timeout=30000 --test-name-pattern=B49 test/forms.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=bb46fc179948f1d081c3e4d26ef39574f42e42ffec9b7c63772c0e08cf531881; exit=0; EXPECT=matched; output-sha256=320edc10b8b03b559c59b92568fcd2948adb8454c026ee3ca460094fc775c1fc; output-bytes=403; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=bb46fc179948f1d081c3e4d26ef39574f42e42ffec9b7c63772c0e08cf531881; exit=0; EXPECT=matched; output-sha256=9e5ec1a032605135a07a37ee84f37fd93949db7f0a8b252716ec57c977a33d58; output-bytes=403; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B51: form records — move, edit, add, delete, required fields, bound parameters, subforms by field or parameter, lists, and views edited on SQLite and on a real PostgreSQL
   CHECK: node --test --test-timeout=30000 --test-name-pattern=B51 test/forms.test.mjs && node scripts/verify-form-views.mjs
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^FORM VIEWS OK\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=ce90858888f9749737c945b65b6c62a501a83b36cd2c4b46f2f2f844e480a86f; exit=0; EXPECT=matched; output-sha256=0400e5cfb8f97bd40ae424adb8862112430bc2d2be880d8aae2a285860924cb7; output-bytes=679; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ce90858888f9749737c945b65b6c62a501a83b36cd2c4b46f2f2f844e480a86f; exit=0; EXPECT=matched; output-sha256=c2366b25bb0540399dbdde5d65beff8c1f9342d6bc8e2abfd4641612eacbeb8e; output-bytes=680; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B52: form scripts — change records and controls, pass values, stop a save, name the line of an error, are stopped when stuck, stay in their sandbox; completion and templates
   CHECK: node --test --test-timeout=30000 --test-name-pattern=B52 test/forms.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=a40c5d4d1b87d5612f6841289516ead4f4904fa374b9af437df63e97d2169b57; exit=0; EXPECT=matched; output-sha256=86df1ba761ba4600356eeb1f9decdd63efe3c6aee48afd8b2e51a4e84e5b3e0f; output-bytes=637; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a40c5d4d1b87d5612f6841289516ead4f4904fa374b9af437df63e97d2169b57; exit=0; EXPECT=matched; output-sha256=9d35f36c043aa36e43fe3b42ba588256f1efe151cf420da02ef6920d539671a7; output-bytes=637; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B53: where forms live — local projects, projects shared on the server without overwriting newer work, start-up scripts, windows that do not block, and an address with parameters
   CHECK: node --test --test-timeout=30000 --test-name-pattern=B53 test/forms.test.mjs && node node_modules/vitest/vitest.mjs run test/ui/Forms.test.jsx
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^\s*Tests\s+\d+ passed \(\d+\)\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=1d33a825840054383c5f2d819b1963bc6732d2015e6f7c3b078f1cfcf0ee04c4; exit=0; EXPECT=matched; output-sha256=21b3942d2c8d450fd74ca24bd41a0a58ce2394c802afc9d02861c6c17531a5a0; output-bytes=620; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1d33a825840054383c5f2d819b1963bc6732d2015e6f7c3b078f1cfcf0ee04c4; exit=0; EXPECT=matched; output-sha256=dcbdce53ae9491d6e8a2c46ab18ba096eece93d474d04c85191e1448f74ef736; output-bytes=624; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B54: reports from form scripts — made in code with their own data, printed with checked options
   CHECK: node --test --test-timeout=30000 --test-name-pattern=B54 test/forms.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=728dd99ab94774dc6547ecadacb25823425466f7e8372df78b6ce74941262d60; exit=0; EXPECT=matched; output-sha256=5eaad61f3f43c8b35138dbcbf0a6d9e43b84880f1999941d6e3fc449677e4d54; output-bytes=224; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=728dd99ab94774dc6547ecadacb25823425466f7e8372df78b6ce74941262d60; exit=0; EXPECT=matched; output-sha256=365e0d916c00b8d4d21a9bcda4f1177f7306784832ed8f54b7fd0a5c589d9c66; output-bytes=224; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B55: programs from form scripts, desktop app only — asked about with the exact command, started without a shell, both ways of input and output; PowerShell, Python, Node and bash run for real
   CHECK: node --test --test-timeout=30000 --test-name-pattern=B55 test/forms.test.mjs && node node_modules/electron/cli.js scripts/verify-form-programs.mjs
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^FORM PROGRAMS OK\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=89dd3eb9ecedc9ba6ef226e55258fd559d229e2e049a4029abe8463f999681a4; exit=0; EXPECT=matched; output-sha256=56a7f9a5e966acb983753caee0779a7c3362b061c85023d67115174fd23bed10; output-bytes=414; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=89dd3eb9ecedc9ba6ef226e55258fd559d229e2e049a4029abe8463f999681a4; exit=0; EXPECT=matched; output-sha256=be3c6261f6410ac3579b76e61d0d130b9dbaaf38b9ece498ca69119241e3de56; output-bytes=416; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B56: the built app, not the dev server — behind sign-in as the network mode serves it, and from file:// under the desktop policy — starts in German and runs a JavaScript and a Python form with no console error other than the blocked web font
   CHECK: node node_modules/electron/cli.js scripts/verify-production.mjs
   EXPECT: /^PRODUCTION OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=1045bb8225f7b3ff2386e5945a86b0ccfb94071cc693c0002bdfa5477b8dec01; exit=0; EXPECT=matched; output-sha256=ec754e0ac55454082d20425db8d704e3632d17da2b35503f93b2833488a74086; output-bytes=463; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1045bb8225f7b3ff2386e5945a86b0ccfb94071cc693c0002bdfa5477b8dec01; exit=0; EXPECT=matched; output-sha256=c258b36b103187809cf8ef224c9233b99826c38dd43230c415e4d58b9e19eea7; output-bytes=463; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 
 - [x] B14: SQL search results are navigable — open a hit in the schema tree, browse hits by object and by path, and build the search filter visually
   CHECK: node --test test/searchResults.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=87f4532ebefd81c106e82efcfc2c2c509886a5e3af95ad2be47972a07bf76554; exit=0; EXPECT=matched; output-sha256=d8732d77643f47bee0d6c54afab94ffd775b8b91f4ab1d99adf6550cee9bdba5; output-bytes=878; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=87f4532ebefd81c106e82efcfc2c2c509886a5e3af95ad2be47972a07bf76554; exit=0; EXPECT=matched; output-sha256=2bc1b9e7109ab383aab6827e3012cb6c6aa9779852b74a7132b44b7ef05018d7; output-bytes=880; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B15: preferences — a feedback entry in Help, toggling the bundled examples, and showing default SSL key paths in the connect dialog
   CHECK: node --test test/appPrefs.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=783aa6c440ca62632cc76cb7e5393f1e79916890dfb1d922e53f3e4e85987e0b; exit=0; EXPECT=matched; output-sha256=4062499219dda5d4acd025c3d6f35c98cb8a956908b820487a9df47063203248; output-bytes=832; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=783aa6c440ca62632cc76cb7e5393f1e79916890dfb1d922e53f3e4e85987e0b; exit=0; EXPECT=matched; output-sha256=4a05e038f68d3780cb897884fc9b42b0d997fcc88b2a30f66a7525349aad6747; output-bytes=834; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B16: snippets can be associated with specific databases, and the picker says how many are hidden by the current filter
   CHECK: node --test test/snippetScoping.test.mjs test/snippets.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=25d9b13469b76a68f1911da030511f4b7b5239d4953941d8afdb13db7fa9af87; exit=0; EXPECT=matched; output-sha256=f693a5b017eb6465170144cc8902dfddfc3abb6f2a16976031f6bc35200ebfbf; output-bytes=3357; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=25d9b13469b76a68f1911da030511f4b7b5239d4953941d8afdb13db7fa9af87; exit=0; EXPECT=matched; output-sha256=907070dd7831f73d5aacb596dab444e130a185c40181c6c1628b4f2a23326481; output-bytes=3399; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B17: a workspace also captures bookmarks, recent databases, recent queries and snippets
   CHECK: node --test test/workspaces.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=c4bb08270cf44aa4b657f44500b546c29ee4581999f3689344510cfc148c9d28; exit=0; EXPECT=matched; output-sha256=1c0a3cd8c2dec981dcbe0590927d5efb972b74ccaaf4ea1eeee35205eb8a662c; output-bytes=1076; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=c4bb08270cf44aa4b657f44500b546c29ee4581999f3689344510cfc148c9d28; exit=0; EXPECT=matched; output-sha256=11bcfe1446c4e846314a12721739a0c6d81bf00a7bed7b0178ddb754f1453840; output-bytes=1079; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B18: view the server's own log for PostgreSQL and MySQL, read-only, naming the grant needed when permission is refused
   CHECK: node --test test/serverLogs.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=143f81c6ddf76f8afc2d15af20dfc717600921590f54a06cbba65a165b16b731; exit=0; EXPECT=matched; output-sha256=12194bf0a07a5ee7506b8b2fdae553d171873805e26ec8b5da0f3afe3389e652; output-bytes=503; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=143f81c6ddf76f8afc2d15af20dfc717600921590f54a06cbba65a165b16b731; exit=0; EXPECT=matched; output-sha256=c99087657c9674368350860a9158592b348d92a38957849f6b894a23d8fe8edc; output-bytes=504; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B19: dialect quirks — filter out MySQL's DELIMITER command, and recognise the MariaDB-only keywords
   CHECK: node --test test/dialectQuirks.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=c0b2482b9760a27e2ef98c2d32fc3ea0cacce260a58dc14c91bfb6046f6af082; exit=0; EXPECT=matched; output-sha256=73a481514c49a053b32add5740b6d0fb02b4b2ffb07b255f1c34b93fa6029270; output-bytes=1148; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=c0b2482b9760a27e2ef98c2d32fc3ea0cacce260a58dc14c91bfb6046f6af082; exit=0; EXPECT=matched; output-sha256=187377c9fd007c9009c7a623811f5734009d70fd35d330ec4ac8e4b1f990f1de; output-bytes=1149; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B20: MongoDB command templates (basic, aggregation, query and write), searchable and reachable from the Mongo tools modal
   CHECK: node --test test/mongoTemplates.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=102cbb8eb2aeb3f7cd09d79dd94ce412546230b5f186aa6c090ad0667b4a1028; exit=0; EXPECT=matched; output-sha256=9b3c52054ae8f6de084e6aea1ef5ebbc4d8782b05ba9f15ea5e632b90096149f; output-bytes=1317; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=102cbb8eb2aeb3f7cd09d79dd94ce412546230b5f186aa6c090ad0667b4a1028; exit=0; EXPECT=matched; output-sha256=8980ad371fea988cbf7f4571aee4c046a50c1887f277a414e88fa710aeb99af8; output-bytes=1314; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B21: PostgreSQL schema objects beyond tables — notification channels, domains, user-defined types, function category, generated columns, and readable function arguments in a DROP confirmation
   CHECK: node --test test/pgObjects.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=3139c236fbb35a95ecd5caa6c6bdaf2040c4e0175f431fdc910e4a81dc3bfe7d; exit=0; EXPECT=matched; output-sha256=ddb9711f8993fd3954676742cf754e9e9f4c5754d4d0e4ae4ab7d8d4c7588b7a; output-bytes=1563; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=3139c236fbb35a95ecd5caa6c6bdaf2040c4e0175f431fdc910e4a81dc3bfe7d; exit=0; EXPECT=matched; output-sha256=e3c2d45c15c87066dffec82c021cc154e40c6e46c8936ede3fc4b6ad7f295b97; output-bytes=1560; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B22: edit the result of a VIEW where the engine allows it
   CHECK: node --test test/updatableView.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=489f9eae0c586902a64b5d7403ccea2ddea4dbe6883bd6027c3ffd44c901fd5e; exit=0; EXPECT=matched; output-sha256=88c68034de4fe12260678f28c255fb812389b9f27cb68cce79b185cf65893164; output-bytes=2058; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=489f9eae0c586902a64b5d7403ccea2ddea4dbe6883bd6027c3ffd44c901fd5e; exit=0; EXPECT=matched; output-sha256=c8c3cea9b95f9e2436d5bbf5f15a9e3876f442f96d7f14f45d354c962a9f1a91; output-bytes=2055; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B23: autocomplete resolves table aliases, so "o." offers the columns of the table o refers to
   CHECK: node --test test/sqlAliases.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=09a455b3310150d2c3df7a6a2f92fc5ea8876d687c80baedfcd5547e32a79dd3; exit=0; EXPECT=matched; output-sha256=4204467876d57e36ad4a1e601fa86fe52587d6daddb0bee0ceaf9dd782c2c487; output-bytes=1000; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=09a455b3310150d2c3df7a6a2f92fc5ea8876d687c80baedfcd5547e32a79dd3; exit=0; EXPECT=matched; output-sha256=3253cc6a2542565d04a2d94afbdf2e259a2cbdd86439d7ad800f77529074d66d; output-bytes=1000; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B24: the editor reacts to the session — refresh the schema after DDL runs, and offer a default-schema menu per engine
   CHECK: node --test test/editorCommands.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=d7111181448e83f6d7a79408f250edf578cbc722194b17f1201159392f4cf310; output-bytes=3363; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=7ea7e9dfc8aad99415ad9a24ca16631535e4df7bed946cf327cbeae300b65eb3; output-bytes=3273; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B25: drag several schema objects from the tree into the SQL editor, which inserts a join-aware SELECT rather than bare names
   CHECK: node --test test/objectDrag.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=e3dee98dc99bd880c7b6057f923368645003b2128b504039d3ed98a0fb1732bf; exit=0; EXPECT=matched; output-sha256=0278d131500665a864a97cad90931e5cad024af437685eb2610648b1ec517769; output-bytes=1466; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=e3dee98dc99bd880c7b6057f923368645003b2128b504039d3ed98a0fb1732bf; exit=0; EXPECT=matched; output-sha256=247e008919bd732682f7579a4af1e9af953922b619b88002b6f6e5f0f369fa0c; output-bytes=1468; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B26: editor conveniences — Excel export with images, quote and escape clean-up, a visual format bar, and value-list highlighting
   CHECK: node --test test/editorCommands.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=c48bda6a3905d2da6f68b6f6c15e6eb8d869f0cf04e340f7f8836c9a7c8482dc; output-bytes=3358; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=22402a7d3fa3085dde1cbce662103ec87ed074ec9ffeba80255c419387af11ec; output-bytes=3273; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B27: warn when an INSERT's column list and value list are different lengths
   CHECK: node --test test/insertArity.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7e9a869a3b798251163316764dd10cdb0b0962d329d2125afdc4e5eedcaeab85; exit=0; EXPECT=matched; output-sha256=d8f75bd10c6714279165708eabf3ede2780d56940ae1e252596a1b9c41d1e550; output-bytes=759; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7e9a869a3b798251163316764dd10cdb0b0962d329d2125afdc4e5eedcaeab85; exit=0; EXPECT=matched; output-sha256=d267fd6d5f66aaeb0e46d89df8f30eed324a72d78be6fd3827ebe10a918e9b70; output-bytes=761; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B28: set one value across all rows, or across the filtered rows
   CHECK: node --test test/bulkScope.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=8869ea550e9cb1a750221a3f8312e30ee5af80fe63b9eaaccfd6414483fcf0fa; exit=0; EXPECT=matched; output-sha256=42716715e572d1cb448ca613bdd71e92834af4894d589ef19c5afdd513b0aadd; output-bytes=1741; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=8869ea550e9cb1a750221a3f8312e30ee5af80fe63b9eaaccfd6414483fcf0fa; exit=0; EXPECT=matched; output-sha256=68f441b7baa17c5975fa3eb7a304c97f8c7bfc0d5004d5c86d64d436c7b47cb1; output-bytes=1740; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B29: export the visible grid rows to HTML and to SQL
   CHECK: node --test test/rowExportHtmlSql.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=608b456a513e8db4adb1b9aae9403badde29004a82d158b9d6927e6644f03759; exit=0; EXPECT=matched; output-sha256=39b623c5a12f6f437a9a5a3102bb449eb606778ec359644a97865c40e68e5573; output-bytes=1063; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=608b456a513e8db4adb1b9aae9403badde29004a82d158b9d6927e6644f03759; exit=0; EXPECT=matched; output-sha256=08a213ca67cc1bb76a3d4f3f1bbe6834b28a87c02eaa3088c3e44b40bf90efec; output-bytes=1063; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B30: duplicate a saved query, and generate a query against a temporary or in-memory table
   CHECK: node --test test/tempTableSql.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7086cc0367e2b3eae1773a2c27fc381c6fb2d861a318f0cb936c812b954a0c49; exit=0; EXPECT=matched; output-sha256=830b1ad9a66dff6c9f0855f2b096f25b83ef75282cb62956a796c3fae95b5f16; output-bytes=1373; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7086cc0367e2b3eae1773a2c27fc381c6fb2d861a318f0cb936c812b954a0c49; exit=0; EXPECT=matched; output-sha256=0504a2774d833ee4e1a6b456fdd84287089666c2fb4c590a9ce759b7af62765e; output-bytes=1375; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B31: diagram print settings — paper size, orientation, scale-to-fit and a link-count property
   CHECK: node --test test/diagramPrint.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=63dd03a1bf97c91ec88542f5acbcd5f277acf3e90929f5d5c6991cd46001a493; exit=0; EXPECT=matched; output-sha256=1dac9365c366a1bf9ad0cea275415f93221033f022630047a23b73df19061f4b; output-bytes=824; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=63dd03a1bf97c91ec88542f5acbcd5f277acf3e90929f5d5c6991cd46001a493; exit=0; EXPECT=matched; output-sha256=8a5ff99f425b461b425b59ff8ae8accdc007d9fcebbac8131c74784e57f942c9; output-bytes=819; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B32: export a report to PostScript and to OpenDocument Text
   CHECK: node --test test/reportExportFormats.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=555cf55aa384a855e59da6b880893cda6c2b846c0a1caa87c9e298d129df82aa; exit=0; EXPECT=matched; output-sha256=4ba5ea95debd2a9f38bfe5619276278f54140c5215739621e85b85d1d86b4263; output-bytes=630; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=555cf55aa384a855e59da6b880893cda6c2b846c0a1caa87c9e298d129df82aa; exit=0; EXPECT=matched; output-sha256=ef15a20080e807ddd3aa2047c436851f9db808beb7e2ef5da63a2fd1775d943e; output-bytes=628; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B33: dollar-quoted string literals are highlighted in the editor and masked by the inspector
   CHECK: node --test test/dollarQuoting.test.mjs test/editorDialect.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=639534ae2bb304c364479b531a3aa429855aabeb5cba4603f357f643d6d7a07f; exit=0; EXPECT=matched; output-sha256=958f83748b4a22d437d428957b2fa3099f6ac7c9290aef619815aa0ed8f72f17; output-bytes=1107; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=639534ae2bb304c364479b531a3aa429855aabeb5cba4603f357f643d6d7a07f; exit=0; EXPECT=matched; output-sha256=f74890d89169fba1022a0184601b0f24ee4538d9814c20fdf5bd0a51dc2c8d35; output-bytes=1106; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B34: the Mongo collection editor remembers the view mode (list or columns) it was last left in
   CHECK: node --test test/keymapSets.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=cb663569548349a06bc1282f62973e396be860ef9fa9f150f2d9b95df85db1aa; exit=0; EXPECT=matched; output-sha256=87ecaa6bb38f4e0610467a60d3d7ab55ba182dbc8fe408a3d53538f88b4ad913; output-bytes=977; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=cb663569548349a06bc1282f62973e396be860ef9fa9f150f2d9b95df85db1aa; exit=0; EXPECT=matched; output-sha256=581c4ccdcb053f37dccb55c9c0e244cb4b2d84d11fd9897a47f521578fff7f9f; output-bytes=976; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B35: the remaining autocomplete refinements — regex-style matching, suggestions for SET inside an INSERT, and lower-priority keyword suggestions ranked below real identifiers
   CHECK: node --test test/editorCommands.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=262bb54f9a8a49b4109207c92997b4496021eeb81a8a7c5be3b3d518a7111661; output-bytes=3358; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=73ba96eef0c922ae8717b864d8018f54f8d9dbe598ae8b8feaa4d503c5b474be; exit=0; EXPECT=matched; output-sha256=c12100034137b000213a7b8dddf6e830e4db341706affb271f86e0507ff710bf; output-bytes=3277; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B36: a default font can be chosen for the diagram and is used by the SVG and PDF export
   CHECK: node --test test/diagramFont.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=633920a4901ca1bded5d907d7be27732118ee3954f0399ec746b1d097c8583bc; exit=0; EXPECT=matched; output-sha256=5d31fd530c884b1b68877c3fe3f0dc8a7be5669ddc921f3969ec51312825347a; output-bytes=525; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=633920a4901ca1bded5d907d7be27732118ee3954f0399ec746b1d097c8583bc; exit=0; EXPECT=matched; output-sha256=b448bcb6c172a9a8ceea0035ffd4d50908a98517cc164daa7b4c3c1783742617; output-bytes=528; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B37: the ER diagram is a drop target too, so dragged tables are added to the canvas
   CHECK: node --test test/objectDrag.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=e3dee98dc99bd880c7b6057f923368645003b2128b504039d3ed98a0fb1732bf; exit=0; EXPECT=matched; output-sha256=21f9404106ad815ac14bdcc69b4aef212d111395a0a9f3922c0b9e2d83016b14; output-bytes=1465; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=e3dee98dc99bd880c7b6057f923368645003b2128b504039d3ed98a0fb1732bf; exit=0; EXPECT=matched; output-sha256=eab66c49d716adf7101e8a5a02fe123c8f1c0e3f02944b5305f69ddc806702d9; output-bytes=1468; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] B38: virtual links are offered by SQL autocompletion, as real foreign keys are
   CHECK: node --test test/virtualLinks.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=566bf64e3c67b5c0c39f4545eedb5da86fa82f9256b1ae565c70715f5c0cdddf; exit=0; EXPECT=matched; output-sha256=43b6c67fe5d47fa4eedaea16f36fe54540f7a4931715e6b8be0f1efed352d2f6; output-bytes=1066; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=566bf64e3c67b5c0c39f4545eedb5da86fa82f9256b1ae565c70715f5c0cdddf; exit=0; EXPECT=matched; output-sha256=720db2e900a9e90c55a2afb0531f41d74146134ac4eea9c077b42beb2a4bba1d; output-bytes=1068; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Needs an owner decision before it can be built honestly
 
 - [x] X5: a server-side dump store, so dumps can be listed, filtered and restored without the user tracking files themselves
   CHECK: node --test test/dumpStore.test.mjs && npx vitest run test/ui/RestoreModal.test.jsx
   EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+1 passed/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=b5f36f8307c61ea03166c09a8dfac7eca482866307b32baf1bdc2c2cb5f9563a; exit=0; EXPECT=matched; output-sha256=37d990e8a95b2643596f79b97e1017847526ae8cc597772eeda19bb83513e0f1; output-bytes=652; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b5f36f8307c61ea03166c09a8dfac7eca482866307b32baf1bdc2c2cb5f9563a; exit=0; EXPECT=matched; output-sha256=6ae7483116a948349ef334bd50328b0e9547e124558684e48853a6bb8bf399e5; output-bytes=653; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] X6: Python report scripts, with built-in, custom and third-party modules, run in the browser sandbox (Pyodide) and never on the server
   CHECK: node scripts/verify-python.mjs
@@ -400,22 +400,22 @@ wrong six times out of twenty-five.
 - [x] X1: the interface in French, German, Italian, Japanese, Korean, Polish, Russian, Spanish and Ukrainian — text written in the interface components is translated with its values kept, and in a real browser every tab opens in each language without overlaps and none was saved or sent to the server in the 144-screen sweep (the user guide, lessons, starter model, AI replies and messages from the server and databases stay in English)
   CHECK: node --test --test-name-pattern=X1 test/i18n.test.mjs && node node_modules/vitest/vitest.mjs run --config vitest.pseudo.config.js && echo TEXT SWEEP OK && node scripts/verify-sync-languages.mjs
   EXPECT: /^(?=[\s\S]*^\W*fail 0\s*$)(?=[\s\S]*^TEXT SWEEP OK\s*$)(?=[\s\S]*^SYNC AND LANGUAGES OK\s*$)/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=08ff6e2563c6fcc1d51fca0c09aa4d58c9df18905d8615677850e0a927069f6b; exit=0; EXPECT=matched; output-sha256=5bca121d2827ff6562a850f30db2043b35c825ae83368277f21e0220acf87bb9; output-bytes=2114; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=08ff6e2563c6fcc1d51fca0c09aa4d58c9df18905d8615677850e0a927069f6b; exit=0; EXPECT=matched; output-sha256=f589f3b3012c2458ad7822cf71de052e93f0d153b823e99bdd1308a6bdccbea6; output-bytes=2121; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] X2: SQLCipher encrypt / decrypt / rekey for SQLite databases
   CHECK: node --test test/sqliteCipher.test.mjs && npx vitest run test/ui/EncryptionModal.test.jsx
   EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+2 passed/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=a4c698d4e20fbaf98881404556213429da184ee5d88f729c820e0bf2645ebb55; exit=0; EXPECT=matched; output-sha256=fdfe36b675b505d5231a8db55ad330369f2b6345f0eb84ad34e20dc02feb7e5b; output-bytes=790; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a4c698d4e20fbaf98881404556213429da184ee5d88f729c820e0bf2645ebb55; exit=0; EXPECT=matched; output-sha256=ab52c822941361265c05b0f3371e0a6fbd5e96729dc271aa4ee85128836fb8cb; output-bytes=792; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] X3: Bonjour / mDNS discovery of database servers on the local network
   CHECK: node --test test/discovery.test.mjs && npx vitest run test/ui/DiscoveryModal.test.jsx
   EXPECT: /^\W*fail 0\s*$[\s\S]*Tests\s+2 passed/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7af9c567c781e5fe812904c6136a6d3ddd210a33ffa77ff2c2448be88b1bbe20; exit=0; EXPECT=matched; output-sha256=6ed080fbde98709e72dc03df7c04fba452996a046441ae8c2b0b2aa2db12e325; output-bytes=713; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7af9c567c781e5fe812904c6136a6d3ddd210a33ffa77ff2c2448be88b1bbe20; exit=0; EXPECT=matched; output-sha256=f4115715fdf38c516dbff74444f2ddf27f61ae282613083a6561b3dc4f778248; output-bytes=976; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] X4: synchronise bookmarks and snippets through Google Drive or Dropbox
   CHECK: node --test test/cloudSync.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=1ef9af5bc954f0899cb36ea0aba352374a9b57f2ec3eef693af8040885c10574; exit=0; EXPECT=matched; output-sha256=79d7cec39877c70a2a9a2634951a2176d299603b0b76f6deef933c5069234ad0; output-bytes=722; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1ef9af5bc954f0899cb36ea0aba352374a9b57f2ec3eef693af8040885c10574; exit=0; EXPECT=matched; output-sha256=199b9b24699aa9fd0e93bbd77f177dd4de90453cfbb3813b728528a10058838c; output-bytes=721; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Time-series databases
 
@@ -423,45 +423,45 @@ Live gates (T1-T5) need the real servers: scripts/verify-timeseries.mjs takes th
 addresses from PLC_TS_* variables and fails when one is missing, so a green result
 can never come from a server that was not there.
 
-- [ ] T1: QuestDB connects, lists tables with their time column, partitioning and retention, pages the data grid newest first with nanoseconds intact, exports, explains and cancels
+- [x] T1: QuestDB connects, lists tables with their time column, partitioning and retention, pages the data grid newest first with nanoseconds intact, exports, explains and cancels
   CHECK: node scripts/verify-timeseries.mjs questdb
   EXPECT: /^questdb: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1fec3adfb4b4ad20b5753873729fa065bde5466695b3899d643b1b851289cc7c; exit=0; EXPECT=matched; output-sha256=391cd3ab508d2fe2c0a5faddc34de49d85caef53052174ec4a9b1e8d91ef5387; output-bytes=30; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T2: A read-only connection is refused writes on servers that speak the PostgreSQL protocol but ignore its read-only setting, and GreptimeDB lists its tables with time index and tags
+- [x] T2: A read-only connection is refused writes on servers that speak the PostgreSQL protocol but ignore its read-only setting, and GreptimeDB lists its tables with time index and tags
   CHECK: node scripts/verify-timeseries.mjs greptimedb
   EXPECT: /^greptimedb: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7ae8ca0bdb39d8c34e67f2abe41cf745eb1dc07d1e9fafef8456dfb8016e1926; exit=0; EXPECT=matched; output-sha256=f362b812b784a3a330b94da743077ea6daa8ee03d96719c744b9be9464d21ac5; output-bytes=33; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T3: TimescaleDB shows hypertables with chunks, compression, retention and continuous aggregates, hides its chunk tables, and edits a row whose time has microseconds
+- [x] T3: TimescaleDB shows hypertables with chunks, compression, retention and continuous aggregates, hides its chunk tables, and edits a row whose time has microseconds
   CHECK: node scripts/verify-timeseries.mjs timescaledb
   EXPECT: /^timescaledb: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=87bbaf3ef02482050fed39d1a389d9c31ed00367d89f8879ff6d518212165158; exit=0; EXPECT=matched; output-sha256=a32e063755200f7e4c3924909bb804c1fcbd74c8e5c5b795b08d89eb3fb73335; output-bytes=34; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T4: InfluxDB 1.x, 2.x and 3.x connect with their own sign-in, list measurements, tags and fields, fill the data grid, run InfluxQL, Flux and SQL, and refuse writes when read-only
+- [x] T4: InfluxDB 1.x, 2.x and 3.x connect with their own sign-in, list measurements, tags and fields, fill the data grid, run InfluxQL, Flux and SQL, and refuse writes when read-only
   CHECK: node scripts/verify-timeseries.mjs influxdb
   EXPECT: /^influxdb: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=3d93e95e0bf716ab241344589831b1d799af8f880d15d554e979371ae9be7d25; exit=0; EXPECT=matched; output-sha256=98062c5d4bb5a72a7dc9f1082a46041023e437201556a7037574476f17868f86; output-bytes=31; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T5: Prometheus and VictoriaMetrics connect, list metrics with their labels, fill the data grid with raw samples and run PromQL
+- [x] T5: Prometheus and VictoriaMetrics connect, list metrics with their labels, fill the data grid with raw samples and run PromQL
   CHECK: node scripts/verify-timeseries.mjs prometheus
   EXPECT: /^prometheus: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ab4daeb983407190fbaca27b21aa0ae3487d73967b349acdef4c69b2fe68aa78; exit=0; EXPECT=matched; output-sha256=176be445dce9f141498ad0c2642dbd9cebf9c8089b8814a9d6a4f5f7cfb644a3; output-bytes=33; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T6: The time-series drivers, including OpenTSDB and Graphite, pass their tests against recorded and stand-in answers without any server
+- [x] T6: The time-series drivers, including OpenTSDB and Graphite, pass their tests against recorded and stand-in answers without any server
   CHECK: node --test test/timeseries.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=70ac3bc96f79cb479749265ccef2f840bc640ada144b5cae46f577dc1e0a878f; exit=0; EXPECT=matched; output-sha256=3f4b35cb06d869f7db86d21f59a9d9201e43555e2f18b47f0b3b1c2e4a11a67c; output-bytes=1274; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T7: The connection picker has a Time series group, the form asks each engine for what it really needs, and the live table view shows a table's time column, partitioning and retention
+- [x] T7: The connection picker has a Time series group, the form asks each engine for what it really needs, and the live table view shows a table's time column, partitioning and retention
   CHECK: npx vitest run test/ui/TimeSeriesUi.test.jsx
   EXPECT: /Tests\s+\d+ passed \(\d+\)/
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b0c16f633eaf82ad94ae929ec70aeed93ac221381c808daf55917c80213fe5f4; exit=0; EXPECT=matched; output-sha256=80786e6a4b5add63dfedd2a5cfcab035eea226c236edeefab0dc0af1830f18b8; output-bytes=244; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] T8: Graphite and OpenTSDB, which run only on Linux, connect, list their metrics and tags, page the grid, run functions and aggregations and refuse edits, on real servers in GitHub’s runner
+- [x] T8: Graphite and OpenTSDB, which run only on Linux, connect, list their metrics and tags, page the grid, run functions and aggregations and refuse edits, on real servers in GitHub’s runner
   CHECK: node scripts/verify-ci-live.mjs timeseries
   EXPECT: CI LIVE OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ceb39cade872a003dbcce471c0f947e17a14ab93f704e037c1dd84624d042784; exit=0; EXPECT=matched; output-sha256=9bc3eba7319466b1e00e5f6f6c0babd306b2ee5c8625798d9d38a88f9c948bf6; output-bytes=388; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Other engines, on real servers
 
@@ -469,57 +469,57 @@ Like T1-T5 these need their servers: verify-nosql.mjs takes addresses from PLC_N
 verify-mysql.mjs the server folders from MYSQL_BIN_DIR and MARIADB_BIN_DIR, and
 verify-mssql.mjs makes and removes its own LocalDB instance.
 
-- [ ] E1: MySQL and MariaDB: exact values in every time zone, manual transactions, routines, streamed exports and dumps that restore as their own client reads them
+- [x] E1: MySQL and MariaDB: exact values in every time zone, manual transactions, routines, streamed exports and dumps that restore as their own client reads them
   CHECK: node scripts/verify-mysql.mjs
   EXPECT: MYSQL OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=0d99a8cf6d9154b6e5b87f93b4d0bad2544f49bfb580f864149deae7d6d33cb5; exit=0; EXPECT=matched; output-sha256=fdce14c33923aeab11c527738c3b53b9247b7d9b5b05f255c8513312e1b603c6; output-bytes=14180; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E2: SQL Server: exact numbers and dates, scripts with GO, manual transactions, identity columns, imports that update or skip, roles, plans, pooled connections and a round trip with PostgreSQL
+- [x] E2: SQL Server: exact numbers and dates, scripts with GO, manual transactions, identity columns, imports that update or skip, roles, plans, pooled connections and a round trip with PostgreSQL
   CHECK: node scripts/verify-mssql.mjs
   EXPECT: MSSQL OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=febf1efb6e83745d380b97b17f356566cecb4e1dce3b864225266d5ed2efc0e1; exit=0; EXPECT=matched; output-sha256=53591e473641eb1cc67690dd1a930d5da4e6c15675ea67b6a391cb0f965fd639; output-bytes=3132; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E3: MongoDB through the app on a real server
+- [x] E3: MongoDB through the app on a real server
   CHECK: node scripts/verify-nosql.mjs mongodb
   EXPECT: /^mongodb: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=d1d66388ff720127df166416099bea05b24d7651bc25cc326d0b90990acc8b12; exit=0; EXPECT=matched; output-sha256=0009912497125dcada2afb2e907f558acb39a6b8bd6c44861e9b7dfa872e9281; output-bytes=30; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E4: Redis 5 and 8, with and without TLS, through the app on real servers
+- [x] E4: Redis 5 and 8, with and without TLS, through the app on real servers
   CHECK: node scripts/verify-nosql.mjs redis
   EXPECT: /^redis: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=2a23a5648541ace05a01176f633f882f9cab45adbe32bc71d8c6fdcee9e0ec39; exit=0; EXPECT=matched; output-sha256=45065e6b1d9de4692e33210ee6b02bcdf0683a138047d6d86b0d487a8cbf2df0; output-bytes=282; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E5: Elasticsearch and OpenSearch through the app on real servers
+- [x] E5: Elasticsearch and OpenSearch through the app on real servers
   CHECK: node scripts/verify-nosql.mjs elastic && node scripts/verify-nosql.mjs opensearch
   EXPECT: /^elastic: all \d+ checks passed$[\s\S]*^opensearch: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=13b889fab71f17e5344d3a0418c69c7b37b928d3922eaf8ddba01ec25d2cd2ff; exit=0; EXPECT=matched; output-sha256=03e4b19adb811a3f7b20fac5fb646fcb25788cba66fc88759d95463fe2afb58e; output-bytes=317; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E6: Cassandra through the app on a real server
+- [x] E6: Cassandra through the app on a real server
   CHECK: node scripts/verify-nosql.mjs cassandra
   EXPECT: /^cassandra: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ce4ba659da414bbd466522f85943a9051397df2857e88933136ba65561581a61; exit=0; EXPECT=matched; output-sha256=edbc34006eaf88ff2f37512ae0e237f51acbf241f8fcc0ee2d621a9a248ba682; output-bytes=32; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E7: Neo4j through the app on a real server
+- [x] E7: Neo4j through the app on a real server
   CHECK: node scripts/verify-nosql.mjs neo4j
   EXPECT: /^neo4j: all \d+ checks passed$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=22fada448a1b39653655947a112549cc0679b2d10dfa116c5e2c4ca425399f6c; exit=0; EXPECT=matched; output-sha256=3d738594eb8aca122f3cfd5629910c88bd85df6624d7d13bb43d791838bbc3db; output-bytes=28; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E8: Snowflake, BigQuery and Databricks connect, run, list and read the schema against local stand-ins; never tried with a real account
+- [x] E8: Snowflake, BigQuery and Databricks connect, run, list and read the schema against local stand-ins; never tried with a real account
   CHECK: node --test test/warehouses.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=f5a7b29bf632f970f08669e54a9762a26c7600b2a74ca90a9ea5e5779a7d683c; exit=0; EXPECT=matched; output-sha256=2e31c73b92485cb80b27fe27d34ff4ffb6e4889a89e42873820d5d32f7fc8bb1; output-bytes=1314; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
-- [ ] E9: Discovery finds servers announced over real multicast by a responder that shares no code with it
+- [x] E9: Discovery finds servers announced over real multicast by a responder that shares no code with it
   CHECK: node scripts/verify-discovery.mjs
   EXPECT: DISCOVERY OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7c9a0b56eb96f6e47caba232829a6d83492ed00c4ec9d70c3fb362b8d57a42db; exit=0; EXPECT=matched; output-sha256=78c65e63ea1bd550dc7a8017936d09e5caa74564afdf8d693f43365ddf6c275d; output-bytes=763; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Only on a Mac
 
-- [ ] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner
+- [x] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner
   CHECK: node scripts/verify-ci-live.mjs applescript
   EXPECT: CI LIVE OK
-  EVIDENCE: pending
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ecad02a56805ad60ca36b4543699c5a00b4ee8a44e9ee9c74d6267045e8526f3; exit=0; EXPECT=matched; output-sha256=e4357d1aec804b2bd2dece71ff8e44ac7ecce155dbe93d5d99c77b4eb65a4356; output-bytes=545; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Cannot be built here
 
