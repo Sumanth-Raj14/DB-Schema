@@ -1127,6 +1127,19 @@ async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
   }
 }
 
+/**
+ * The newest 500 lines of the error log. Not through INSERT … EXEC, where the
+ * server drops the procedure's own error and gives an empty log.
+ */
+export const mssqlErrorLog = (conn) => withConn(conn, async (c) => {
+  const { newestRows } = await import('./drivers/mssql.js');
+  let db;
+  try {
+    db = await openMssql(c);
+    return { success: true, ...await newestRows(db.stream('EXEC sys.sp_readerrorlog 0, 1', 500), 500) };
+  } catch (err) { return { success: false, error: err.message }; } finally { db?.end(); }
+});
+
 /** A connection for one statement. With pooling, one that an earlier statement has finished with. */
 async function borrowMssql(conn) {
   if (!conn.pooled) { const db = await openMssql(conn); return { db, giveBack: () => db.end() }; }

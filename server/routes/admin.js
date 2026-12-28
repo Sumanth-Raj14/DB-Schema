@@ -4,7 +4,7 @@ import { reportsFor, reportSql, explainFailure } from '../perfReports.js';
 import { dependencySql, buildGraph, impactOf, requiresOf, describeImpact } from '../dependencies.js';
 import { getDb } from '../db.js';
 import { pgObjectQueries, mapPgObjects } from '../introspectPg.js';
-import { ENGINES, executeQuery, resolveKind } from '../drivers.js';
+import { ENGINES, executeQuery, mssqlErrorLog, resolveKind } from '../drivers.js';
 import { quoteIdent } from './data.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { classifyConnectionError } from '../connectionErrors.js';
@@ -616,14 +616,13 @@ router.post('/diagnose', async (req, res) => {
 });
 
 // ── POST /logs ─ read the server's own log ──────────────────────────────────
-// Read-only by design: every statement below is a SELECT, so this works with
-// the server in its default locked-down mode. The SQL is hard-coded per engine
-// and nothing from the request is interpolated into it.
+// Read-only by design, so this works with the server in its default locked-down
+// mode. The SQL is hard-coded per engine and nothing from the request is
+// interpolated into it.
 //
-// SQL Server is deliberately unsupported: its log reader is the stored
-// procedure sp_readerrorlog, and EXEC is not a read verb. Allowing EXEC through
-// the read-only gate to reach one feature would open every stored procedure on
-// the server, which is a far worse trade than not having this one view.
+// SQL Server gives its log only through a stored procedure, and EXEC does not
+// pass the read-only check. The check stays as it is: `read` is a function of
+// the driver with that one statement in it.
 export const LOG_SOURCES = {
   postgres: [
     {
@@ -653,6 +652,14 @@ export const LOG_SOURCES = {
       needs: "log_output = 'TABLE' and slow_query_log = ON",
     },
   ],
+  mssql: [
+    {
+      id: 'errorlog',
+      label: 'Error log',
+      read: mssqlErrorLog,
+      needs: 'membership of securityadmin, or VIEW ANY ERROR LOG from SQL Server 2022 on. Azure SQL Database has no error log',
+    },
+  ],
 };
 
 router.post('/logs', async (req, res) => {
@@ -666,9 +673,7 @@ router.post('/logs', async (req, res) => {
     const sources = LOG_SOURCES[kind];
     if (!sources) {
       const label = (ENGINES[conn.type] && ENGINES[conn.type].label) || conn.type;
-      return unsupported(res, kind === 'mssql'
-        ? `${label} exposes its log through the stored procedure sp_readerrorlog. This server refuses EXEC while read-only, and relaxing that to reach one view would expose every stored procedure.`
-        : `${label} has no log source this tool can read.`);
+      return unsupported(res, `${label} has no log source this tool can read.`);
     }
 
     // No source named: tell the caller what it may ask for, rather than guessing.
@@ -688,7 +693,7 @@ router.post('/logs', async (req, res) => {
 
     const target = database ? { ...conn, database } : conn;
     const started = Date.now();
-    const r = await executeQuery(target, spec.sql, { readOnly: true });
+    const r = spec.read ? await spec.read(target) : await executeQuery(target, spec.sql, { readOnly: true });
     if (!r.success) {
       // A permission failure here is the normal case, not an exception. Say what
       // the account needs so the next step is obvious.

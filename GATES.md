@@ -514,6 +514,35 @@ verify-mssql.mjs makes and removes its own LocalDB instance.
   EXPECT: DISCOVERY OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=7c9a0b56eb96f6e47caba232829a6d83492ed00c4ec9d70c3fb362b8d57a42db; exit=0; EXPECT=matched; output-sha256=78c65e63ea1bd550dc7a8017936d09e5caa74564afdf8d693f43365ddf6c275d; output-bytes=763; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
+## The app’s own live checks
+
+Each starts its own throwaway server and fails if that does not start.
+
+- [x] L1: PostgreSQL data movement on a real server: exports, imports, copies between databases, dumps that restore, and generated rows
+  CHECK: node scripts/verify-export.mjs && node scripts/verify-import.mjs && node scripts/verify-transfer.mjs && node scripts/verify-restore.mjs && node scripts/verify-seed.mjs && echo L1 LIVE OK
+  EXPECT: /^L1 LIVE OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=175093e1c0f6569a6e4f596ba8fad98fe88d3138a648e4e943ff3a9c0c9e06eb; exit=0; EXPECT=matched; output-sha256=7893cc8676692a92ab933c98f5c1d1d4039df9cc46dd15b33333302ef98f50cb; output-bytes=16899; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] L2: PostgreSQL administration on a real server: roles, other objects, dependencies, locks, sessions, plans and bound values
+  CHECK: node scripts/verify-roles.mjs && node scripts/verify-objects.mjs && node scripts/verify-deps.mjs && node scripts/verify-locks.mjs && node scripts/verify-session.mjs && node scripts/verify-explain.mjs && node scripts/verify-params.mjs && echo L2 LIVE OK
+  EXPECT: /^L2 LIVE OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=b3b21d4c9ba8fff76d4ade4f28a502462d982d30de13a02a46f777c74800e90e; exit=0; EXPECT=matched; output-sha256=e46b2f627877b1b14ea796d7cb32868d42143b9e011b8bc49c1d8244d6de019b; output-bytes=25591; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] L3: PostgreSQL connections on a real server: introspection, the read-only refusal, loading a large schema in parts, and what each encryption mode guarantees
+  CHECK: node scripts/verify-postgres-live.mjs && node scripts/verify-readonly.mjs && node scripts/verify-lazy.mjs && node scripts/verify-ssl.mjs && echo L3 LIVE OK
+  EXPECT: /^L3 LIVE OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=486db78eb6f31f96adf2339a53ec0e8ef0b3874693c1870f11780232fe08a49e; exit=0; EXPECT=matched; output-sha256=091729fd1880c6dec15bd6dac45fba3290d26e45a96afc11b6be1c513808301d; output-bytes=17917; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] L4: MongoDB and Redis tools, the JDBC driver manager, moving settings between computers, and the script debugger
+  CHECK: node scripts/verify-mongo-live.mjs && node scripts/verify-mongo-depth.mjs && node scripts/verify-redis-depth.mjs && node scripts/verify-driver-manager.mjs && node scripts/verify-portability.mjs && node scripts/verify-debugger.mjs && echo L4 LIVE OK
+  EXPECT: /^L4 LIVE OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=70e2bbf01d2ef3a0f2a29554fa0c77838fe16f3f9f56771e752eb1e6495baa96; exit=0; EXPECT=matched; output-sha256=64f1e7a44ffcaa4dc01270e3a73ce90d92f4ec4af2aa2be9ce6a3959905b247a; output-bytes=7110; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] L5: Every tool is reachable from the interface of the running app and does its work there
+  CHECK: node scripts/verify-ui-wiring.mjs && echo L5 LIVE OK
+  EXPECT: /^L5 LIVE OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ffd022540c7a1adc3026376f1751f61c1d9dbd6b2bad5964911b8e826c8fb915; exit=0; EXPECT=matched; output-sha256=3d4ea402c21b1fffbddce4165a378063ab88dca44e417683602b1177ac075700; output-bytes=5234; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
 ## Only on a Mac
 
 - [x] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner

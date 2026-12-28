@@ -226,7 +226,7 @@ const RULES = {
   'Server Management: Microsoft SQL Server / SQL Editor: Edit the result records': have('src/components/DataModal.jsx', /const commitEdit = async/),
   'Server Management: Microsoft SQL Server / SQL Server Add | Drop | Alter User': have('src/components/UserAdminModal.jsx', /export default function UserAdminModal/),
   'Server Management: Microsoft SQL Server / SQL Server State': have('src/components/ServerInfoModal.jsx', /export default function ServerInfoModal/),
-  'Server Management: Microsoft SQL Server / View Logs': na('SQL Server exposes its log through the stored procedure sp_readerrorlog. EXEC is not a read verb, and relaxing the read-only gate to reach this one view would expose every stored procedure on the server \u2014 a worse trade than not having it.'),
+  'Server Management: Microsoft SQL Server / View Logs': have('server/drivers.js', /mssqlErrorLog/),
 
   'Server Management: MySQL / Administration: MySQL': have('src/components/UserAdminModal.jsx', /export default function UserAdminModal/),
   'Server Management: MySQL / Disconnect User': have('src/components/SessionMonitor.jsx', /export default function SessionMonitor/),

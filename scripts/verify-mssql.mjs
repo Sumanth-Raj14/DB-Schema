@@ -575,8 +575,13 @@ try {
     const { metrics } = await good(post('/admin/metrics', { connectionId: id }));
     assert.ok(metrics.sessions.total > 0 && metrics.tableCount > 3 && metrics.version && metrics.dbSizeBytes > 0, JSON.stringify(metrics).slice(0, 300));
     for (const action of ['analyze', 'reindex-table']) await good(post('/admin/maintenance', { connectionId: id, action, table: 'kid', schema: 'sales' }));
-    const l = await post('/admin/logs', { connectionId: id });
-    assert.ok(l.success || l.error, 'no answer about logs');
+    assert.deepEqual((await good(post('/admin/logs', { connectionId: id }))).sources.map((x) => x.id), ['errorlog']);
+    const log = await post('/admin/logs', { connectionId: id, source: 'errorlog' });
+    // LocalDB has the procedure and not the service it asks.
+    if (server.own) { assert.match(log.error, /log location not found/); assert.match(log.needs, /securityadmin/); return; }
+    assert.ok(log.success, log.error);
+    assert.ok(log.rows.length > 10 && log.rows.length <= 500 && log.rows.every((r) => r.LogDate && r.Text), JSON.stringify(log).slice(0, 300));
+    assert.ok(log.rows[0].LogDate >= log.rows.at(-1).LogDate, 'newest first');
   });
   await check('performance reports', async () => {
     const { reports } = await good(get(`/admin/reports?connectionId=${id}`));

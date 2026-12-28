@@ -15,6 +15,7 @@ import {
   startSession, step, run, addWatch, setBreakpoint, endSession, reapIdle, _reset,
 } from '../server/debugSession.js';
 
+process.env.ALLOW_DB_WRITES = '1';   // only the throwaway file below is written
 let failures = 0;
 const ok = (l) => console.log('  PASS  ' + l);
 const bad = (l, d) => { console.log('  FAIL  ' + l + (d ? ' — ' + d : '')); failures++; };

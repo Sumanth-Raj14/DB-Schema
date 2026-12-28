@@ -185,6 +185,13 @@ export async function openMssql(conn, options = {}) {
   };
 }
 
+/** The last `n` rows of a stream, newest first, without holding the rest. */
+export async function newestRows(next, n) {
+  let rows = [], page;
+  do { page = await next(); rows = [...rows, ...page.rows].slice(-n); } while (!page.done);
+  return { rows: rows.reverse(), fields: page.fields };
+}
+
 /** The plan as XML. With `analyze` the statement really runs, and is rolled back. */
 export async function mssqlPlan(db, sql, analyze) {
   if (analyze) await db.query('BEGIN TRANSACTION');
