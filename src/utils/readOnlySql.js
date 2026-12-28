@@ -28,7 +28,8 @@ import { splitStatements, maskLiterals } from './sqlInspect.js';
  * warehouse dialect has write verbs no deny-list anticipates (COPY INTO, PUT,
  * UNDROP, OPTIMIZE…), so anything not recognisably a read is refused.
  */
-const READ_VERBS = new Set(['SELECT', 'WITH', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'VALUES', 'TABLE', 'LIST']);
+const READ_VERBS = new Set(['SELECT', 'WITH', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'VALUES', 'TABLE', 'LIST',
+  'TQL']);   // GreptimeDB's PromQL: EVAL, EXPLAIN and ANALYZE, all reads
 
 /**
  * Write keywords that may appear INSIDE a read-looking statement (a
@@ -66,6 +67,9 @@ const SIDE_EFFECT_NAMES = [
   'pg_drop_replication_slot', 'pg_replication_slot_advance', 'pg_replication_origin_\\w+',
   'pg_logical_emit_message', 'pg_log_backend_memory_contexts', 'pg_import_system_collations',
   'pg_file_write', 'pg_file_rename', 'pg_file_unlink', 'pg_file_sync',
+  // QuestDB and GreptimeDB: server administration spelled as a function.
+  'reload_config', 'flush_query_cache', 'hydrate_table_metadata', 'simulate_crash', 'cancel_query',
+  '(?:flush|compact)_(?:table|region)', 'migrate_region',
   // Snowflake: ending other people's queries and sessions, resuming pipes and tasks.
   'system\\$\\w*(?:abort|cancel)\\w*', 'system\\$pipe_force_resume', 'system\\$task_dependents_enable',
 ].join('|');
@@ -235,7 +239,9 @@ function judge(maskedStatements) {
     return { ok: false, reason: 'Only one statement can run here while the server is read-only.' };
   }
   const masked = maskedStatements[0].trim();
-  const verb = (masked.match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
+  // MariaDB's EXPLAIN ANALYZE is ANALYZE SELECT …: it runs that read and times it.
+  // ANALYZE TABLE writes statistics, and stays refused.
+  const verb = (masked.replace(/^ANALYZE\s+(?=(?:SELECT|WITH)\b)/i, '').match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
   // PRAGMA is not a read verb in general, but the named diagnostics are reads
   // and refusing them meant "check this database for corruption" needed the
   // server put into write mode, which is the opposite of what it should need.

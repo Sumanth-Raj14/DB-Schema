@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { executeQuery, cancelQuery, resolveKind, openTxnSession, txnExec, txnEnd } from '../drivers.js';
+import { executeQuery, cancelQuery, resolveKind, openTxnSession, txnExec, txnEnd, explainMssql } from '../drivers.js';
 import { writesAllowed, sessionSafe } from '../writeGate.js';
 import { decryptConnSecrets } from '../crypto.js';
+import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 
 const router = Router();
 
@@ -33,7 +34,8 @@ function readOnlyViolation(sql) {
   // Disallow stacked statements: a semicolon followed by more SQL.
   const withoutTrailing = cleaned.replace(/;\s*$/, '');
   if (withoutTrailing.includes(';')) return 'Multiple statements are not allowed in read-only mode.';
-  if (WRITE_KEYWORD.test(cleaned)) return 'Write/DDL statements are blocked in read-only mode.';
+  // SHOW CREATE VIEW prints a definition; the CREATE in it is not a write.
+  if (WRITE_KEYWORD.test(cleaned.replace(/^SHOW\s+CREATE\b/i, 'SHOW'))) return 'Write/DDL statements are blocked in read-only mode.';
   // A statement that changes the SESSION is not a write itself, so the keyword
   // list above let it through — but PRAGMA query_only = 0, COMMIT or SET
   // default_transaction_read_only = off would each undo the read-only mode the
@@ -51,15 +53,16 @@ router.post('/', async (req, res) => {
     // allowWrite is honored only when the server is explicitly started in write
     // mode (ALLOW_DB_WRITES=1); a client cannot grant itself write access.
     const writesPermitted = allowWrite && process.env.ALLOW_DB_WRITES === '1';
-    if (!writesPermitted) {
+    const conn = getDb().prepare('SELECT * FROM connections WHERE id=?').get(connectionId);
+    // Read as SQL, a Graphite target or a Flux comment can look like a write.
+    // Those engines' drivers have a read-only check of their own language.
+    if (!writesPermitted && !(conn && NOT_SQL.has(resolveKind(conn.type)))) {
       const violation = readOnlyViolation(sql);
       // `code` matches /admin/maintenance and /txn so every caller can render the
       // refusal as the expected read-only state instead of an error.
       if (violation) return res.status(403).json({ success: false, code: 'READ_ONLY', error: violation });
     }
 
-    const db = getDb();
-    const conn = db.prepare('SELECT * FROM connections WHERE id=?').get(connectionId);
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     decryptConnSecrets(conn);
 
@@ -121,6 +124,8 @@ function explainWrap(kind, sql, analyze = false) {
       // SQLite has no actual-plan mode at all; EXPLAIN QUERY PLAN is the whole
       // story, so an ANALYZE request quietly returns the same thing.
       return { sql: `EXPLAIN QUERY PLAN ${sql}`, shape: 'sqlite' };
+    case 'questdb':
+      return { sql: `EXPLAIN ${sql}`, shape: 'text' };
     case 'duckdb':
       return analyze
         ? { sql: `EXPLAIN ANALYZE ${sql}`, shape: 'text', ran: true }
@@ -129,13 +134,10 @@ function explainWrap(kind, sql, analyze = false) {
       // SHOWPLAN / STATISTICS must be the only statement in their batch, so this
       // cannot be a single wrapped string — it runs as two statements on ONE
       // session. See sessionPlan below.
-      return { session: true, shape: 'mssql', ran: analyze,
-        pre: analyze ? 'SET STATISTICS XML ON' : 'SET SHOWPLAN_XML ON',
-        post: analyze ? 'SET STATISTICS XML OFF' : 'SET SHOWPLAN_XML OFF' };
+      return { session: true, shape: 'mssql', ran: analyze };
     case 'oracle':
       // Oracle plans the statement into PLAN_TABLE, then you read it back.
-      return { session: true, shape: 'oracle', ran: false,
-        pre: null, planFor: true };
+      return { session: true, shape: 'oracle', ran: false };
     default:
       return { unsupported: `EXPLAIN is not supported for ${kind}.` };
   }
@@ -149,21 +151,14 @@ function explainWrap(kind, sql, analyze = false) {
  * session, runs the statements on it, and always rolls back.
  */
 async function sessionPlan(conn, sql, wrap) {
+  if (wrap.shape === 'mssql') return explainMssql(conn, sql, { analyze: wrap.ran });
   const opened = await openTxnSession(conn, { readOnly: true });   // a plan never writes
   if (!opened?.success) return { success: false, error: opened?.error || 'Could not open a session for the plan.' };
   const sid = opened.sessionId;
   try {
-    if (wrap.shape === 'oracle') {
-      const planned = await txnExec(sid, `EXPLAIN PLAN FOR ${sql}`);
-      if (!planned.success) return planned;
-      return await txnExec(sid, 'SELECT plan_table_output AS plan FROM TABLE(DBMS_XPLAN.DISPLAY())');
-    }
-    const on = await txnExec(sid, wrap.pre);
-    if (!on.success) return on;
-    const result = await txnExec(sid, sql);
-    // Turning it back off is courtesy only — the session is discarded next.
-    await txnExec(sid, wrap.post).catch(() => {});
-    return result;
+    const planned = await txnExec(sid, `EXPLAIN PLAN FOR ${sql}`);
+    if (!planned.success) return planned;
+    return await txnExec(sid, 'SELECT plan_table_output AS plan FROM TABLE(DBMS_XPLAN.DISPLAY())');
   } finally {
     // Never commit: an ANALYZE runs the statement, and a plan request must not
     // leave anything behind even when the statement had side effects.
@@ -280,10 +275,22 @@ router.post('/explain', async (req, res) => {
     // ANALYZE executes the statement, so it cannot run under the read-only
     // session guard the planner uses — the read-only VIOLATION check above
     // already refused anything that writes, which is the protection that matters.
-    const result = wrap.session
+    const readOnly = !(wrap.ran && writesAllowed());
+    let result = wrap.session
       ? await sessionPlan(target, sql, wrap)
-      : await executeQuery(target, wrap.sql, { readOnly: !(wrap.ran && writesAllowed()) });
-    if (!result.success) return res.json(result);
+      : await executeQuery(target, wrap.sql, { readOnly });
+    if (!result.success && kind === 'mysql' && wrap.ran) {
+      // MariaDB spells it ANALYZE <statement>; MySQL's form is a syntax error there.
+      const maria = await executeQuery(target, `ANALYZE ${sql}`, { readOnly });
+      if (maria.success) result = maria;
+    }
+    if (!result.success) {
+      // Servers that only speak PostgreSQL's protocol refuse FORMAT JSON but
+      // still have a plain EXPLAIN.
+      const plain = kind === 'postgres' && !result.code ? await executeQuery(target, `EXPLAIN ${sql}`, { readOnly: true }) : null;
+      if (!plain?.success) return res.json(result);
+      return res.json({ success: true, rows: plain.rows, fields: plain.fields, plan: normalizePlan('text', plain).text, planTree: null, engine: kind, ms: plain.ms, actual: false });
+    }
 
     // Normalize into a uniform plan tree (visual) + text fallback.
     const { tree, text } = normalizePlan(wrap.shape, result);

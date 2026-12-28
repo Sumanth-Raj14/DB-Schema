@@ -10,6 +10,7 @@
  */
 
 import { parquetWriteBuffer } from 'hyparquet-writer';
+import { nPrefix } from './rowSql.js';
 
 // ── XML ──────────────────────────────────────────────────────────────────────
 
@@ -214,7 +215,7 @@ export function sqlLiteral(value, dialect = 'postgresql') {
   }
   if (value instanceof Date) return `'${value.toISOString()}'`;
   const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
-  return `'${text.replace(/'/g, "''")}'`;
+  return `${nPrefix(dialect, text)}'${text.replace(/'/g, "''")}'`;
 }
 
 /** Rows → INSERT statements for one table. */

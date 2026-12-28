@@ -136,6 +136,8 @@ function normalizeTable(raw, schemaName) {
       type: c.type && /[()]/.test(c.type) ? c.type : formatType({ ...c, type: rawType }),
       nullable: c.nullable !== false,
       default: c.default ?? null,
+      // The whole GENERATED ALWAYS AS (…) clause, where the engine reports it.
+      ...(c.generated ? { generated: c.generated } : {}),
       isPk: !!c.isPk,
       isFk: !!c.isFk,
       isUnique: !!c.isUnique,
@@ -168,6 +170,9 @@ function normalizeTable(raw, schemaName) {
     columns: ix.columns ? arr(ix.columns) : arr(ix.column),
     unique: !!ix.unique,
     primary: !!ix.primary,
+    // FULLTEXT / SPATIAL, and the column list as SQL when names alone cannot say it.
+    ...(ix.type ? { type: ix.type } : {}),
+    ...(ix.columnsSql ? { columnsSql: ix.columnsSql } : {}),
   }));
 
   const uniques = (raw.uniques || []).map((u) => ({
@@ -193,6 +198,7 @@ function normalizeTable(raw, schemaName) {
     rowCount: raw.rowCount ?? null,
     comment: raw.comment ?? null,
     definition: raw.definition ?? null,
+    timeSeries: raw.timeSeries ?? null,
   };
 }
 

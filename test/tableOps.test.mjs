@@ -112,7 +112,7 @@ test('SQL Server rename passes the new name UNQUALIFIED', () => {
   // sp_rename with 'schema.name' as the target renames the table to something
   // literally called "schema.name" — a classic and very confusing mistake.
   const sql = renameTableOps('mssql', { ...T, newName: 'sales' }).statements[0];
-  assert.equal(sql, "EXEC sp_rename 'orders', 'sales'");
+  assert.equal(sql, "EXEC sp_rename '[public].[orders]', 'sales'");
   assert.ok(!sql.includes('public.sales'));
 });
 
@@ -145,4 +145,14 @@ test('the destructive operations are flagged, so the UI can confirm them', () =>
   assert.equal(isDestructive('drop'), true);
   assert.equal(isDestructive('duplicate'), false);
   assert.equal(isDestructive('rename'), false);
+});
+
+test('a structure-only copy in SQLite is a query with no rows', () => {
+  assert.match(duplicateOps('sqlite', { table: 'orders', newName: 'c', withData: false }).statements[0], /WHERE 1 = 0$/);
+});
+
+test('QuestDB is never given a schema, and is renamed its own way', () => {
+  assert.deepEqual(renameTableOps('questdb', { ...T, newName: 'sales' }).statements, ['RENAME TABLE "orders" TO "sales"']);
+  assert.deepEqual(truncateOps('questdb', T).statements, ['TRUNCATE TABLE "orders"']);
+  assert.match(duplicateOps('questdb', { ...T, newName: 'c', withData: true }).statements[0], /^CREATE TABLE "c" \(LIKE "orders"\)$/);
 });

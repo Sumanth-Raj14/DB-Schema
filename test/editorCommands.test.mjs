@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   textToRun, moveLine, moveStatement, replaceInRange, lineStart,
   unquoteCode, looksLikeCodeString, isDdl, fuzzyScore, rankCompletions,
-  insertSetTable, qualifyTable, defaultSchemaOptions,
+  insertSetTable, defaultSchemaOptions,
 } from '../src/utils/editorCommands.js';
 
 /* ── B8: run only what is selected ───────────────────────────────────────── */
@@ -276,11 +276,4 @@ test('the menu is keyed on the wire protocol, never on an engine name', () => {
   // menu is only offered where this client can honour it.
   assert.deepEqual(defaultSchemaOptions('postgres', { tables: [{ schema: 'public' }] }), []);
   assert.deepEqual(defaultSchemaOptions(undefined, {}), []);
-});
-
-test('a table outside the default schema is qualified, one inside it is not', () => {
-  assert.equal(qualifyTable({ schema: 'dbo', name: 'users' }, 'dbo'), 'users');
-  assert.equal(qualifyTable({ schema: 'sales', name: 'orders' }, 'dbo'), 'sales.orders');
-  // No default chosen: behave exactly as before, bare.
-  assert.equal(qualifyTable({ schema: 'sales', name: 'orders' }, null), 'orders');
 });

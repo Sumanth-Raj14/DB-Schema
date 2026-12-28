@@ -4,7 +4,8 @@ import { api } from '../utils/api';
 import { buildSqlDump, dumpMessage } from '../utils/sqlDumpExport';
 import { downloadBlob } from '../utils/exportUtils';
 import { askConfirm } from '../utils/dialogs';
-import { splitStatements } from '../utils/sqlInspect';
+import { splitScript } from '../utils/splitScript';
+import { CATALOG_BY_TYPE } from '../utils/engines';
 import styles from './RestoreModal.module.css';
 
 /**
@@ -78,9 +79,9 @@ export default function RestoreModal({ open, onClose, connection, database, getM
 
   const stats = useMemo(() => {
     if (!sql) return null;
-    const statements = splitStatements(sql).filter((st) => st.masked.trim());
+    const statements = splitScript(sql, CATALOG_BY_TYPE[connection?.type]?.kind);
     return { count: statements.length, bytes: sql.length };
-  }, [sql]);
+  }, [sql, connection?.type]);
 
   const pick = async (e) => {
     const f = e.target.files?.[0];

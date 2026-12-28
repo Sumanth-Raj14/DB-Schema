@@ -150,15 +150,18 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
       const addIds = new Set(addM.map(m => m.id));
       const addR = gr.filter(r => addIds.has(r.sub));
       if (addM.length === 0) {
-        setMessages(prev => [...prev, { role: 'assistant', content: 'All generated tables already exist in your model.' }]);
+        const note = 'All generated tables already exist in your model.';
+        setMessages(prev => [...prev, { role: 'assistant', content: note }]);
       } else {
         setMeasurements(prev => [...prev, ...addM]);
         setRows(prev => [...prev, ...addR]);
-        setMessages(prev => [...prev, { role: 'assistant', content: `Generated and added **${addM.length} tables** (${addR.length} columns): ${addM.map(m => m.id).join(', ')}.` }]);
+        const note = `Generated and added **${addM.length} tables** (${addR.length} columns): ${addM.map(m => m.id).join(', ')}.`;
+        setMessages(prev => [...prev, { role: 'assistant', content: note }]);
         toast(`Added ${addM.length} tables`, 'success');
       }
     } catch (err) {
-      setMessages(prev => [...prev, { role: 'assistant', content: `Schema generation failed: ${err.message}` }]);
+      const note = `Schema generation failed: ${err.message}`;
+      setMessages(prev => [...prev, { role: 'assistant', content: note }]);
     } finally {
       setIsLoading(false);
     }

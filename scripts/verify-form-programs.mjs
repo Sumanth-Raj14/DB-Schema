@@ -11,7 +11,8 @@ import { createProcessHost } from '../electron/processes.js';
 
 const PROGRAMS = [
   ...(process.platform === 'win32' ? [['powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Write-Output (1+1)'], '2']] : []),
-  ['python', ['-c', 'print(6*7)'], '42'],
+  ...(process.platform === 'darwin' ? [['osascript', ['-e', 'return 6 * 7'], '42'], ['osascript', ['-e', 'tell application "System Events" to return name of startup disk is not ""'], 'true']] : []),
+  [process.platform === 'win32' ? 'python' : 'python3', ['-c', 'print(6*7)'], '42'],
   ['node', ['-e', 'console.log(3*3)'], '9'],
   ['bash', ['-c', 'echo $((4+4))'], '8'],
 ];

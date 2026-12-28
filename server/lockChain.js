@@ -41,37 +41,56 @@ export function blockingSql(kind) {
                WHERE a.backend_type = 'client backend'
                  AND a.pid <> pg_backend_pid()`;
     case 'mysql':
-      // performance_schema.data_lock_waits is 8.0+. The 5.7 view
-      // (information_schema.innodb_lock_waits) is not queried here because
-      // guessing the version wrong yields an error mid-incident.
+      // MySQL 8. The route asks again with 'mariadb' when this view is missing.
       return `SELECT r.trx_mysql_thread_id AS pid,
-                     r.trx_mysql_thread_id AS username,
-                     NULL AS database,
+                     p.user AS username,
+                     p.db AS \`database\`,
                      'waiting' AS state,
                      'lock' AS wait_event_type,
-                     w.LOCK_TYPE AS wait_event,
+                     l.lock_type AS wait_event,
                      TIMESTAMPDIFF(SECOND, r.trx_started, NOW()) AS txn_seconds,
                      TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()) AS state_seconds,
                      r.trx_query AS query,
                      CAST(b.trx_mysql_thread_id AS CHAR) AS blocked_by
                 FROM performance_schema.data_lock_waits w
-                JOIN information_schema.innodb_trx r ON r.trx_id = w.REQUESTING_ENGINE_TRANSACTION_ID
-                JOIN information_schema.innodb_trx b ON b.trx_id = w.BLOCKING_ENGINE_TRANSACTION_ID`;
+                JOIN performance_schema.data_locks l ON l.engine_lock_id = w.requesting_engine_lock_id
+                JOIN information_schema.innodb_trx r ON r.trx_id = w.requesting_engine_transaction_id
+                JOIN information_schema.innodb_trx b ON b.trx_id = w.blocking_engine_transaction_id
+                LEFT JOIN information_schema.processlist p ON p.id = r.trx_mysql_thread_id`;
+    case 'mariadb':   // and MySQL 5.7
+      return `SELECT r.trx_mysql_thread_id AS pid,
+                     p.user AS username,
+                     p.db AS \`database\`,
+                     'waiting' AS state,
+                     'lock' AS wait_event_type,
+                     l.lock_type AS wait_event,
+                     TIMESTAMPDIFF(SECOND, r.trx_started, NOW()) AS txn_seconds,
+                     TIMESTAMPDIFF(SECOND, r.trx_wait_started, NOW()) AS state_seconds,
+                     r.trx_query AS query,
+                     CAST(b.trx_mysql_thread_id AS CHAR) AS blocked_by
+                FROM information_schema.innodb_lock_waits w
+                JOIN information_schema.innodb_locks l ON l.lock_id = w.requested_lock_id
+                JOIN information_schema.innodb_trx r ON r.trx_id = w.requesting_trx_id
+                JOIN information_schema.innodb_trx b ON b.trx_id = w.blocking_trx_id
+                LEFT JOIN information_schema.processlist p ON p.id = r.trx_mysql_thread_id`;
     case 'mssql':
-      return `SELECT r.session_id AS pid,
+      // The one that blocks is often doing nothing, so it has a session and no request.
+      return `SELECT s.session_id AS pid,
                      s.login_name AS username,
-                     DB_NAME(r.database_id) AS [database],
-                     r.status AS state,
+                     DB_NAME(s.database_id) AS [database],
+                     COALESCE(r.status, s.status) AS state,
                      r.wait_type AS wait_event_type,
                      r.last_wait_type AS wait_event,
                      r.total_elapsed_time / 1000 AS txn_seconds,
                      r.wait_time / 1000 AS state_seconds,
                      t.text AS query,
                      CAST(NULLIF(r.blocking_session_id, 0) AS varchar(20)) AS blocked_by
-                FROM sys.dm_exec_requests r
-                JOIN sys.dm_exec_sessions s ON s.session_id = r.session_id
-                OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) t
-               WHERE s.is_user_process = 1`;
+                FROM sys.dm_exec_sessions s
+                LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id
+                LEFT JOIN sys.dm_exec_connections c ON c.session_id = s.session_id
+                OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) t
+               WHERE s.is_user_process = 1
+                 AND (r.session_id IS NOT NULL OR s.session_id IN (SELECT blocking_session_id FROM sys.dm_exec_requests))`;
     case 'oracle':
       return `SELECT s.sid AS pid,
                      s.username,

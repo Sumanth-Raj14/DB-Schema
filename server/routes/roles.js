@@ -31,7 +31,7 @@ function resolve(req, res) {
   if (!id) { res.status(400).json({ success: false, error: 'connectionId is required' }); return null; }
   const conn = loadConnection(id);
   if (!conn) { res.status(404).json({ success: false, error: 'Connection not found' }); return null; }
-  const kind = resolveKind(conn);
+  const kind = resolveKind(conn.type);
   if (!supportsRoles(kind)) {
     res.json({ success: false, code: 'UNSUPPORTED', kind, error: `${kind} has no user or role system to administer.` });
     return null;
@@ -94,8 +94,15 @@ async function apply(res, conn, sql, kind) {
  */
 function redact(sql) {
   return String(sql)
-    .replace(/(PASSWORD\s*=?\s*)'(?:[^']|'')*'/gi, "$1'***'")
+    .replace(/(PASSWORD\s*=?\s*N?)'(?:[^']|'')*'/gi, "$1'***'")
     .replace(/(IDENTIFIED BY\s+)'(?:[^']|'')*'/gi, "$1'***'");
+}
+
+/** Does this SQL Server database keep its own passwords? Azure's always do. */
+async function contained({ kind, conn }) {
+  if (kind !== 'mssql') return {};
+  const r = await executeQuery(conn, "SELECT IIF(SERVERPROPERTY('EngineEdition') = 5, 1, containment) AS c FROM sys.databases WHERE database_id = DB_ID()", { readOnly: true });
+  return { contained: !!r.rows?.[0]?.c };
 }
 
 // POST /create { connectionId, name, password, canLogin }
@@ -104,7 +111,7 @@ router.post('/create', async (req, res) => {
   const ctx = resolve(req, res);
   if (!ctx) return;
   try {
-    const sql = createRoleSql(ctx.kind, req.body || {});
+    const sql = createRoleSql(ctx.kind, { ...req.body, ...await contained(ctx) });
     await apply(res, ctx.conn, sql, ctx.kind);
   } catch (e) { res.status(400).json({ success: false, error: e.message }); }
 });
@@ -115,7 +122,7 @@ router.post('/password', async (req, res) => {
   const ctx = resolve(req, res);
   if (!ctx) return;
   try {
-    const sql = setPasswordSql(ctx.kind, req.body?.name, req.body?.password);
+    const sql = setPasswordSql(ctx.kind, req.body?.name, req.body?.password, await contained(ctx));
     await apply(res, ctx.conn, sql, ctx.kind);
   } catch (e) { res.status(400).json({ success: false, error: e.message }); }
 });
@@ -152,15 +159,15 @@ router.post('/grant', async (req, res) => {
 // POST /preview — build the statement WITHOUT running it.
 // Reviewing before executing is how people avoid granting the wrong thing, and
 // it needs no write permission because nothing is executed.
-router.post('/preview', (req, res) => {
+router.post('/preview', async (req, res) => {
   const ctx = resolve(req, res);
   if (!ctx) return;
   const { op } = req.body || {};
   try {
     let sql;
-    if (op === 'create') sql = createRoleSql(ctx.kind, req.body);
+    if (op === 'create') sql = createRoleSql(ctx.kind, { ...req.body, ...await contained(ctx) });
     else if (op === 'drop') sql = dropRoleSql(ctx.kind, req.body.name);
-    else if (op === 'password') sql = setPasswordSql(ctx.kind, req.body.name, req.body.password);
+    else if (op === 'password') sql = setPasswordSql(ctx.kind, req.body.name, req.body.password, await contained(ctx));
     else sql = grantSql(ctx.kind, req.body);
     res.json({ success: true, kind: ctx.kind, sql: redact(sql) });
   } catch (e) { res.status(400).json({ success: false, error: e.message }); }

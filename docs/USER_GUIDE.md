@@ -9,7 +9,7 @@
 
 This tool helps you design, visualize, and export database schemas — whether you're designing a new database from scratch, exploring one that already exists, or documenting an industrial PLC model. No database experience? No problem. This guide walks you through everything step by step.
 
-Beginner Friendly 166 Engines Live & Offline 38 Export Formats
+Beginner Friendly 176 Engines Live & Offline 38 Export Formats
 
 ## Quick Start
 

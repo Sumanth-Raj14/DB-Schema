@@ -247,7 +247,8 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
       const start = report || createReport({ title: reportTitle });
       setDesign(start);
       setDesignBaseline(start);
-      setDesignNotice(report ? ['Started from the current table layout.', ...warnings].join(' ') : 'Started from a blank report.');
+      const note = report ? 'Started from the current table layout.' : 'Started from a blank report.';
+      setDesignNotice([note, ...warnings].join(' '));
     }
     setDesigning(true);
   };

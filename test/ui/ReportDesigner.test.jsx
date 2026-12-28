@@ -759,14 +759,17 @@ describe('B44 — the desktop app prints on the printer that was picked', () => 
     const { printReport } = desktop(vi.fn(async () => ({ ok: true })))
     render(<ReportModal title="Stock" columns={columns} rows={rows} onClose={() => {}} />)
     fireEvent.change(await screen.findByLabelText('Printer'), { target: { value: 'HP_LJ' } })
-    const frames = document.querySelectorAll('body > iframe').length
+    // Printing through the dialog leaves a frame in the page that removes itself a
+    // second later, so frames from earlier tests may vanish at any moment here:
+    // look for a new one, not at how many there are.
+    const frames = new Set(document.querySelectorAll('body > iframe'))
     fireEvent.click(screen.getByRole('button', { name: /Print \/ Save as PDF/ }))
     await waitFor(() => expect(log()).toHaveLength(1))
     expect(printReport).toHaveBeenCalledTimes(1)
     expect(printReport.mock.calls[0][0]).toMatchObject({ printer: 'HP_LJ', pageSize: 'A4', orientation: 'portrait' })
     expect(printReport.mock.calls[0][0].html).toContain('Bolt')
     expect(log()[0].printer).toBe('HP_LJ')
-    expect(document.querySelectorAll('body > iframe')).toHaveLength(frames)
+    expect([...document.querySelectorAll('body > iframe')].filter((f) => !frames.has(f))).toEqual([])
   })
 
   it('a job the printer refused is reported and never logged as printed', async () => {

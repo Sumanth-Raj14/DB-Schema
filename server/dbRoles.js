@@ -11,6 +11,7 @@
  * an identifier, not a value. So identifiers are QUOTED, and the quoting is
  * the security boundary. That is what the tests here concentrate on.
  */
+import { nPrefix } from '../src/utils/rowSql.js';
 
 /** Quote an identifier for one engine, escaping the closing character. */
 export function quoteIdent(kind, name) {
@@ -29,11 +30,22 @@ export function quoteIdent(kind, name) {
   }
 }
 
-/** A password is a literal, not an identifier — quote it as a string. */
-export function quoteLiteral(value) {
-  const raw = String(value ?? '');
+/**
+ * A password is a literal, not an identifier — quote it as a string.
+ * MySQL reads a backslash as an escape, so there it is doubled as well: left
+ * single, one at the end of a value would take the closing quote with it.
+ */
+export function quoteLiteral(value, kind) {
+  let raw = String(value ?? '');
   if (raw.includes('\0')) throw new Error('That value contains a null byte.');
-  return `'${raw.replace(/'/g, "''")}'`;
+  if (kind === 'mysql') raw = raw.replace(/\\/g, '\\\\');
+  return `${nPrefix(kind, raw)}'${raw.replace(/'/g, "''")}'`;
+}
+
+/** MySQL names an account 'user'@'host', two literals. */
+function mysqlAccount(name) {
+  const { user, host } = splitMysqlName(name);
+  return `${quoteLiteral(user, 'mysql')}@${quoteLiteral(host, 'mysql')}`;
 }
 
 /** Privileges worth offering, per object kind. */
@@ -110,15 +122,15 @@ export function listGrantsSql(kind, roleName = null) {
     }
     case 'mysql':
       return roleName
-        ? `SHOW GRANTS FOR ${quoteLiteral(roleName)}`
-        : `SELECT grantee, table_schema AS schema, table_name AS object, privilege_type AS privilege
+        ? `SHOW GRANTS FOR ${mysqlAccount(roleName)}`
+        : `SELECT grantee AS grantee, table_schema AS \`schema\`, table_name AS object, privilege_type AS privilege
              FROM information_schema.table_privileges ORDER BY grantee`;
     case 'mssql':
       return `SELECT USER_NAME(p.grantee_principal_id) AS grantee,
-                     OBJECT_SCHEMA_NAME(p.major_id) AS schema, OBJECT_NAME(p.major_id) AS object,
+                     OBJECT_SCHEMA_NAME(p.major_id) AS [schema], OBJECT_NAME(p.major_id) AS [object],
                      p.permission_name AS privilege, p.state_desc AS state
                 FROM sys.database_permissions p
-               WHERE p.class = 1 ORDER BY grantee`;
+               WHERE p.class = 1 AND p.major_id > 0 ORDER BY grantee`;
     default:
       return null;
   }
@@ -131,8 +143,11 @@ export function listGrantsSql(kind, roleName = null) {
  *
  * The password is a literal and is quoted as one. It is never logged by the
  * caller — the returned SQL is executed, not echoed back to the client.
+ *
+ * SQL Server keeps passwords with the server and users in the database, except
+ * where the database is `contained` (or on Azure).
  */
-export function createRoleSql(kind, { name, password, canLogin = true }) {
+export function createRoleSql(kind, { name, password, canLogin = true, contained = false }) {
   const id = quoteIdent(kind, name);
   switch (kind) {
     case 'postgres': {
@@ -141,16 +156,17 @@ export function createRoleSql(kind, { name, password, canLogin = true }) {
       return `CREATE ROLE ${id} ${bits.join(' ')}`;
     }
     case 'mysql': {
-      const { user, host } = splitMysqlName(name);
-      const target = `${quoteLiteral(user)}@${quoteLiteral(host)}`;
+      const target = mysqlAccount(name);
       return password
-        ? `CREATE USER ${target} IDENTIFIED BY ${quoteLiteral(password)}`
+        ? `CREATE USER ${target} IDENTIFIED BY ${quoteLiteral(password, 'mysql')}`
         : `CREATE USER ${target}`;
     }
     case 'mssql':
-      return password
-        ? `CREATE USER ${id} WITH PASSWORD = ${quoteLiteral(password)}`
-        : `CREATE USER ${id} WITHOUT LOGIN`;
+      if (!canLogin) return `CREATE ROLE ${id}`;
+      if (!password) return `CREATE USER ${id} WITHOUT LOGIN`;
+      return contained
+        ? `CREATE USER ${id} WITH PASSWORD = ${quoteLiteral(password, kind)}`
+        : `CREATE LOGIN ${id} WITH PASSWORD = ${quoteLiteral(password, kind)}; CREATE USER ${id} FOR LOGIN ${id}`;
     case 'oracle':
       if (!password) throw new Error('Oracle requires a password when creating a user.');
       return `CREATE USER ${id} IDENTIFIED BY ${quoteLiteral(password)}`;
@@ -161,24 +177,20 @@ export function createRoleSql(kind, { name, password, canLogin = true }) {
 
 export function dropRoleSql(kind, name) {
   const id = quoteIdent(kind, name);
-  if (kind === 'mysql') {
-    const { user, host } = splitMysqlName(name);
-    return `DROP USER ${quoteLiteral(user)}@${quoteLiteral(host)}`;
-  }
+  if (kind === 'mysql') return `DROP USER ${mysqlAccount(name)}`;
   if (kind === 'oracle') return `DROP USER ${id} CASCADE`;
+  // The login stays: it may be a user of other databases on the server.
+  if (kind === 'mssql') return `IF (SELECT type FROM sys.database_principals WHERE name = ${quoteLiteral(name, kind)}) = 'R' DROP ROLE ${id} ELSE DROP USER ${id}`;
   return `DROP ROLE ${id}`;
 }
 
-export function setPasswordSql(kind, name, password) {
+export function setPasswordSql(kind, name, password, { contained = false } = {}) {
   if (!password) throw new Error('A password is required.');
   const id = quoteIdent(kind, name);
   switch (kind) {
     case 'postgres': return `ALTER ROLE ${id} PASSWORD ${quoteLiteral(password)}`;
-    case 'mysql': {
-      const { user, host } = splitMysqlName(name);
-      return `ALTER USER ${quoteLiteral(user)}@${quoteLiteral(host)} IDENTIFIED BY ${quoteLiteral(password)}`;
-    }
-    case 'mssql': return `ALTER USER ${id} WITH PASSWORD = ${quoteLiteral(password)}`;
+    case 'mysql': return `ALTER USER ${mysqlAccount(name)} IDENTIFIED BY ${quoteLiteral(password, 'mysql')}`;
+    case 'mssql': return `ALTER ${contained ? 'USER' : 'LOGIN'} ${id} WITH PASSWORD = ${quoteLiteral(password, kind)}`;
     case 'oracle': return `ALTER USER ${id} IDENTIFIED BY ${quoteLiteral(password)}`;
     default: throw new Error(`${kind} has no role system.`);
   }
@@ -195,9 +207,7 @@ export function grantSql(kind, {
 }) {
   const verb = String(action).toUpperCase() === 'REVOKE' ? 'REVOKE' : 'GRANT';
   const privs = checkPrivileges(kind, privileges, scope).join(', ');
-  const grantee = kind === 'mysql'
-    ? (() => { const { user, host } = splitMysqlName(role); return `${quoteLiteral(user)}@${quoteLiteral(host)}`; })()
-    : quoteIdent(kind, role);
+  const grantee = kind === 'mysql' ? mysqlAccount(role) : quoteIdent(kind, role);
 
   let target;
   if (scope === 'database') {

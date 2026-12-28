@@ -19,12 +19,13 @@ test('inferMongoSchema turns collections into tables with inferred columns', () 
   const users = schema.tables.find((t) => t.name === 'users');
   assert.deepEqual(users.primaryKey, ['_id']);
   const email = users.columns.find((c) => c.name === 'email');
-  assert.equal(email.type, 'string');
+  assert.deepEqual([email.rawType, email.type], ['string', 'text']);
   const active = users.columns.find((c) => c.name === 'active');
-  assert.equal(active.nullable, true);   // missing in one sample
+  assert.equal(active.nullable, true);
+  assert.equal(email.nullable, true);   // three documents do not prove that it is always there
   assert.equal(active.type, 'boolean');
   const tags = users.columns.find((c) => c.name === 'tags');
-  assert.equal(tags.type, 'array');
+  assert.deepEqual([tags.rawType, tags.type], ['array', 'json']);
   assert.equal(users.rowCount, 1000);
 });
 

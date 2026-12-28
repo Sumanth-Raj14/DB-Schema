@@ -76,7 +76,7 @@ test('the engine synonyms all land in the same place', () => {
 test('timestamptz → MySQL is reported as LOSING the time zone', () => {
   // This is the one that produces data which looks correct and is not.
   const r = mapType('timestamp with time zone', 'mysql');
-  assert.equal(r.type, 'DATETIME');
+  assert.equal(r.type, 'DATETIME(6)');
   assert.match(r.loss, /no time zone/i);
   assert.match(r.loss, /gone, not converted/);
 });
@@ -164,7 +164,7 @@ const TABLE = {
 test('a table converts column by column', () => {
   const { table } = mapTable(TABLE, 'mysql');
   assert.deepEqual(table.columns.map((c) => c.type),
-    ['INT AUTO_INCREMENT', 'DATETIME', 'JSON', 'LONGTEXT', 'TINYINT(1)']);
+    ['INT AUTO_INCREMENT', 'DATETIME(6)', 'JSON', 'LONGTEXT', 'TINYINT(1)']);
   assert.deepEqual(table.primaryKey, ['id'], 'the rest of the table is untouched');
 });
 
@@ -195,7 +195,7 @@ test('a table with no columns does not throw', () => {
 });
 
 test('the engines it can target are listed', () => {
-  assert.deepEqual(targetEngines().sort(), ['mssql', 'mysql', 'oracle', 'postgres', 'sqlite']);
+  assert.deepEqual(targetEngines().sort(), ['mssql', 'mysql', 'oracle', 'postgres', 'questdb', 'sqlite']);
 });
 
 test('PostgreSQL reports an array column as the literal "ARRAY"', () => {
@@ -221,7 +221,7 @@ test('a sequence default is dropped, because the type mapping already made it id
 });
 
 test('"now" is translated rather than copied', () => {
-  assert.equal(mapDefault('now()', 'mysql').value, 'CURRENT_TIMESTAMP');
+  assert.equal(mapDefault('now()', 'mysql').value, 'CURRENT_TIMESTAMP(6)');
   assert.equal(mapDefault('CURRENT_TIMESTAMP', 'mssql').value, 'GETDATE()');
   assert.equal(mapDefault('getdate()', 'postgres').value, 'now()');
   assert.equal(mapDefault('SYSDATE', 'oracle').value, 'SYSTIMESTAMP');
@@ -306,4 +306,14 @@ test('null stays null and a plain value is untouched', () => {
 test('a whole row coerces', () => {
   assert.deepEqual(coerceRow([true, { a: 1 }, 'x', null], 'sqlite'), [1, '{"a":1}', 'x', null]);
   assert.deepEqual(coerceRow(null, 'sqlite'), []);
+});
+
+test('QuestDB: its own types are understood, and what it cannot keep is said', () => {
+  assert.equal(mapType('SYMBOL', 'questdb').unknown, true, 'only a QuestDB source has its names');
+  const out = mapTable({ columns: [{ name: 's', type: 'SYMBOL' }, { name: 'l', type: 'LONG' }, { name: 'f', type: 'FLOAT' }, { name: 'd', type: 'DATE' }] }, 'postgres', 'questdb').table.columns.map((c) => c.type);
+  assert.deepEqual(out, ['text', 'bigint', 'real', 'timestamp']);
+  const into = mapTable({ primaryKey: ['id'], columns: [{ name: 'id', type: 'smallint' }, { name: 'n', type: 'varchar(20)' }, { name: 'p', type: 'numeric(12,3)' }] }, 'questdb', 'postgres');
+  assert.deepEqual(into.table.columns.map((c) => c.type), ['INT', 'VARCHAR', 'DECIMAL(12, 3)']);
+  assert.match(into.losses[0].note, /no primary keys/);
+  assert.equal(coerceValue(true, 'questdb'), true);
 });

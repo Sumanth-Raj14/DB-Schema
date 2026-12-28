@@ -3,19 +3,17 @@
 // learner SQL cannot stall everybody else.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { needsAdmin } from '../server/auth.js';
 import { runSandboxed, blockedStatement } from '../server/sandboxRunner.js';
 import { exportSVGString } from '../src/utils/diagramExport.js';
+import { freePort, startApp } from './helpers/gateServer.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 3216;
-const DB_PATH = join(tmpdir(), `plc-shared-${process.pid}.db`);
+const PORT = await freePort();
+const DB_PATH = join(tmpdir(), `plc-shared-${process.pid}-${Date.now()}.db`);
 let srv;
 let owner;
 const j = async (path, { token, method = 'GET', body, headers } = {}) => {
@@ -28,14 +26,7 @@ const j = async (path, { token, method = 'GET', body, headers } = {}) => {
 const login = async (username, password) => (await j('/auth/login', { method: 'POST', body: { username, password } }));
 
 before(async () => {
-  srv = spawn(process.execPath, ['server/index.js'], {
-    cwd: ROOT, stdio: 'ignore',
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH, REQUIRE_AUTH: '1', API_TOKEN: '' },
-  });
-  for (let i = 0; i < 150; i++) {
-    try { if ((await fetch(`http://127.0.0.1:${PORT}/api/health`)).ok) break; } catch { /* starting */ }
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  srv = await startApp({ PORT, DB_PATH, REQUIRE_AUTH: '1', API_TOKEN: '' });
   owner = (await j('/auth/register', { method: 'POST', body: { username: 'own', password: 'password123' } })).body.token;
   for (const username of ['ed', 'mo']) {
     await j('/users', { method: 'POST', token: owner, body: { username, password: 'password123', role: 'editor' } });

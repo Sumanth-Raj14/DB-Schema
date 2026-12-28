@@ -59,13 +59,14 @@ const SESSIONS_SQL = {
     WHERE pid <> pg_backend_pid()`,
   mysql: 'SHOW FULL PROCESSLIST',
   mssql: `
-    SELECT r.session_id AS pid, s.login_name AS [user], DB_NAME(r.database_id) AS [database],
-      r.status AS state, t.text AS query,
+    SELECT s.session_id AS pid, s.login_name AS [user], DB_NAME(s.database_id) AS [database],
+      COALESCE(r.status, s.status) AS state, t.text AS query,
       r.total_elapsed_time / 1000.0 AS duration, s.program_name AS application
-    FROM sys.dm_exec_requests r
-    JOIN sys.dm_exec_sessions s ON s.session_id = r.session_id
-    CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
-    WHERE r.session_id <> @@SPID`,
+    FROM sys.dm_exec_sessions s
+    LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id
+    LEFT JOIN sys.dm_exec_connections c ON c.session_id = s.session_id
+    OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) t
+    WHERE s.is_user_process = 1 AND s.session_id <> @@SPID`,
 };
 
 // Map a raw driver row into the normalized session shape per engine.
@@ -192,7 +193,9 @@ router.post('/blocking', async (req, res) => {
     if (!sql) return unsupported(res, `${conn.type} does not expose a blocking chain.`);
 
     const target = database ? { ...conn, database } : conn;
-    const result = await executeQuery(target, sql, { readOnly: true });
+    let result = await executeQuery(target, sql, { readOnly: true });
+    // MariaDB and MySQL 5.7 keep the waits in information_schema.
+    if (!result.success && kind === 'mysql') result = await executeQuery(target, blockingSql('mariadb'), { readOnly: true });
     if (!result.success) return sendFailure(res, target, result);
 
     const analysis = analyseLocks(result.rows || []);
@@ -476,6 +479,10 @@ const MAINTENANCE = {
   mysql: {
     analyze:  { sql: (t) => `ANALYZE TABLE ${t}`, tableRequired: true },
     optimize: { sql: (t) => `OPTIMIZE TABLE ${t}`, tableRequired: true },
+  },
+  mssql: {
+    analyze:         { sql: (t) => `UPDATE STATISTICS ${t}`, tableRequired: true },
+    'reindex-table': { sql: (t) => `ALTER INDEX ALL ON ${t} REBUILD`, tableRequired: true },
   },
   sqlite: {
     vacuum:  { sql: () => 'VACUUM' },

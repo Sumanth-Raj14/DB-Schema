@@ -22,7 +22,7 @@ export const BASES = [
  * Matched longest-concept-first: 'timestamp' before 'time', 'bigint' before 'int'.
  */
 export function sqlBase(sqlType) {
-  const t = String(sqlType || '').trim().toLowerCase();
+  const t = String(sqlType || '').trim().toLowerCase().replace(/\(\s*'.*/s, '');   // not the labels of an enum('…')
   if (!t) return null;
 
   if (/^(bool|boolean|bit)$/.test(t) || /\bboolean\b/.test(t)) return 'boolean';

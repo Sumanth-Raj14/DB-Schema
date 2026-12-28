@@ -23,7 +23,7 @@ test('every engine resolves to a kind the driver switch implements', () => {
   // set falls through to the engine's own name and fails with an opaque error.
   const IMPLEMENTED = new Set(['postgres', 'mysql', 'mssql', 'sqlite', 'duckdb', 'jdbc', 'odbc',
     'oracle', 'mongodb', 'snowflake', 'bigquery', 'databricks', 'redis', 'elasticsearch',
-    'cassandra', 'neo4j']);
+    'cassandra', 'neo4j', 'questdb', 'influxdb', 'prometheus', 'opentsdb', 'graphite']);
   for (const e of CATALOG) {
     assert.ok(IMPLEMENTED.has(e.kind), `${e.type} has unimplemented kind "${e.kind}"`);
     assert.equal(resolveKind(e.type), e.kind);
@@ -139,7 +139,8 @@ test('the wire-compatible engines point at the right bundled driver', () => {
   // These are the claims most likely to be wrong by a copy-paste, and each one
   // is the difference between "connects" and "cannot possibly connect".
   const expected = {
-    supabase: 'postgres', neon: 'postgres', cratedb: 'postgres', questdb: 'postgres',
+    supabase: 'postgres', neon: 'postgres', cratedb: 'postgres', questdb: 'questdb', influxdb: 'influxdb',
+    victoriametrics: 'prometheus', thanos: 'prometheus', mimir: 'prometheus', cortex: 'prometheus', m3db: 'prometheus',
     materialize: 'postgres', greptimedb: 'postgres', 'aurora-dsql': 'postgres',
     tidb: 'mysql', singlestore: 'mysql', planetscale: 'mysql', starrocks: 'mysql', doris: 'mysql',
     azuresql: 'mssql', babelfish: 'mssql', 'fabric-lakehouse': 'mssql',

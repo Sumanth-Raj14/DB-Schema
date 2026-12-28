@@ -23,7 +23,7 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
   const [indexes, setIndexes] = useState([]); // [{ name, columns:[colName], unique }]
 
   const before = useMemo(
-    () => ({ name: table.name, columns: table.columns.map((c) => ({ name: c.name, type: c.type, nullable: c.nullable !== false })) }),
+    () => ({ name: table.name, columns: table.columns.map((c) => ({ ...c, nullable: c.nullable !== false })) }),
     [table]
   );
   const ddl = useMemo(() => {

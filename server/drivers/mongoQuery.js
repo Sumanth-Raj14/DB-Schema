@@ -37,6 +37,7 @@ export function toPlain(v, depth = 0) {
   // loaded and this module must stay usable without it.
   const name = v.constructor?.name;
   if (name === 'ObjectId' || name === 'Decimal128' || name === 'Long' || name === 'Timestamp') return v.toString();
+  if (name === 'UUID' || (name === 'Binary' && v.sub_type === 4)) return v.toString('hex').replace(/^(.{8})-?(.{4})-?(.{4})-?(.{4})-?/, '$1-$2-$3-$4-');
   if (name === 'Binary') return `<binary ${v.length?.() ?? ''} bytes>`;
   if (name === 'MinKey') return '<MinKey>';
   if (name === 'MaxKey') return '<MaxKey>';
@@ -189,7 +190,7 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
   }
 
   const coll = db.collection(collection);
-  const LIMIT_CAP = 1000; // the grid pages; an unbounded find would pull the collection
+  const LIMIT_CAP = 100000; // held in memory, so there is an end to it
 
   switch (op) {
     case 'find': {
@@ -197,7 +198,9 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
       if (cmd.projection) cur = cur.project(cmd.projection);
       if (cmd.sort) cur = cur.sort(cmd.sort);
       if (cmd.skip) cur = cur.skip(Number(cmd.skip));
-      cur = cur.limit(Math.min(Number(cmd.limit) || 100, LIMIT_CAP));
+      const limit = Number(cmd.limit) || 100;
+      if (limit > LIMIT_CAP) throw new Error(`At most ${LIMIT_CAP.toLocaleString('en')} documents can be read at once. Use a smaller limit.`);
+      cur = cur.limit(limit);
       const rows = await cur.toArray();
       return { rows: rows.map((r) => toPlain(r)), affected: 0 };
     }
@@ -212,8 +215,12 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
         e.code = 'READ_ONLY';
         throw e;
       }
-      const rows = await coll.aggregate(stages).toArray();
-      return { rows: rows.slice(0, LIMIT_CAP).map((r) => toPlain(r)), affected: 0 };
+      const rows = [];
+      for await (const r of coll.aggregate(stages)) {
+        if (rows.length === LIMIT_CAP) throw new Error(`This pipeline returns more than ${LIMIT_CAP.toLocaleString('en')} rows. Add a $limit stage.`);
+        rows.push(toPlain(r));
+      }
+      return { rows, affected: 0 };
     }
     case 'count':
     case 'countDocuments': {

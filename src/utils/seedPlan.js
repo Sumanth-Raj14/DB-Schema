@@ -161,7 +161,7 @@ function inferKey(table) {
  * so the module is usable on its own. The real UI passes a richer one.
  */
 export function defaultCell(column, { index = 0, rng = Math.random } = {}) {
-  const type = String(column.type || '').toLowerCase();
+  const type = String(column.type || '').toLowerCase().replace(/\(\s*'.*/s, '');   // not the labels of an enum('…')
   const name = String(column.name || '').toLowerCase();
   if (/int|serial|number/.test(type)) {
     // A primary-key-ish integer is sequential and unique; anything else random.

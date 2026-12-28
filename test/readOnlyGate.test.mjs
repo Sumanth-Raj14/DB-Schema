@@ -16,8 +16,8 @@ const ids = {};
 
 before(async () => {
   for (const n of ['off.db', 'off-target.db', 'off-debug.db', 'off-export.db', 'on.db']) makeUserDb(f(n));
-  off = await startServer({ port: 3197, appDb: f('app-off.db'), writes: false });
-  on = await startServer({ port: 3199, appDb: f('app-on.db'), writes: true });
+  off = await startServer({ appDb: f('app-off.db'), writes: false });
+  on = await startServer({ appDb: f('app-on.db'), writes: true });
   ids.off = await off.addSqlite('user', f('off.db'));
   ids.offTarget = await off.addSqlite('target', f('off-target.db'));
   // Their own databases: a result must not depend on what earlier tests did.

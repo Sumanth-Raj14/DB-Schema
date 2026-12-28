@@ -23,27 +23,31 @@
 
 /** Break "numeric(10,2)" into its name and arguments. */
 export function parseType(raw) {
-  const s = String(raw ?? '').trim();
+  const whole = String(raw ?? '').trim();
+  // MySQL writes these after the length: int(10) unsigned zerofill.
+  const s = whole.replace(/(?:\s+(?:unsigned|signed|zerofill))+$/i, '');
+  const unsigned = /\sunsigned\b/i.test(whole.slice(s.length)) ? { unsigned: true } : {};
   const m = /^([a-zA-Z_][\w\s]*?)\s*(?:\(([^)]*)\))?\s*(\[\])?$/.exec(s);
-  if (!m) return { name: s.toLowerCase(), args: [], array: false, raw: s };
+  if (!m) return { name: s.toLowerCase(), args: [], array: false, raw: whole, ...unsigned };
   return {
     name: m[1].trim().toLowerCase(),
     args: m[2] ? m[2].split(',').map((x) => x.trim()) : [],
     array: !!m[3],
-    raw: s,
+    raw: whole,
+    ...unsigned,
   };
 }
 
 /** The families every engine's types collapse into. */
 const FAMILY = {
   // integers
-  smallint: 'int2', int2: 'int2', tinyint: 'int1',
+  smallint: 'int2', int2: 'int2', tinyint: 'int1', year: 'int2',
   integer: 'int4', int: 'int4', int4: 'int4', mediumint: 'int4',
   bigint: 'int8', int8: 'int8',
   serial: 'serial4', serial4: 'serial4', bigserial: 'serial8', serial8: 'serial8',
   smallserial: 'serial2',
   // exact and approximate numerics
-  numeric: 'decimal', decimal: 'decimal', money: 'decimal',
+  numeric: 'decimal', decimal: 'decimal', money: 'decimal', smallmoney: 'decimal',
   real: 'float4', float4: 'float4',
   'double precision': 'float8', float8: 'float8', double: 'float8', float: 'float8',
   // text
@@ -60,7 +64,7 @@ const FAMILY = {
   boolean: 'bool', bool: 'bool', bit: 'bool',
   uuid: 'uuid', uniqueidentifier: 'uuid',
   json: 'json', jsonb: 'json',
-  bytea: 'blob', blob: 'blob', varbinary: 'blob', binary: 'blob', longblob: 'blob', image: 'blob',
+  bytea: 'blob', blob: 'blob', varbinary: 'blob', binary: 'blob', longblob: 'blob', mediumblob: 'blob', tinyblob: 'blob', image: 'blob', rowversion: 'blob',
   xml: 'xml',
 };
 
@@ -79,7 +83,8 @@ const TARGET = {
     serial2: 'SMALLINT AUTO_INCREMENT', serial4: 'INT AUTO_INCREMENT', serial8: 'BIGINT AUTO_INCREMENT',
     decimal: 'DECIMAL', float4: 'FLOAT', float8: 'DOUBLE',
     char: 'CHAR', varchar: 'VARCHAR', text: 'LONGTEXT',
-    date: 'DATE', time: 'TIME', timestamp: 'DATETIME', timestamptz: 'DATETIME',
+    // Without the (6) MySQL rounds every value to the second.
+    date: 'DATE', time: 'TIME(6)', timestamp: 'DATETIME(6)', timestamptz: 'DATETIME(6)',
     bool: 'TINYINT(1)', uuid: 'CHAR(36)', json: 'JSON', blob: 'LONGBLOB', xml: 'LONGTEXT',
   },
   mssql: {
@@ -111,6 +116,20 @@ const TARGET = {
     date: 'TEXT', time: 'TEXT', timestamp: 'TEXT', timestamptz: 'TEXT',
     bool: 'INTEGER', uuid: 'TEXT', json: 'TEXT', blob: 'BLOB', xml: 'TEXT',
   },
+  questdb: {
+    // SHORT and BYTE cannot hold NULL, so nothing is made smaller than INT.
+    int1: 'INT', int2: 'INT', int4: 'INT', int8: 'LONG', serial2: 'INT', serial4: 'INT', serial8: 'LONG',
+    decimal: 'DECIMAL', float4: 'FLOAT', float8: 'DOUBLE',
+    char: 'VARCHAR', varchar: 'VARCHAR', text: 'VARCHAR',
+    date: 'TIMESTAMP', time: 'VARCHAR', timestamp: 'TIMESTAMP', timestamptz: 'TIMESTAMP',
+    bool: 'BOOLEAN', uuid: 'UUID', json: 'VARCHAR', blob: 'BINARY', xml: 'VARCHAR',
+  },
+};
+
+/** QuestDB's own type names, in words the table above knows. */
+const FROM_QUEST = {
+  symbol: 'text', string: 'text', long: 'bigint', short: 'smallint', byte: 'smallint', timestamp_ns: 'timestamp', date: 'timestamp',
+  float: 'real', ipv4: 'text', long128: 'text', long256: 'text', interval: 'text',
 };
 
 /** Families whose target keeps the (length) or (precision, scale). */
@@ -140,6 +159,9 @@ const LOSS = {
   'decimal→sqlite': 'NUMERIC affinity does not enforce precision or scale — rounding differs from the source.',
   'xml→mysql': 'Stored as text; no XML functions.',
   'xml→sqlite': 'Stored as text; no XML functions.',
+  'timestamptz→questdb': 'Stored in UTC. The zone it was written with is gone.',
+  'bool→questdb': 'QuestDB has no empty yes/no value: NULL becomes false.',
+  'date→questdb': 'Stored as midnight UTC of that day.',
   'time→oracle': 'Oracle has no TIME. An interval is the closest thing and is not the same.',
 };
 
@@ -171,6 +193,15 @@ export function mapType(sourceType, toEngine, { autoIncrement = false } = {}) {
   }
 
   let family = FAMILY[parsed.name];
+  let args = parsed.args;
+  if (/^max$/i.test(args[0])) { args = []; if (family === 'varchar') family = 'text'; }   // SQL Server: no limit
+
+  // No other engine has UNSIGNED, so the values need the next size up. A counter
+  // stays a BIGINT: only an integer can count, and none reaches 2^63.
+  if (parsed.unsigned && /^int/.test(family)) {
+    family = { int1: 'int2', int2: 'int4', int4: 'int8', int8: autoIncrement ? 'int8' : 'decimal' }[family];
+    args = family === 'decimal' ? ['20', '0'] : [];
+  }
 
   // A column marked auto-increment by introspection rather than by its type
   // name — MySQL reports `int` plus an EXTRA flag, not `serial`.
@@ -191,13 +222,19 @@ export function mapType(sourceType, toEngine, { autoIncrement = false } = {}) {
   }
 
   let type = target[family];
-  if (KEEPS_ARGS.has(family) && parsed.args.length && !/\(/.test(type)) {
-    type = `${type}(${parsed.args.join(', ')})`;
+  if (KEEPS_ARGS.has(family) && args.length && !/\(/.test(type) && (toEngine !== 'questdb' || family === 'decimal')) {
+    type = `${type}(${args.join(', ')})`;
   }
+  // A bare DECIMAL holds any number in PostgreSQL, and whole numbers in MySQL.
+  if (family === 'decimal' && !args.length && toEngine === 'mysql') type = 'DECIMAL(65, 30)';
+  if (family === 'decimal' && !args.length && (toEngine === 'questdb' || toEngine === 'mssql')) type = 'DECIMAL(38, 10)';
   // A varchar with no length is legal in Postgres and not in the others.
-  if (family === 'varchar' && !parsed.args.length && toEngine !== 'postgres' && toEngine !== 'sqlite') {
+  if (family === 'varchar' && !parsed.args.length && !['postgres', 'sqlite', 'questdb'].includes(toEngine)) {
     type = `${type}(255)`;
   }
+
+  // SQL Server and Oracle stop at 4000 characters, and a MySQL row at 65,535 bytes.
+  if (family === 'varchar' && Number(args[0]) > 4000 && target.varchar !== target.text && toEngine !== 'postgres') type = target.text;
 
   const loss = LOSS[`${family}→${toEngine}`] || '';
   if (parsed.array) {
@@ -212,6 +249,18 @@ export function mapType(sourceType, toEngine, { autoIncrement = false } = {}) {
       };
   }
   return { type, family, loss, unknown: false };
+}
+
+/** (a)(b) is not: the first bracket closes before the end. */
+function wholeInParens(s) {
+  if (!s.startsWith('(')) return false;
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '(') depth += 1;
+    else if (s[i] === ')') depth -= 1;
+    if (depth === 0) return i === s.length - 1;
+  }
+  return false;
 }
 
 /**
@@ -229,7 +278,10 @@ export function mapType(sourceType, toEngine, { autoIncrement = false } = {}) {
  */
 export function mapDefault(raw, toEngine, { family = null } = {}) {
   if (raw === null || raw === undefined || raw === '') return { value: null, dropped: false, note: '' };
-  const d = String(raw).trim();
+  // SQL Server prints them as ((1)), (N'x') and (getdate()).
+  let d = String(raw).trim();
+  while (wholeInParens(d)) d = d.slice(1, -1).trim();
+  d = d.replace(/^N(?=')/, '');
 
   // A sequence default is the identity, which the type mapping already turned
   // into the target's own auto-increment. Keeping it would double up.
@@ -238,8 +290,8 @@ export function mapDefault(raw, toEngine, { family = null } = {}) {
   }
 
   // "now" is spelled four ways and means the same thing.
-  if (/^(now\(\)|current_timestamp|getdate\(\)|sysdate|localtimestamp)/i.test(d)) {
-    const now = { postgres: 'now()', mysql: 'CURRENT_TIMESTAMP', mssql: 'GETDATE()', oracle: 'SYSTIMESTAMP', sqlite: 'CURRENT_TIMESTAMP' };
+  if (/^(now\(\)|current_timestamp|getdate\(\)|sysdatetime\(\)|sysdate|localtimestamp)/i.test(d)) {
+    const now = { postgres: 'now()', mysql: 'CURRENT_TIMESTAMP(6)', mssql: 'GETDATE()', oracle: 'SYSTIMESTAMP', sqlite: 'CURRENT_TIMESTAMP' };
     return { value: now[toEngine] || 'CURRENT_TIMESTAMP', dropped: false, note: '' };
   }
   if (/^current_date/i.test(d)) return { value: 'CURRENT_DATE', dropped: false, note: '' };
@@ -247,7 +299,7 @@ export function mapDefault(raw, toEngine, { family = null } = {}) {
   // A boolean literal, in whichever spelling.
   if (/^(true|false)$/i.test(d) || (family === 'bool' && /^[01]$/.test(d))) {
     const isTrue = /^true$/i.test(d) || d === '1';
-    const bool = (toEngine === 'postgres') ? (isTrue ? 'true' : 'false') : (isTrue ? '1' : '0');
+    const bool = (toEngine === 'postgres' || toEngine === 'questdb') ? (isTrue ? 'true' : 'false') : (isTrue ? '1' : '0');
     return { value: bool, dropped: false, note: '' };
   }
 
@@ -269,13 +321,40 @@ export function mapDefault(raw, toEngine, { family = null } = {}) {
 }
 
 /**
+ * The type with its size. PostgreSQL reports `character varying` and, beside it,
+ * 400. SQL Server gives every column both sizes: the length is in bytes, which
+ * for nvarchar is only wider than needed, and -1 for MAX.
+ */
+function sizedType(c) {
+  const family = FAMILY[parseType(c.type).name];
+  if (/\(/.test(c.type ?? '') || !KEEPS_ARGS.has(family)) return c.type;
+  if (family === 'decimal') return c.precision != null && c.scale != null ? `${c.type}(${c.precision}, ${c.scale})` : c.type;
+  if (Number(c.maxLength) === -1) return 'text';
+  return c.maxLength > 0 ? `${c.type}(${c.maxLength})` : c.type;
+}
+
+/**
  * Convert a whole table definition.
  * @returns {{table, losses}}  `losses` is one entry per column that lost something.
  */
-export function mapTable(table, toEngine) {
+export function mapTable(table, toEngine, fromEngine) {
   const losses = [];
+  // MySQL to MySQL there is nothing to convert, only something to lose. Not so
+  // for PostgreSQL: a serial's default names a sequence that is at the source.
+  if (fromEngine === 'mysql' && toEngine === 'mysql') {
+    const same = (table.columns || []).map((c) => ({ ...c, sourceType: c.type, type: c.isAutoIncrement ? `${c.type} AUTO_INCREMENT` : c.type }));
+    return { table: { ...table, columns: same }, losses };
+  }
+  if (fromEngine === 'mssql' && toEngine === 'mssql') {
+    const same = (table.columns || []).map((c) => ({ ...c, sourceType: c.type, type: c.type === 'rowversion' ? 'binary(8)' : c.isAutoIncrement ? `${c.type} IDENTITY(1,1)` : c.type }));
+    return { table: { ...table, columns: same }, losses };
+  }
+  if (toEngine === 'questdb' && table.primaryKey?.length) {
+    losses.push({ column: table.primaryKey.join(', '), from: 'PRIMARY KEY', to: '', note: 'QuestDB has no primary keys. A second copy of a row is kept, unless the key has the time column in it.', unknown: false });
+  }
   const columns = (table.columns || []).map((c) => {
-    const r = mapType(c.type, toEngine, { autoIncrement: !!(c.isAutoIncrement ?? c.autoIncrement) });
+    const known = fromEngine === 'questdb' && FROM_QUEST[parseType(c.type).name];
+    const r = mapType(known || sizedType(c), toEngine, { autoIncrement: !!(c.isAutoIncrement ?? c.autoIncrement) });
     if (r.loss) losses.push({ column: c.name, from: c.type, to: r.type, note: r.loss, unknown: r.unknown });
 
     const d = mapDefault(c.default ?? c.columnDefault, toEngine, { family: r.family });
@@ -309,12 +388,11 @@ export function coerceValue(value, toEngine) {
   if (value === null || value === undefined) return null;
 
   if (typeof value === 'boolean') {
-    // Only PostgreSQL has a real boolean; the others take 0/1.
-    return toEngine === 'postgres' ? value : (value ? 1 : 0);
+    // PostgreSQL and QuestDB have a real boolean; the others take 0/1.
+    return toEngine === 'postgres' || toEngine === 'questdb' ? value : (value ? 1 : 0);
   }
 
   if (value instanceof Date) {
-    // An ISO string is understood everywhere; a Date object is not.
     return toEngine === 'postgres' ? value : value.toISOString();
   }
 

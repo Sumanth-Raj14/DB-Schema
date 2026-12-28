@@ -405,21 +405,6 @@ export function insertSetTable(doc, pos) {
 }
 
 /**
- * Qualify a table for a generated statement.
- *
- * With a default schema chosen, a table in it is written bare and a table
- * outside it is written `schema.table`. Writing every name bare is how
- * `SELECT * FROM orders` fails on SQL Server when `orders` lives in `sales`.
- */
-export function qualifyTable(table, defaultSchema) {
-  const name = typeof table === 'string' ? table : table?.name;
-  if (!name) return '';
-  const schema = typeof table === 'string' ? null : table?.schema;
-  if (!schema || !defaultSchema) return name;
-  return String(schema) === String(defaultSchema) ? name : `${schema}.${name}`;
-}
-
-/**
  * What the default-schema menu should offer, by WIRE PROTOCOL — never by engine
  * name, which is how Supabase and Neon once lost their Postgres behaviour here.
  *

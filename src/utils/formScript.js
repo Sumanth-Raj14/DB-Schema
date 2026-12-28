@@ -99,7 +99,7 @@ var app = {
   run: function (program, args, options) { return app.startProcess(program, args, options).then(function (p) { return p.waitForFinished(); }); },
   runBash: function (code) { return app.run('bash', ['-c', code]); },
   runPowerShell: function (code) { return app.run('powershell', ['-NoProfile', '-NonInteractive', '-Command', code]); },
-  runPython: function (code) { return app.run('python', ['-c', code]); },
+  runPython: function (code) { return app.sysInfo().then(function (i) { return app.run(/^(Darwin|Linux)$/.test((i || {}).os) ? 'python3' : 'python', ['-c', code]); }); },
   runNode: function (code) { return app.run('node', ['-e', code]); },
   runAppleScript: function (code) { return app.run('osascript', ['-e', code]); },
   sessionStorage: {

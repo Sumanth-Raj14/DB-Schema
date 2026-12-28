@@ -93,7 +93,7 @@ export const GEN_ORDER = ['auto', 'skip', 'sequence', 'integer', 'decimal', 'boo
 
 /** Coarse type family from a raw column type string. */
 function typeKind(type) {
-  const t = String(type || '').toLowerCase();
+  const t = String(type || '').toLowerCase().replace(/\(\s*'.*/s, '');   // not the labels of an enum('…')
   if (/uuid/.test(t)) return 'uuid';
   if (/bool/.test(t)) return 'bool';
   if (/serial/.test(t)) return 'serial';

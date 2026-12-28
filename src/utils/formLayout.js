@@ -19,7 +19,8 @@ export const WIDTHS = ['half', 'full'];
  * "timestamp" must not be read as "time", and "smallint" is still an int.
  */
 export function inferControl(column) {
-  const t = String(column?.type || column?.rawType || '').toLowerCase();
+  // Without the labels: enum('print','update') is neither a number nor a date.
+  const t = String(column?.type || column?.rawType || '').toLowerCase().replace(/\(\s*'.*/s, '');
   if (column?.isFk) return 'select';              // an FK is a choice, not free text
   if (/bool|bit\b/.test(t)) return 'checkbox';
   if (/timestamp|datetime/.test(t)) return 'datetime';
@@ -27,7 +28,7 @@ export function inferControl(column) {
   if (/int|serial|decimal|numeric|real|double|float|money/.test(t)) return 'number';
   if (/json|xml|clob|blob/.test(t)) return 'textarea';
   // A long varchar is a paragraph in practice; a short one is a line.
-  if (/char|varying/.test(t) && Number(column?.maxLength) > 255) return 'textarea';
+  if (/char|varying/.test(t) && Number(column?.maxLength ?? /\((\d+)\)/.exec(t)?.[1]) > 255) return 'textarea';
   // Bare TEXT is NOT assumed to be prose: SQLite declares every string column
   // TEXT, so assuming a paragraph would turn a whole form into text areas. The
   // designer switches a genuinely long column over in one click.

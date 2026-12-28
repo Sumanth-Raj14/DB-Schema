@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CATALOG, CATALOG_BY_TYPE } from '../src/utils/engineCatalog.js';
 
 // The editor's SQL dialect used to be chosen by matching the engine NAME
-// ("postgres*", "redshift", "cockroach"). Expanding the catalogue to 166
+// ("postgres*", "redshift", "cockroach"). Expanding the catalogue to 176
 // engines silently broke that: Supabase, Neon, TimescaleDB, CrateDB and the
 // rest fell through to StandardSQL and lost Postgres highlighting.
 //
@@ -13,7 +13,7 @@ import { CATALOG, CATALOG_BY_TYPE } from '../src/utils/engineCatalog.js';
 const KINDS_WITH_A_DIALECT = new Set(['postgres', 'mysql', 'sqlite', 'duckdb', 'mssql']);
 
 test('every Postgres-wire engine really does report kind "postgres"', () => {
-  for (const type of ['postgresql', 'supabase', 'neon', 'timescaledb', 'cratedb', 'questdb',
+  for (const type of ['postgresql', 'supabase', 'neon', 'timescaledb', 'cratedb', 'greptimedb',
     'cockroachdb', 'redshift', 'yugabytedb', 'greenplum', 'materialize', 'alloydb', 'xata']) {
     assert.equal(CATALOG_BY_TYPE[type]?.kind, 'postgres', `${type} should be postgres-wire`);
   }

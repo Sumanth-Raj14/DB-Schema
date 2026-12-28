@@ -338,6 +338,12 @@
   border: 1px solid var(--border-color);
 }
 
+.noticeInset { margin: 0 14px 10px; }
+.timeFacts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 14px; font-size: 12px; }
+.timeFacts div { display: flex; gap: 6px; }
+.timeFacts dt { color: var(--text-muted); }
+.timeFacts dd { margin: 0; color: var(--text-primary); }
+
 .results { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .resOk, .resErr, .resNotice {
   display: flex;

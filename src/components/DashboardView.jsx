@@ -43,7 +43,7 @@ function fmtSecs(s) {
 // Maintenance actions per engine family. `action` must match the server's
 // per-engine whitelist exactly (it maps each one to a hard-coded SQL template);
 // `needsTable` actions stay disabled until a table is picked. Engines outside
-// these three families get no card at all.
+// these families get no card at all.
 const MAINTENANCE = {
   postgres: [
     { action: 'vacuum', label: 'Vacuum' },
@@ -54,6 +54,10 @@ const MAINTENANCE = {
   mysql: [
     { action: 'analyze', label: 'Analyze table', needsTable: true },
     { action: 'optimize', label: 'Optimize table', needsTable: true },
+  ],
+  tds: [
+    { action: 'analyze', label: 'Analyze table', needsTable: true },
+    { action: 'reindex-table', label: 'Reindex table', needsTable: true },
   ],
   sqlite: [
     { action: 'vacuum', label: 'Vacuum' },
@@ -66,7 +70,7 @@ const MAINTENANCE = {
 function maintenanceFamily(type) {
   if (type === 'sqlite') return 'sqlite';
   const wire = ENGINE_BY_TYPE[type]?.wire;
-  return wire === 'postgres' || wire === 'mysql' ? wire : null;
+  return wire !== 'sqlite' && MAINTENANCE[wire] ? wire : null;
 }
 
 function loadPanels(connId) {

@@ -1,117 +1,170 @@
-// LIVE PATH UNVERIFIED (no Databricks workspace in this environment) — best-effort against the documented @databricks/sql API.
-//
-// Databricks SQL warehouse driver. Mirrors the { success, rows, fields, rowCount, ms, error }
-// result shape used by ../drivers.js. The @databricks/sql package is lazy-loaded via dynamic
-// import so a missing dependency surfaces as a plain { success:false, error } (which the shared
-// connectionErrors classifier turns into DRIVER_MISSING) rather than crashing module load.
-//
-// Connection-field mapping (saved connection record -> @databricks/sql connect options):
-//   host    <- conn.host                        (server hostname, no https:// scheme)
-//   path    <- conn.httpPath || conn.subsystem  (SQL warehouse HTTP path, e.g. /sql/1.0/warehouses/xxxx)
-//   token   <- conn.password                    (personal access token)
-//   catalog <- conn.database || undefined       (applied via USE CATALOG when present)
-//   schema  <- conn.schema  || undefined        (applied via USE SCHEMA when present)
-
-// Quote a Databricks identifier with backticks, doubling any embedded backtick.
-const quoteIdent = (name) => '`' + String(name).replaceAll('`', '``') + '`';
-
-// Build the connect() options from a saved connection record.
-function connectOptions(conn) {
-  return {
-    host: conn.host,
-    path: conn.httpPath || conn.subsystem,
-    token: conn.password,
-  };
-}
-
-// Run one statement to completion and return its rows as plain objects.
-// executeStatement(runAsync) -> fetchAll() -> close(), with close() guaranteed.
-async function runStatement(session, sql, options = {}) {
-  const op = await session.executeStatement(sql, { runAsync: true, ...options });
-  try {
-    return await op.fetchAll();
-  } finally {
-    await op.close();
-  }
-}
-
-// Apply catalog/schema scoping when the connection specifies them. Advisory:
-// harmless on a fresh session and skipped entirely when neither is provided.
-async function applyScope(session, conn) {
-  const catalog = conn.database || undefined;
-  const schema = conn.schema || undefined;
-  if (catalog) await runStatement(session, `USE CATALOG ${quoteIdent(catalog)}`);
-  if (schema) await runStatement(session, `USE SCHEMA ${quoteIdent(schema)}`);
-}
-
 /**
- * Connectivity probe: open a session, run `SELECT 1 AS ok`, succeed on any rows.
- * @returns {Promise<{success:boolean, error?:string}>}
+ * Databricks SQL warehouses, through the SQL Statement Execution API over HTTPS.
+ *
+ * Not the @databricks/sql package: npm audit reports high-severity problems in
+ * it that no newer version for this Node release fixes, and this API is a few requests.
+ * The price: SQL warehouses only (no all-purpose clusters), and at most 25 MiB in one answer.
+ *
+ * Connection fields:
+ *   host       the workspace's address (dbc-….cloud.databricks.com, adb-….azuredatabricks.net)
+ *   password   a personal access token, or an OAuth access token
+ *   subsystem  the warehouse's HTTP path (/sql/1.0/warehouses/…) or just its id
+ *   database   the catalog. Blank uses the workspace's default.
+ *
+ * Tested against a local stand-in for the API (test/warehouses.test.mjs), never
+ * against Databricks itself.
  */
+import { setTimeout as sleep } from 'node:timers/promises';
+import { getJson } from './timeseries.js';
+import { mapCatalog } from '../introspectPg.js';
+import { readOnlyStatement } from '../writeGate.js';
+
+const API = '/api/2.0/sql/statements';
+
+function target(conn) {
+  const given = String(conn.host ?? '').trim();
+  if (!given) throw new Error('Give the address of the workspace in the Host field.');
+  const url = new URL(/^https?:\/\//i.test(given) ? given : `https://${given}`);
+  const warehouse = /^(?:\/?sql\/1\.0\/(?:warehouses|endpoints)\/)?([0-9a-z]+)\/?$/i.exec((conn.subsystem ?? '').trim())?.[1];
+  if (!warehouse) {
+    throw new Error('Give the HTTP path of a SQL warehouse, /sql/1.0/warehouses/…, in the Group / Folder field. All-purpose clusters are not supported.');
+  }
+  // The token never travels in the clear, except to a program on this computer.
+  const clear = url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname);
+  return { warehouse, at: { ...conn, host: url.hostname, port: url.port || conn.port || 443, ssl_mode: clear ? 'disable' : 'verify-full' } };
+}
+
+// Databricks' own comments, strings (both quotes, a backslash escapes, except in r'…') and names.
+// Comments nest, which a pattern cannot follow: one that holds another is not matched, and is refused below.
+const QUOTED = /--(?:\\\n|[^\r\n])*|\/\*(?:(?!\/\*)[\s\S])*?\*\/|\b[rR]'[^']*'|\b[rR]"[^"]*"|'(?:\\[\s\S]|[^'\\])*'|"(?:\\[\s\S]|[^"\\])*"|`(?:``|[^`])*`/g;
+const QUOTED_OR_MARK = new RegExp(`${QUOTED.source}|\\?(?!::)`, 'g');   // ?:: is the try-cast operator
+
+const typeOf = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? 'BIGINT' : 'DOUBLE') : typeof v === 'boolean' ? 'BOOLEAN' : 'STRING');
+const textOf = (v) => (v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+/** Every value arrives as text. Whole numbers a JS number cannot hold stay text. */
+function convert(type, v) {
+  if (v === null || v === undefined) return null;
+  if (type === 'BOOLEAN') return v === 'true';
+  if (/^(BYTE|SHORT|INT|LONG)$/.test(type)) return Number.isSafeInteger(Number(v)) ? Number(v) : v;
+  if (/^(FLOAT|DOUBLE)$/.test(type)) return Number.isFinite(Number(v)) ? Number(v) : v;
+  return v;
+}
+
+/** Run one statement to its end. @returns {{ rows: object[], fields: string[] }} */
+async function run(conn, statement, params = [], patience = Infinity) {
+  const { at, warehouse } = target(conn);
+  const call = (method, path, body) => getJson(at, {
+    method, path, headers: { Authorization: `Bearer ${conn.password ?? ''}`, 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  // The API knows named parameters only.
+  let marks = 0;
+  const text = params.length ? statement.replace(QUOTED_OR_MARK, (m) => (m === '?' ? `:p${marks++}` : m)) : statement;
+  if (params.length !== marks) throw new Error(`The statement has ${marks} parameter marks, for ${params.length} values.`);
+
+  const started = Date.now();
+  let r = await call('POST', `${API}/`, {
+    warehouse_id: warehouse, statement: text, catalog: conn.database || undefined,
+    parameters: params.map((v, i) => (v === null || v === undefined ? { name: `p${i}` } : { name: `p${i}`, value: textOf(v), type: typeOf(v) })),
+    disposition: 'INLINE', format: 'JSON_ARRAY', wait_timeout: '10s', on_wait_timeout: 'CONTINUE',
+  });
+  // A stopped warehouse starts by itself, which can take minutes.
+  for (let wait = 100; ['PENDING', 'RUNNING'].includes(r.status?.state); wait = Math.min(wait * 2, 2000)) {
+    if (Date.now() - started > patience) {
+      await call('POST', `${API}/${r.statement_id}/cancel`, {}).catch(() => {});
+      throw new Error('The SQL warehouse accepted the token, and is still starting. Try again in a few minutes.');
+    }
+    await sleep(wait);
+    r = await call('GET', `${API}/${r.statement_id}`);
+  }
+  if (r.status?.state !== 'SUCCEEDED') throw new Error(r.status?.error?.message || `The statement ended as ${r.status?.state || 'unknown'}.`);
+
+  const columns = r.manifest?.schema?.columns ?? [];
+  const rows = [];
+  for (let part = r.result; part; part = part.next_chunk_internal_link ? await call('GET', part.next_chunk_internal_link) : null) {
+    for (const row of part.data_array ?? []) rows.push(Object.fromEntries(columns.map((c, i) => [c.name, convert(c.type_name, row[i])])));
+  }
+  return { rows, fields: columns.map((c) => c.name) };
+}
+
 export async function testDatabricks(conn) {
-  let client, session;
   try {
-    // Lazy import inside try so a missing package propagates as { success:false, error }.
-    const { DBSQLClient } = await import('@databricks/sql');
-    client = new DBSQLClient();
-    await client.connect(connectOptions(conn));
-    session = await client.openSession();
-    const rows = await runStatement(session, 'SELECT 1 AS ok');
-    return { success: Array.isArray(rows) && rows.length > 0 };
+    await run(conn, 'SELECT 1 AS ok', [], 45_000);
+    return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
-  } finally {
-    // ALWAYS close session + client, in that order.
-    if (session) { try { await session.close(); } catch { /* already closed */ } }
-    if (client) { try { await client.close(); } catch { /* already closed */ } }
   }
 }
 
-/**
- * Execute a SQL statement against a Databricks SQL warehouse.
- * @param {object} conn      saved connection record (see mapping above)
- * @param {string} sql       statement text
- * @param {boolean} readOnly advisory only (see note below); accepted for signature parity
- * @param {Array}  params    positional bind values for `?` placeholders
- * @returns {Promise<{success:boolean, rows?:object[], fields?:string[], rowCount?:number, ms?:number, error?:string}>}
- */
 export async function execDatabricks(conn, sql, readOnly = true, params = []) {
-  // readOnly is advisory for Databricks: access is governed by Unity Catalog and
-  // the token's grants, and the JS driver exposes no session-level read-only
-  // toggle, so the flag is accepted for parity with the other drivers but not acted on.
-  void readOnly;
   const started = Date.now();
-  let client, session;
+  if (readOnly) {
+    // The shared check reads the text of any engine. This one reads it as
+    // Databricks does: with its strings, names and comments out of the way.
+    const bare = sql.replace(QUOTED, ' ');
+    // A mark that is left belongs to a comment inside a comment, or is never closed.
+    const check = /\r(?!\n)/.test(sql) || /['"`]|\/\*|\*\//.test(bare)
+      ? { ok: false, reason: 'A comment inside a comment, an open quote or a lone carriage return cannot be checked while the server is read-only.' }
+      : readOnlyStatement(bare, { kind: 'databricks' });
+    if (!check.ok) return { success: false, code: 'READ_ONLY', error: check.reason };
+  }
   try {
-    // Lazy import inside try so a missing package propagates as { success:false, error }.
-    const { DBSQLClient } = await import('@databricks/sql');
-    client = new DBSQLClient();
-    await client.connect(connectOptions(conn));
-    session = await client.openSession();
-    await applyScope(session, conn);
-
-    // Parameter passthrough: @databricks/sql binds positional `?` placeholders via
-    // `ordinalParameters`. Attach only when values are present; otherwise run the
-    // statement unparameterized. (If a driver version lacks this option it ignores it.)
-    const options = { runAsync: true };
-    if (Array.isArray(params) && params.length > 0) options.ordinalParameters = params;
-
-    const op = await session.executeStatement(sql, options);
-    let rows;
-    try {
-      rows = await op.fetchAll();
-    } finally {
-      await op.close();
-    }
-    rows = Array.isArray(rows) ? rows : [];
-    // Rows arrive as plain objects; derive fields from the first row's keys.
-    const fields = Object.keys(rows[0] || {});
-    return { success: true, rows, fields, rowCount: rows.length, ms: Date.now() - started };
+    const { rows, fields } = await run(conn, sql, params);
+    // A write answers with one row that counts the rows it changed.
+    const changed = readOnly ? null : rows[0]?.num_affected_rows;
+    return { success: true, rows, fields, rowCount: changed ?? rows.length, ms: Date.now() - started };
   } catch (err) {
     return { success: false, error: err.message, ms: Date.now() - started };
-  } finally {
-    // ALWAYS close session + client, in that order.
-    if (session) { try { await session.close(); } catch { /* already closed */ } }
-    if (client) { try { await client.close(); } catch { /* already closed */ } }
+  }
+}
+
+export async function listDatabricksCatalogs(conn) {
+  try {
+    const { rows, fields } = await run(conn, 'SHOW CATALOGS');
+    return { success: true, databases: rows.map((r) => r[fields[0]]) };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+export async function introspectDatabricks(conn) {
+  try {
+    const all = async (sql) => (await run(conn, sql)).rows;
+    const catalog = conn.database || (await all('SELECT current_catalog() AS c'))[0].c;
+    const from = `\`${catalog.replaceAll('`', '``')}\`.information_schema`;
+    const [schemas, tables, columns, keys] = await Promise.all([
+      all(`SELECT schema_name AS name FROM ${from}.schemata WHERE schema_name <> 'information_schema' ORDER BY schema_name`),
+      all(`SELECT t.table_schema AS \`schema\`, t.table_name AS name, t.table_type AS type, t.comment, v.view_definition AS definition
+FROM ${from}.tables t
+LEFT JOIN ${from}.views v ON v.table_schema = t.table_schema AND v.table_name = t.table_name
+WHERE t.table_schema <> 'information_schema'`),
+      // Positions count from 0 here, and from 1 in every other engine.
+      all(`SELECT table_schema AS \`schema\`, table_name AS \`table\`, column_name AS name, full_data_type AS data_type, is_nullable, column_default, ordinal_position + 1 AS ordinal, comment
+FROM ${from}.columns
+WHERE table_schema <> 'information_schema'`),
+      all(`SELECT t.constraint_type AS type, k.constraint_name AS \`constraint\`, k.table_schema AS \`schema\`, k.table_name AS \`table\`, k.column_name AS \`column\`, k.ordinal_position AS ordinal,
+  p.table_schema AS ref_schema, p.table_name AS ref_table, p.column_name AS ref_column, r.delete_rule AS on_delete, r.update_rule AS on_update
+FROM ${from}.key_column_usage k
+JOIN ${from}.table_constraints t ON t.constraint_schema = k.constraint_schema AND t.constraint_name = k.constraint_name
+LEFT JOIN ${from}.referential_constraints r ON r.constraint_schema = k.constraint_schema AND r.constraint_name = k.constraint_name
+LEFT JOIN ${from}.key_column_usage p ON p.constraint_schema = r.unique_constraint_schema AND p.constraint_name = r.unique_constraint_name AND p.ordinal_position = k.position_in_unique_constraint
+ORDER BY k.ordinal_position`).catch(() => []),   // a tree without keys is better than none
+    ]);
+    const mapped = mapCatalog({
+      tables: tables.map((t) => ({ ...t, kind: t.type === 'MATERIALIZED_VIEW' ? 'matview' : /VIEW/.test(t.type) ? 'view' : 'table' })),
+      columns,
+      pks: keys.filter((k) => k.type === 'PRIMARY KEY'),
+      uniques: keys.filter((k) => k.type === 'UNIQUE'),
+      // A key into another catalog has no row for its other end here.
+      fks: keys.filter((k) => k.type === 'FOREIGN KEY' && k.ref_column),
+    });
+    const names = schemas.map((s) => s.name);
+    return {
+      success: true, engine: 'databricks', database: catalog, ...mapped,
+      schemas: names, defaultSchema: names.includes('default') ? 'default' : names[0], routines: [],
+    };
+  } catch (err) {
+    return { success: false, error: err.message };
   }
 }

@@ -207,3 +207,10 @@ test('foreignKeyDDL supports composite (multi-column) keys', () => {
   const sql = fkDDL2({ fromTable: 'order_items', fromColumns: ['order_id', 'product_id'], toTable: 'line', toColumns: ['oid', 'pid'] }, 'postgresql');
   assert.match(sql, /FOREIGN KEY \("order_id", "product_id"\) REFERENCES "line" \("oid", "pid"\)/);
 });
+
+test('a QuestDB table is ordered by its time, and a key with the time in it replaces duplicates', () => {
+  const sql = createTableDDL({ schema: 'public', name: 't', columns: [{ name: 'site', type: 'SYMBOL' }, { name: 'at', type: 'TIMESTAMP', nullable: false }, { name: 'v', type: 'INT', default: '1' }], primaryKey: ['at', 'site'] }, 'questdb', { multi: true });
+  assert.equal(sql.replace(/\s+/g, ' '), 'CREATE TABLE "t" ( "site" SYMBOL, "at" TIMESTAMP NOT NULL, "v" INT ) TIMESTAMP("at") PARTITION BY DAY DEDUP UPSERT KEYS("at", "site");');
+  // A time that may be empty cannot order the table: a row without it would be refused.
+  assert.doesNotMatch(createTableDDL({ name: 't', columns: [{ name: 'at', type: 'TIMESTAMP', nullable: true }] }, 'questdb'), /PARTITION/);
+});

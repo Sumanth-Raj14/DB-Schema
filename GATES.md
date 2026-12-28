@@ -417,6 +417,47 @@ wrong six times out of twenty-five.
   EXPECT: /^\W*fail 0\s*$/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=1ef9af5bc954f0899cb36ea0aba352374a9b57f2ec3eef693af8040885c10574; exit=0; EXPECT=matched; output-sha256=79d7cec39877c70a2a9a2634951a2176d299603b0b76f6deef933c5069234ad0; output-bytes=722; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
+## Time-series databases
+
+Live gates (T1-T5) need the real servers: scripts/verify-timeseries.mjs takes their
+addresses from PLC_TS_* variables and fails when one is missing, so a green result
+can never come from a server that was not there.
+
+- [ ] T1: QuestDB connects, lists tables with their time column, partitioning and retention, pages the data grid newest first with nanoseconds intact, exports, explains and cancels
+  CHECK: node scripts/verify-timeseries.mjs questdb
+  EXPECT: /^questdb: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] T2: A read-only connection is refused writes on servers that speak the PostgreSQL protocol but ignore its read-only setting, and GreptimeDB lists its tables with time index and tags
+  CHECK: node scripts/verify-timeseries.mjs greptimedb
+  EXPECT: /^greptimedb: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] T3: TimescaleDB shows hypertables with chunks, compression, retention and continuous aggregates, hides its chunk tables, and edits a row whose time has microseconds
+  CHECK: node scripts/verify-timeseries.mjs timescaledb
+  EXPECT: /^timescaledb: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] T4: InfluxDB 1.x, 2.x and 3.x connect with their own sign-in, list measurements, tags and fields, fill the data grid, run InfluxQL, Flux and SQL, and refuse writes when read-only
+  CHECK: node scripts/verify-timeseries.mjs influxdb
+  EXPECT: /^influxdb: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] T5: Prometheus and VictoriaMetrics connect, list metrics with their labels, fill the data grid with raw samples and run PromQL
+  CHECK: node scripts/verify-timeseries.mjs prometheus
+  EXPECT: /^prometheus: all \d+ checks passed$/m
+  EVIDENCE: pending
+
+- [ ] T6: The time-series drivers, including OpenTSDB and Graphite, pass their tests against recorded and stand-in answers without any server
+  CHECK: node --test test/timeseries.test.mjs
+  EXPECT: /^\W*fail 0\s*$/m
+  EVIDENCE: pending
+
+- [ ] T7: The connection picker has a Time series group, the form asks each engine for what it really needs, and the live table view shows a table's time column, partitioning and retention
+  CHECK: npx vitest run test/ui/TimeSeriesUi.test.jsx
+  EXPECT: /Tests\s+\d+ passed \(\d+\)/
+  EVIDENCE: pending
+
 ## Cannot be built here
 
 - [ ] Z1: ValentinaDB and Valentina Server administration — register databases and projects, manage the licence, server state, backups, INI file, diagnose/clone/compact/defragment, print via a Valentina-attached printer, and the SQLite-to-ValentinaDB converter

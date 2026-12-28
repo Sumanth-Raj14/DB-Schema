@@ -139,6 +139,9 @@ router.delete('/dumps/:id', async (req, res) => {
   } catch (err) { failed(res, err); }
 });
 
+// A statement that a MySQL transaction can take back.
+const MYSQL_UNDOABLE = /^(?:\s|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\/\*(?!!|M!)[\s\S]*?\*\/)*(?:insert|update|delete|replace|set\s+(?:names|foreign_key_checks|unique_checks|sql_mode|time_zone))\b/i;
+
 /**
  * POST /restore — run a .sql dump against a connection.
  *
@@ -150,7 +153,8 @@ router.delete('/dumps/:id', async (req, res) => {
  *   - writes must be enabled server-side (ALLOW_DB_WRITES), same as any write
  *   - the caller must pass `confirm` matching the connection name
  *   - it runs inside ONE transaction where the engine supports it, so a dump
- *     that fails half way leaves nothing behind
+ *     that fails half way leaves nothing behind. MySQL does not: it commits at
+ *     every CREATE, ALTER and DROP
  *   - it stops at the first error by default; continuing past one is opt-in
  */
 router.post('/restore', async (req, res) => {
@@ -185,11 +189,10 @@ router.post('/restore', async (req, res) => {
     // A stored dump is read here, so what runs is exactly what was stored.
     const sql = dumpId ? await readDump(dumpId) : req.body.sql;
     if (sql === null) return res.status(404).json({ success: false, error: 'Dump not found' });
-    const { splitStatements } = await import('../../src/utils/sqlInspect.js');
-    const statements = splitStatements(String(sql))
-      .filter((st) => st.masked.trim())          // skip comment-only chunks
-      .map((st) => st.text.trim())
-      .filter(Boolean);
+    const kind = resolveKind(conn.type);
+    const mysql = kind === 'mysql';
+    const { splitScript } = await import('../../src/utils/splitScript.js');
+    const statements = splitScript(sql, kind);
 
     if (!statements.length) {
       return res.json({ success: false, error: 'That file contains no SQL statements.' });
@@ -200,8 +203,15 @@ router.post('/restore', async (req, res) => {
     // they are also incompatible in fact: one failed statement aborts the whole
     // transaction, so every statement after it fails with "current transaction
     // is aborted" and the commit applies nothing. Measured, not assumed.
-    const opened = continueOnError ? null : await openTxnSession(target);
-    const transactional = !!opened?.success;
+    // MySQL gets one session either way: a dump switches foreign key checks off
+    // for the statements after it. Undoing is claimed only for a file of rows,
+    // because CREATE, ALTER, LOCK TABLES and the like commit by themselves.
+    // ponytail: MyISAM rows are not undone either; ask for the engine if that is ever used.
+    // SQL Server needs the one connection as well (SET IDENTITY_INSERT), without the transaction.
+    const mssql = kind === 'mssql';
+    const opened = continueOnError && !mysql && !mssql ? null : await openTxnSession(target, { autocommit: mssql && continueOnError });
+    const inSession = !!opened?.success;
+    const transactional = inSession && !(mssql && continueOnError) && !(mysql && (continueOnError || !statements.every((s) => MYSQL_UNDOABLE.test(s))));
     const sid = opened?.sessionId;
 
     const results = [];
@@ -210,7 +220,7 @@ router.post('/restore', async (req, res) => {
 
     for (let i = 0; i < statements.length; i++) {
       const stmt = statements[i];
-      const r = transactional
+      const r = inSession
         ? await txnExec(sid, stmt)
         : await executeQuery(target, stmt, { readOnly: false });
 
@@ -246,6 +256,7 @@ router.post('/restore', async (req, res) => {
       });
     }
 
+    if (inSession) await txnEnd(sid, failed && !continueOnError ? 'rollback' : 'commit').catch(() => {});
     res.json({
       success: !failed,
       transactional: false,

@@ -21,7 +21,7 @@ export default function UserGuide() {
         </div>
         <div className={styles.guideWelcomeBadges}>
           <span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>Beginner Friendly</span>
-          <span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>166 Engines</span>
+          <span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>176 Engines</span>
           <span className={`${styles.guideBadge} ${styles.guideBadgeOrange}`}>Live &amp; Offline</span>
           <span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>38 Export Formats</span>
         </div>

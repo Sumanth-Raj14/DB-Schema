@@ -4,36 +4,26 @@
 // Two throwaway servers, one each way; never the user's store or ports.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync, rmSync } from 'node:fs';
 import { lanAddresses } from '../scripts/lan.mjs';
+import { freePort, startApp } from './helpers/gateServer.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const servers = [];
+// Sign-in required; sign-in off; sign-in required and open to the network.
+const LOCKED = await freePort(); const OPEN = await freePort(); const NETWORK = await freePort();
 
 async function start(port, env) {
-  const db = join(tmpdir(), `plc-lan-${port}-${process.pid}.db`);
-  const srv = spawn(process.execPath, ['server/index.js'], {
-    cwd: ROOT, stdio: 'ignore',
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DB_PATH: db, REQUIRE_AUTH: '', ...env },
-  });
-  servers.push({ srv, db });
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) return; } catch { /* starting */ }
-    await sleep(100);
-  }
-  throw new Error(`server on ${port} did not start`);
+  const db = join(tmpdir(), `plc-lan-${port}-${process.pid}-${Date.now()}.db`);
+  servers.push({ srv: await startApp({ PORT: port, DB_PATH: db, REQUIRE_AUTH: '', ...env }), db });
 }
 
 before(async () => {
-  await start(3212, { REQUIRE_AUTH: '1' });
-  await start(3213, {});
+  await start(LOCKED, { REQUIRE_AUTH: '1' });
+  await start(OPEN, {});
   // Network-facing, sign-in on, no accounts yet: the state `npm run lan` starts in.
-  await start(3214, { REQUIRE_AUTH: '1', HOST: '0.0.0.0' });
+  await start(NETWORK, { REQUIRE_AUTH: '1', HOST: '0.0.0.0' });
 });
 after(() => {
   for (const { srv, db } of servers) {
@@ -55,36 +45,36 @@ test('lanAddresses lists external IPv4 only', () => {
 });
 
 test('with sign-in required, this machine\'s LAN origin is accepted', { skip: !ip && 'no LAN address on this machine' }, async () => {
-  const r = await me(3212, `http://${ip}:3212`);
+  const r = await me(LOCKED, `http://${ip}:${LOCKED}`);
   assert.equal(r.status, 200);
-  assert.equal(r.headers.get('access-control-allow-origin'), `http://${ip}:3212`);
-  const other = await me(3212, `http://${ip}:5175`);
+  assert.equal(r.headers.get('access-control-allow-origin'), `http://${ip}:${LOCKED}`);
+  const other = await me(LOCKED, `http://${ip}:5175`);
   assert.equal(other.headers.get('access-control-allow-origin'), null, 'another port is another origin');
 });
 
 test('with sign-in off, the same LAN origin is refused', { skip: !ip && 'no LAN address on this machine' }, async () => {
-  const r = await me(3213, `http://${ip}:3213`);
+  const r = await me(OPEN, `http://${ip}:${OPEN}`);
   assert.notEqual(r.status, 200);
   assert.equal(r.headers.get('access-control-allow-origin'), null);
 });
 
 test('an address that is not this machine is refused even with sign-in on', async () => {
   for (const origin of ['http://203.0.113.9:5175', 'http://evil.example', 'http://192.168.0.202.evil.example:5175']) {
-    const r = await me(3212, origin);
+    const r = await me(LOCKED, origin);
     assert.equal(r.headers.get('access-control-allow-origin'), null, origin);
   }
 });
 
 test('with sign-in on, the learning sandboxes refuse anonymous callers', async () => {
   for (const path of ['/learn/lessons', '/sandbox/grade', '/practice/import']) {
-    const r = await fetch(`http://127.0.0.1:3212/api${path}`, { method: path === '/learn/lessons' ? 'GET' : 'POST' });
+    const r = await fetch(`http://127.0.0.1:${LOCKED}/api${path}`, { method: path === '/learn/lessons' ? 'GET' : 'POST' });
     assert.equal(r.status, 401, path);
   }
 });
 
 test('with sign-in on, only an administrator can export saved passwords', async () => {
   const j = async (path, { token, method = 'GET', body } = {}) => {
-    const r = await fetch(`http://127.0.0.1:3212/api${path}`, {
+    const r = await fetch(`http://127.0.0.1:${LOCKED}/api${path}`, {
       method, body: body && JSON.stringify(body),
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
@@ -105,25 +95,25 @@ test('with sign-in on, only an administrator can export saved passwords', async 
 });
 
 test('localhost stays accepted either way', async () => {
-  for (const port of [3212, 3213]) {
+  for (const port of [LOCKED, OPEN]) {
     const r = await me(port, 'http://localhost:5175');
     assert.equal(r.status, 200, String(port));
   }
 });
 
 test('the owner account cannot be claimed over the network, only from this PC', { skip: !ip && 'no LAN address on this machine' }, async () => {
-  const reg = (host) => fetch(`http://${host}:3214/api/auth/register`, {
+  const reg = (host) => fetch(`http://${host}:${NETWORK}/api/auth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: `u${host.length}`, password: 'password123' }),
   });
-  const remoteMe = await (await fetch(`http://${ip}:3214/api/auth/me`)).json();
+  const remoteMe = await (await fetch(`http://${ip}:${NETWORK}/api/auth/me`)).json();
   assert.equal(remoteMe.signupOpen, false, 'another machine is not offered sign-up');
   assert.equal(remoteMe.needsOwner, true);
   const remote = await reg(ip);
   assert.equal(remote.status, 403, 'a sign-up arriving over the network is refused');
   assert.match((await remote.json()).error, /server PC itself/);
 
-  const localMe = await (await fetch('http://127.0.0.1:3214/api/auth/me')).json();
+  const localMe = await (await fetch(`http://127.0.0.1:${NETWORK}/api/auth/me`)).json();
   assert.equal(localMe.signupOpen, true, 'this PC is offered sign-up');
   const local = await reg('127.0.0.1');
   assert.equal((await local.json()).user.role, 'owner', 'the owner is created from this PC');

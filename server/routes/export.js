@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd } from '../drivers.js';
+import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd, streamMssql } from '../drivers.js';
+import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 import { decryptConnSecrets } from '../crypto.js';
 import {
   pageSql, FORMATS, contentTypeFor, makeWriter, fileNameFor,
@@ -62,7 +63,8 @@ router.get('/stream', async (req, res) => {
   // begun writing a file.
   let firstPage;
   try {
-    firstPage = pageSql(kind, String(sql), { limit: PAGE, offset: 0 });
+    // Not SQL: the query runs once, and its answer is the export.
+    firstPage = NOT_SQL.has(kind) || kind === 'mssql' ? String(sql) : pageSql(kind, String(sql), { limit: PAGE, offset: 0 });
   } catch (e) {
     return res.status(400).json({ success: false, error: e.message });
   }
@@ -71,7 +73,9 @@ router.get('/stream', async (req, res) => {
   // READ ONLY: an export only ever reads, and the engine then refuses a write
   // even if one were hidden in the query; txnExec also runs exactly one
   // statement per call in a read-only session.
-  const opened = await openTxnSession(target, { readOnly: true }).catch(() => null);
+  // (SQL Server: one query, read as it arrives, so there are no pages to disagree.)
+  const reader = kind === 'mssql' ? await streamMssql(target, String(sql), PAGE).catch((e) => ({ next: async () => ({ error: e.message }), close() {} })) : null;
+  const opened = reader ? null : await openTxnSession(target, { readOnly: true }).catch(() => null);
   let sid = opened?.success ? opened.sessionId : null;
 
   // BEGIN alone is NOT enough on PostgreSQL: the default isolation is READ
@@ -81,10 +85,9 @@ router.get('/stream', async (req, res) => {
   // isolation level has to be raised, and it has to happen before the first
   // query in the transaction, which is here.
   //
-  // MySQL already defaults to REPEATABLE READ and SQLite's read transaction is
-  // snapshot-isolated, so this is a no-op there; issuing it anyway keeps one
-  // code path.
-  if (sid) {
+  // MySQL is the reverse: it refuses the level once the transaction has started,
+  // so openTxnSession set it beforehand.
+  if (sid && kind !== 'mysql') {
     const iso = await txnExec(sid, 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ').catch(() => null);
     if (!iso?.success) {
       // Better to export without a snapshot than to fail outright, but say so
@@ -95,15 +98,17 @@ router.get('/stream', async (req, res) => {
   }
   const snapshot = !!sid;
 
-  const runPage = (pageStatement) => (sid
+  const runPage = (pageStatement) => (reader ? reader.next() : sid
     ? txnExec(sid, pageStatement)
     : executeQuery(target, pageStatement, { readOnly: true }));
+  const isMore = (page) => (reader ? !page.done : page.rows?.length === PAGE && !NOT_SQL.has(kind));   // a short page means the end
 
   // Fetch the first page before committing to a 200: a bad query should be a
   // JSON error, not a downloaded file containing an error message.
   const first = await runPage(firstPage);
   if (!first?.success) {
     if (sid) await txnEnd(sid, 'rollback').catch(() => {});
+    reader?.close();
     return res.status(400).json({ success: false, error: first?.error || 'The query failed.' });
   }
 
@@ -115,9 +120,9 @@ router.get('/stream', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   // Says whether the pages came from one point in time. A caller that cares
   // about consistency can check rather than assume.
-  res.setHeader('X-Export-Snapshot', snapshot ? 'repeatable-read' : 'none');
+  res.setHeader('X-Export-Snapshot', reader ? 'one-query' : snapshot ? 'repeatable-read' : 'none');
 
-  const writer = makeWriter(fmt, { fields: first.fields || [], table: table || 'exported' });
+  const writer = makeWriter(fmt, { fields: first.fields || [], table: table || 'exported', kind });
 
   /** Write, and wait when the socket's buffer is full — otherwise memory grows. */
   const write = (text) => new Promise((resolve) => {
@@ -138,12 +143,12 @@ router.get('/stream', async (req, res) => {
     await write(writer.chunk(first.rows || []));
 
     let offset = (first.rows || []).length;
-    let more = offset === PAGE;      // a short page means the end
+    let more = isMore(first);
 
     while (more && !aborted && offset < MAX_ROWS) {
       // Sequential by nature: the next offset is only meaningful once this
       // page has been written.
-      const page = await runPage(pageSql(kind, String(sql), { limit: PAGE, offset }));
+      const page = await runPage(reader ? '' : pageSql(kind, String(sql), { limit: PAGE, offset }));
       if (!page?.success) {
         // The response is already open, so the error cannot be an HTTP status.
         // Writing it into the file is the only way to say the export is
@@ -154,7 +159,7 @@ router.get('/stream', async (req, res) => {
       const rows = page.rows || [];
       await write(writer.chunk(rows));
       offset += rows.length;
-      more = rows.length === PAGE;
+      more = isMore(page);
     }
 
     if (!aborted) {
@@ -172,6 +177,7 @@ router.get('/stream', async (req, res) => {
     // Always rollback: this is a read, and holding the snapshot open blocks
     // vacuum on Postgres and keeps a connection pinned on every engine.
     if (sid) await txnEnd(sid, 'rollback').catch(() => {});
+    reader?.close();
   }
 });
 
@@ -192,13 +198,14 @@ router.post('/estimate', async (req, res) => {
     const kind = resolveKind(conn.type);
     const target = database ? { ...conn, database } : conn;
 
-    const { stripTrailer } = await import('../exportStream.js');
+    if (NOT_SQL.has(kind)) return res.json({ success: false, error: 'The number of rows is only known once this query has run.' });
+    const { stripTrailer, countable } = await import('../exportStream.js');
     const inner = stripTrailer(String(sql));
     if (!inner) return res.status(400).json({ success: false, error: 'There is no statement to export.' });
 
     const countSql = kind === 'oracle'
       ? `SELECT count(*) AS n FROM (${inner}) _q`
-      : `SELECT count(*) AS n FROM (${inner}) AS _q`;
+      : `SELECT count(*) AS n FROM (${kind === 'mssql' ? countable(inner) : inner}) AS _q`;
     const r = await executeQuery(target, countSql, { readOnly: true });
     if (!r.success) return res.json({ success: false, error: r.error });
     res.json({ success: true, rows: Number(r.rows?.[0]?.n ?? r.rows?.[0]?.N ?? 0), pageSize: PAGE });

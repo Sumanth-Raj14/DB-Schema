@@ -29,6 +29,7 @@
 // Wire protocol → the tint the connection chip uses, and the compatibility hint.
 const PG = { kind: 'postgres', dialect: 'postgresql', wire: 'postgres' };
 const MY = { kind: 'mysql', dialect: 'mysql', wire: 'mysql' };
+const PROMQL = { kind: 'prometheus', dialect: 'promql', wire: 'prometheus' };
 const TDS = { kind: 'mssql', dialect: 'mssql', wire: 'tds' };
 
 /** Shorthand for the two JDBC tiers, so the rows below stay readable. */
@@ -43,7 +44,6 @@ export const CATALOG = [
   { type: 'postgresql', label: 'PostgreSQL', group: 'Relational', port: 5432, support: 'native', ...PG },
   { type: 'cockroachdb', label: 'CockroachDB', group: 'Relational', port: 26257, support: 'native', ...PG },
   { type: 'yugabytedb', label: 'YugabyteDB', group: 'Relational', port: 5433, support: 'native', ...PG },
-  { type: 'timescaledb', label: 'TimescaleDB', group: 'Relational', port: 5432, support: 'native', ...PG },
   { type: 'aurora-postgresql', label: 'Aurora (PostgreSQL)', group: 'Relational', port: 5432, support: 'native', ...PG },
   { type: 'alloydb', label: 'Google AlloyDB', group: 'Relational', port: 5432, support: 'native', ...PG },
   { type: 'greenplum', label: 'Greenplum', group: 'Relational', port: 5432, support: 'native', ...PG },
@@ -104,6 +104,30 @@ export const CATALOG = [
   { type: 'ctreeace', label: 'c-treeACE', group: 'Relational', port: 6597, ...jdbc('jdbc:ctree:{host}:{port}/{database}') },
   { type: 'jdatastore', label: 'JDataStore', group: 'Relational', port: 2508, ...jdbc('jdbc:borland:dsremote://{host}/{database}') },
 
+  /* ── Time series ───────────────────────────────────────────────────────── */
+  { type: 'timescaledb', label: 'TimescaleDB', group: 'Time series', port: 5432, support: 'native', ...PG },
+  // PostgreSQL's protocol, its own SQL: no OFFSET, no transactions, no keys.
+  { type: 'questdb', label: 'QuestDB', group: 'Time series', port: 8812, support: 'native', kind: 'questdb', dialect: 'postgresql', wire: 'questdb' },
+  { type: 'greptimedb', label: 'GreptimeDB', group: 'Time series', port: 4003, support: 'native', ...PG },
+  // Over HTTP, each in its own query language: server/drivers/timeseries.js.
+  { type: 'influxdb', label: 'InfluxDB', group: 'Time series', port: 8086, support: 'native', kind: 'influxdb', dialect: 'influxql', wire: 'influxdb' },
+  { type: 'prometheus', label: 'Prometheus', group: 'Time series', port: 9090, support: 'native', ...PROMQL },
+  { type: 'victoriametrics', label: 'VictoriaMetrics', group: 'Time series', port: 8428, support: 'native', ...PROMQL },
+  { type: 'thanos', label: 'Thanos', group: 'Time series', port: 10902, support: 'native', ...PROMQL },
+  { type: 'mimir', label: 'Grafana Mimir', group: 'Time series', port: 8080, support: 'native', ...PROMQL },
+  { type: 'cortex', label: 'Cortex', group: 'Time series', port: 80, support: 'native', ...PROMQL },
+  { type: 'm3db', label: 'M3DB', group: 'Time series', port: 7201, support: 'native', ...PROMQL },
+  { type: 'opentsdb', label: 'OpenTSDB', group: 'Time series', port: 4242, support: 'native', kind: 'opentsdb', dialect: 'opentsdb', wire: 'opentsdb' },
+  { type: 'graphite', label: 'Graphite', group: 'Time series', port: 80, support: 'native', kind: 'graphite', dialect: 'graphite', wire: 'graphite' },
+  { type: 'iotdb', label: 'Apache IoTDB / TimechoDB', group: 'Time series', port: 6667, ...jdbc('jdbc:iotdb://{host}:{port}/', 'org.apache.iotdb.jdbc.IoTDBDriver', 'iotdb') },
+  { type: 'tdengine', label: 'TDengine', group: 'Time series', port: 6041, ...jdbc('jdbc:TAOS-RS://{host}:{port}/{database}', 'com.taosdata.jdbc.rs.RestfulDriver', 'tdengine') },
+  { type: 'timestream', label: 'Amazon Timestream', group: 'Time series', port: 443, ...jdbc('jdbc:timestream://Region={host}', 'software.amazon.timestream.jdbc.TimestreamDriver') },
+  { type: 'machbase', label: 'Machbase', group: 'Time series', port: 5656, ...jdbc('jdbc:machbase://{host}:{port}/{database}', 'com.machbase.jdbc.MachDriver') },
+  { type: 'dolphindb', label: 'DolphinDB', group: 'Time series', port: 8848, ...jdbc('jdbc:dolphindb://{host}:{port}', 'com.dolphindb.jdbc.Driver') },
+  { type: 'griddb', label: 'GridDB', group: 'Time series', port: 20001, ...jdbc('jdbc:gs://{host}:{port}/{database}', 'com.toshiba.mwcloud.gs.sql.Driver', 'griddb') },
+  // KX's own driver. kdb+ has no usual port: it listens where -p says.
+  { type: 'kdb', label: 'kdb+', group: 'Time series', port: 5001, ...jdbc('jdbc:q:{host}:{port}', 'com.kx.jdbc') },
+
   /* ── NoSQL & document ──────────────────────────────────────────────────── */
   { type: 'mongodb', label: 'MongoDB', group: 'NoSQL & document', port: 27017, support: 'native', kind: 'mongodb', dialect: 'mongodb', wire: 'mongodb', driver: 'mongodb' },
   // DocumentDB is wire-compatible with MongoDB 5.0, so the bundled driver works.
@@ -126,9 +150,8 @@ export const CATALOG = [
   { type: 'redshift', label: 'Amazon Redshift', group: 'Cloud warehouse', port: 5439, support: 'native', ...PG },
   { type: 'synapse', label: 'Azure Synapse', group: 'Cloud warehouse', port: 1433, support: 'native', ...TDS },
   { type: 'fabric-lakehouse', label: 'Fabric Lakehouse', group: 'Cloud warehouse', port: 1433, support: 'native', ...TDS },
-  // Postgres-wire warehouses. Hologres fronts on 80; QuestDB's PG port is 8812.
+  // Postgres-wire warehouses. Hologres fronts on 80.
   { type: 'hologres', label: 'Hologres', group: 'Cloud warehouse', port: 80, support: 'native', ...PG },
-  { type: 'questdb', label: 'QuestDB', group: 'Cloud warehouse', port: 8812, support: 'native', ...PG },
   { type: 'yellowbrick', label: 'Yellowbrick', group: 'Cloud warehouse', port: 5432, support: 'native', ...PG },
   { type: 'snowflake', label: 'Snowflake', group: 'Cloud warehouse', port: 443, support: 'native', kind: 'snowflake', dialect: 'snowflake', wire: 'snowflake', cloud: true, driver: 'snowflake-sdk' },
   { type: 'bigquery', label: 'Google BigQuery', group: 'Cloud warehouse', port: 443, support: 'native', kind: 'bigquery', dialect: 'bigquery', wire: 'bigquery', cloud: true, driver: '@google-cloud/bigquery' },
@@ -141,7 +164,6 @@ export const CATALOG = [
   { type: 'exasol', label: 'Exasol', group: 'Cloud warehouse', port: 8563, ...jdbc('jdbc:exa:{host}:{port}', 'com.exasol.jdbc.EXADriver', 'exasol') },
   { type: 'spanner', label: 'Google Cloud Spanner', group: 'Cloud warehouse', port: 443, ...jdbc('jdbc:cloudspanner:/projects/{database}', 'com.google.cloud.spanner.jdbc.JdbcDriver', 'spanner') },
   { type: 'athena', label: 'Amazon Athena', group: 'Cloud warehouse', port: 443, ...jdbc('jdbc:athena://Region={host};S3OutputLocation={database};', 'com.amazon.athena.jdbc.AthenaDriver') },
-  { type: 'timestream', label: 'Amazon Timestream', group: 'Cloud warehouse', port: 443, ...jdbc('jdbc:timestream://Region={host}', 'software.amazon.timestream.jdbc.TimestreamDriver') },
   { type: 'firebolt', label: 'Firebolt', group: 'Cloud warehouse', port: 443, ...jdbc('jdbc:firebolt://{host}/{database}', 'com.firebolt.FireboltDriver') },
   { type: 'salesforce', label: 'Salesforce', group: 'Cloud warehouse', port: 443, ...jdbc('jdbc:salesforce://{host};') },
   { type: 'dataverse', label: 'Dataverse', group: 'Cloud warehouse', port: 443, ...jdbc('jdbc:dataverse://{host};') },
@@ -159,7 +181,6 @@ export const CATALOG = [
   { type: 'solr', label: 'Apache Solr', group: 'Analytics & big data', port: 8983, ...jdbc('jdbc:solr://{host}:{port}?collection={database}', 'org.apache.solr.client.solrj.io.sql.DriverImpl', 'solr') },
   { type: 'dremio', label: 'Dremio', group: 'Analytics & big data', port: 31010, ...jdbc('jdbc:dremio:direct={host}:{port}', 'com.dremio.jdbc.Driver') },
   { type: 'voltdb', label: 'VoltDB', group: 'Analytics & big data', port: 21212, ...jdbc('jdbc:voltdb://{host}:{port}', 'org.voltdb.jdbc.Driver', 'voltdb') },
-  { type: 'influxdb', label: 'InfluxDB', group: 'Analytics & big data', port: 8086, ...jdbc('jdbc:influxdb://{host}:{port}/{database}') },
   { type: 'teradata', label: 'Teradata', group: 'Analytics & big data', port: 1025, ...jdbc('jdbc:teradata://{host}/DATABASE={database}', 'com.teradata.jdbc.TeraDriver', 'teradata') },
 
   /* ── Embedded & file ───────────────────────────────────────────────────── */
@@ -170,7 +191,6 @@ export const CATALOG = [
   /* -- More Postgres-wire engines --------------------------------------- */
   { type: 'materialize', label: 'Materialize', group: 'Analytics & big data', port: 6875, support: 'native', ...PG },
   { type: 'risingwave', label: 'RisingWave', group: 'Analytics & big data', port: 4566, support: 'native', ...PG },
-  { type: 'greptimedb', label: 'GreptimeDB', group: 'Analytics & big data', port: 4003, support: 'native', ...PG },
   { type: 'cloudberry', label: 'Apache Cloudberry', group: 'Analytics & big data', port: 5432, support: 'native', ...PG },
   { type: 'greengage', label: 'Greengage', group: 'Analytics & big data', port: 5432, support: 'native', ...PG },
   { type: 'gaussdb', label: 'GaussDB', group: 'Relational', port: 8000, support: 'native', ...PG },
@@ -211,8 +231,6 @@ export const CATALOG = [
   { type: 'kylin', label: 'Apache Kylin', group: 'Analytics & big data', port: 7070, ...jdbc('jdbc:kylin://{host}:{port}/{database}', 'org.apache.kylin.jdbc.Driver', 'kylin') },
   { type: 'avatica', label: 'Apache Calcite Avatica', group: 'Analytics & big data', port: 8765, ...jdbc('jdbc:avatica:remote:url=http://{host}:{port}', 'org.apache.calcite.avatica.remote.Driver', 'avatica') },
   { type: 'h2gis', label: 'H2GIS', group: 'Embedded & file', port: 0, ...jdbc('jdbc:h2:file:{database}', 'org.h2.Driver', 'h2') },
-  { type: 'iotdb', label: 'Apache IoTDB / TimechoDB', group: 'Analytics & big data', port: 6667, ...jdbc('jdbc:iotdb://{host}:{port}/', 'org.apache.iotdb.jdbc.IoTDBDriver', 'iotdb') },
-  { type: 'tdengine', label: 'TDengine', group: 'Analytics & big data', port: 6041, ...jdbc('jdbc:TAOS-RS://{host}:{port}/{database}', 'com.taosdata.jdbc.rs.RestfulDriver', 'tdengine') },
   { type: 'flightsql', label: 'Arrow Flight SQL', group: 'Analytics & big data', port: 31337, ...jdbc('jdbc:arrow-flight-sql://{host}:{port}', 'org.apache.arrow.driver.jdbc.ArrowFlightJdbcDriver', 'flightsql') },
   { type: 'gizmosql', label: 'GizmoSQL', group: 'Analytics & big data', port: 31337, ...jdbc('jdbc:arrow-flight-sql://{host}:{port}', 'org.apache.arrow.driver.jdbc.ArrowFlightJdbcDriver', 'flightsql') },
   { type: 'virtuoso', label: 'Virtuoso', group: 'Relational', port: 1111, ...jdbc('jdbc:virtuoso://{host}:{port}', 'virtuoso.jdbc4.Driver') },
@@ -230,8 +248,6 @@ export const CATALOG = [
   { type: 'denodo', label: 'Denodo', group: 'Cloud warehouse', port: 9999, ...jdbc('jdbc:vdb://{host}:{port}/{database}', 'com.denodo.vdp.jdbc.Driver') },
   { type: 'gbase8s', label: 'GBase 8s', group: 'Relational', port: 9088, ...jdbc('jdbc:gbasedbt-sqli://{host}:{port}/{database}', 'com.gbasedbt.jdbc.Driver') },
   { type: 'gemfirexd', label: 'GemFire XD', group: 'Analytics & big data', port: 1527, ...jdbc('jdbc:gemfirexd://{host}:{port}/', 'com.pivotal.gemfirexd.jdbc.ClientDriver') },
-  { type: 'machbase', label: 'Machbase', group: 'Analytics & big data', port: 5656, ...jdbc('jdbc:machbase://{host}:{port}/{database}', 'com.machbase.jdbc.MachDriver') },
-  { type: 'dolphindb', label: 'DolphinDB', group: 'Analytics & big data', port: 8848, ...jdbc('jdbc:dolphindb://{host}:{port}', 'com.dolphindb.jdbc.Driver') },
   { type: 'timeplus', label: 'Timeplus', group: 'Analytics & big data', port: 8463, ...jdbc('jdbc:timeplus://{host}:{port}/{database}', 'com.timeplus.jdbc.TimeplusDriver') },
   { type: 'jennifer', label: 'Jennifer APM', group: 'Analytics & big data', port: 7900, ...jdbc('jdbc:jennifer://{host}:{port}') },
   { type: 'couchdb', label: 'CouchDB', group: 'NoSQL & document', port: 5984, ...jdbc('jdbc:couchdb://{host}:{port}/{database}') },
@@ -247,6 +263,9 @@ export const CATALOG = [
   { type: 'odbc', label: 'ODBC (any driver)', group: 'Any driver', port: 0, support: 'anydriver', kind: 'odbc', dialect: 'standard', wire: 'odbc', dsnBased: true },
   { type: 'jdbc', label: 'JDBC (any driver)', group: 'Any driver', port: 0, support: 'anydriver', kind: 'jdbc', dialect: 'standard', wire: 'jdbc', jdbcBased: true },
 ];
+
+/** Kinds whose query text is not SQL, so nothing can be wrapped around it. Their drivers page a table themselves. */
+export const NOT_SQL = new Set(['mongodb', 'redis', 'elasticsearch', 'cassandra', 'neo4j', 'influxdb', 'prometheus', 'opentsdb', 'graphite']);
 
 export const CATALOG_BY_TYPE = Object.fromEntries(CATALOG.map((e) => [e.type, e]));
 

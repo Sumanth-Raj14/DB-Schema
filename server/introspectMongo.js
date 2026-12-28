@@ -1,31 +1,37 @@
 /**
  * introspectMongo.js — infer a relational-ish schema from sampled MongoDB
  * documents (metadata only). Collections become "tables"; fields seen across
- * the sample become "columns" with an inferred type and nullability.
+ * the sample become "columns": `rawType` is what MongoDB calls the types seen,
+ * `type` the SQL type that holds them all when the collection is copied.
  *
  * Pure (sampling is done by the driver and passed in) → unit-tested.
  *
  * @param {{name:string,count:number|null,samples:object[]}[]} collections
  * @param {string} dbName
  */
+const SQL_TYPE = {
+  int: 'bigint', long: 'bigint', double: 'double precision', decimal128: 'numeric', boolean: 'boolean',
+  date: 'timestamp with time zone', object: 'json', array: 'json',
+};
+const NUMBERS = new Set(['int', 'long', 'double', 'decimal128']);
+const sqlType = (types) => (types.length === 1 ? SQL_TYPE[types[0]] ?? 'text' : types.every((t) => NUMBERS.has(t)) ? 'numeric' : 'text');
+
 export function inferMongoSchema(collections, dbName = 'mongo') {
   const tables = (collections || []).map((c) => {
     const samples = c.samples || [];
-    const n = samples.length || 1;
-    const fields = new Map(); // name → { types:Set, present:number }
+    const fields = new Map(); // name → types
     for (const doc of samples) {
       for (const [k, v] of Object.entries(doc || {})) {
-        if (!fields.has(k)) fields.set(k, { types: new Set(), present: 0 });
-        const f = fields.get(k);
-        f.present += 1;
-        f.types.add(bsonType(v));
+        if (!fields.has(k)) fields.set(k, new Set());
+        if (v !== null && v !== undefined) fields.get(k).add(bsonType(v));
       }
     }
-    const columns = [...fields.entries()].map(([name, f], i) => ({
+    const columns = [...fields.entries()].map(([name, types], i) => ({
       name,
-      type: [...f.types].join(' | ') || 'unknown',
-      rawType: [...f.types][0] || 'unknown',
-      nullable: f.present < n,
+      type: types.size ? sqlType([...types]) : 'text',
+      rawType: [...types].join(' | ') || 'unknown',
+      // Any field can be missing from a document that was not sampled.
+      nullable: name !== '_id',
       isPk: name === '_id',
       isFk: false,
       isUnique: name === '_id',
@@ -61,7 +67,6 @@ export function inferMongoSchema(collections, dbName = 'mongo') {
 }
 
 function bsonType(v) {
-  if (v === null || v === undefined) return 'null';
   if (Array.isArray(v)) return 'array';
   if (v instanceof Date) return 'date';
   const t = typeof v;

@@ -80,8 +80,8 @@ describe('the new editor libraries are actually connected', () => {
     const grid = await read('components/DataModal.jsx')
     expect(grid).toMatch(/exportHtml/)
     expect(grid).toMatch(/exportInsertSql/)
-    expect(grid).toMatch(/\['HTML', exportHtml/)
-    expect(grid).toMatch(/\['SQL', exportInsertSql/)
+    expect(grid).toMatch(/'HTML', exportHtml/)
+    expect(grid).toMatch(/'SQL', exportInsertSql/)
   })
 })
 

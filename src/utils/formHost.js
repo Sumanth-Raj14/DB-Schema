@@ -56,7 +56,8 @@ export async function openFormFromHash(hash) {
     const item = project.items.find((i) => i.id === want.id && i.kind === 'form');
     if (item) return openFormItem(item, project, { parameters: want.parameters });
   }
-  return `There is no form ${want.id} on this server.`;
+  const message = `There is no form ${want.id} on this server.`;
+  return message;
 }
 
 /** Print HTML with the system's own dialog, or straight to a named printer in the desktop app. */

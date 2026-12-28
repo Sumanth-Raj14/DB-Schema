@@ -374,7 +374,7 @@ test('B53 shared projects: stored on the server, a newer version is not overwrit
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = mkdtempSync(join(tmpdir(), 'plc-projects-'));
-  const s = await startServer({ port: 3231, appDb: join(dir, 'app.db') });
+  const s = await startServer({ appDb: join(dir, 'app.db') });
   t.after(async () => { const gone = new Promise((r) => s.proc.once('exit', r)); s.stop(); await gone; rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const { project } = (await s.call('POST', '/projects', { name: ' Shop ' })).json;
   assert.equal(project.name, 'Shop');

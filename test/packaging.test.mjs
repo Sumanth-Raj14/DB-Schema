@@ -15,7 +15,7 @@
 // exactly why they survived. These assertions fail loudly instead.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,9 +29,13 @@ test('vite emits relative asset URLs so file:// can resolve them', () => {
 });
 
 test('the built index.html has no root-absolute asset paths', (t) => {
-  const dist = join(ROOT, 'dist', 'index.html');
-  if (!existsSync(dist)) return t.skip('no dist/ — run npm run build first');
-  const html = readFileSync(dist, 'utf8');
+  // WEB_DIST names a build made for this check: there it must exist.
+  const dist = process.env.WEB_DIST;
+  let html;
+  try { html = readFileSync(join(dist || join(ROOT, 'dist'), 'index.html'), 'utf8'); } catch (e) {
+    if (dist) throw e;
+    return t.skip('no dist/ — run npm run build first');
+  }
 
   const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   const local = refs.filter((r) => !/^(https?:)?\/\//.test(r) && !r.startsWith('data:'));

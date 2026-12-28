@@ -14,15 +14,22 @@
  * component suites in parts. Every test still runs: the parts of the app sweep
  * are added up and compared with the number of tests in the file.
  *
+ * It may run beside another gate or a second copy of itself: it builds into, and
+ * logs to, a folder of its own. dist/ is left alone, because every build empties
+ * it for a moment: two builds there break each other, and whatever reads it
+ * meanwhile (the packaging test, a running app) finds nothing.
+ *
  *   node scripts/verify-build-gate.mjs
  */
 import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const WORK = mkdtempSync(join(tmpdir(), 'plc-build-gate-'));
+const DIST = join(WORK, 'dist');
 
 // By describe title. The last part is "none of the above", so a new describe
 // cannot fall between them.
@@ -37,16 +44,17 @@ const STEPS = [
   ...PARTS.map((p, i) => ({ name: `app sweep ${i + 1}`, sweep: true, cmd: `${SWEEP} -t "(${p})"` })),
   { name: 'app sweep rest', sweep: true, cmd: `${SWEEP} -t "^(?!.*(${PARTS.join('|')}))"` },
   { name: 'vitest (the rest)', cmd: 'npx vitest run --maxWorkers=4 --exclude test/ui/AppMounts.test.jsx' },
-  { name: 'build', cmd: 'npm run build --silent' },
+  { name: 'build', env: { WEB_DIST: DIST }, cmd: `npm run build --silent -- --outDir "${DIST}" --emptyOutDir && node --test test/packaging.test.mjs` },
 ];
 
 const run = (step) => new Promise((resolve) => {
-  const child = spawn(step.cmd, { cwd: ROOT, shell: true, timeout: 20 * 60 * 1000 });   // npx/npm are shell scripts on Windows
+  const child = spawn(step.cmd, { cwd: ROOT, shell: true, timeout: 20 * 60 * 1000, env: { ...process.env, ...step.env } });   // npx/npm are shell scripts on Windows
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
   child.on('error', (e) => resolve({ step, ok: false, out: out + e.message }));
-  child.on('close', (code) => resolve({ step, ok: code === 0, out }));
+  // The reason a step ended, which may be all there is to go on.
+  child.on('close', (code, signal) => resolve({ step, ok: code === 0, out: code === 0 ? out : `${out}\n[ended with ${signal || `exit code ${code}`}]\n` }));
 });
 
 let failed = 0;
@@ -82,7 +90,7 @@ for (const { step, ok, out } of await Promise.all(STEPS.map(run))) {
     const at = out.indexOf('failing tests:');
     const lines = (at < 0 ? out : out.slice(at)).split('\n').filter(Boolean);
     const tail = (at < 0 ? lines.slice(-25) : lines.slice(0, 40)).join('\n');
-    const log = join(tmpdir(), `plc-build-gate-${step.name.replace(/\W+/g, '-')}.log`);
+    const log = join(WORK, `${step.name.replace(/\W+/g, '-')}.log`);
     writeFileSync(log, out);
     process.stdout.write(`${tail}\nfull log: ${log}\n`);
   }
@@ -90,6 +98,9 @@ for (const { step, ok, out } of await Promise.all(STEPS.map(run))) {
 
 process.stdout.write(`app sweep: ${swept} of ${sweepTotal} tests passed\n`);
 if (!sweepTotal || swept !== sweepTotal) failed += 1;
+
+// Only the logs of a failed run are kept.
+try { rmSync(failed ? DIST : WORK, { recursive: true, force: true, maxRetries: 5 }); } catch { /* in use: left to the system's temp clean-up */ }
 
 if (failed) {
   process.stdout.write(`\n${failed} step${failed === 1 ? '' : 's'} failed\n`);

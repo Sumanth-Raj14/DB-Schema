@@ -2,16 +2,14 @@
 // A real server and a real SQLite file, both thrown away afterwards.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { needsAdmin } from '../server/auth.js';
+import { freePort, startApp } from './helpers/gateServer.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 3218;
+const PORT = await freePort();
 const dir = mkdtempSync(join(tmpdir(), 'plc-dumps-'));
 const target = join(dir, 'shop.db');
 let srv; let id;
@@ -23,14 +21,7 @@ const save = (sql, q) => j(`/backup/dumps?${new URLSearchParams({ connectionId: 
 
 before(async () => {
   new Database(target).exec('CREATE TABLE seed (x)').close();
-  srv = spawn(process.execPath, ['server/index.js'], {
-    cwd: ROOT, stdio: 'ignore',
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(dir, 'app.db'), REQUIRE_AUTH: '', API_TOKEN: '', ALLOW_DB_WRITES: '1' },
-  });
-  for (let i = 0; i < 300; i++) {
-    try { if ((await fetch(`http://127.0.0.1:${PORT}/api/health`)).ok) break; } catch { /* starting */ }
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  srv = await startApp({ PORT, DB_PATH: join(dir, 'app.db'), REQUIRE_AUTH: '', API_TOKEN: '', ALLOW_DB_WRITES: '1' });
   id = (await j('/connections', { method: 'POST', body: JSON.stringify({ name: 'Shop', type: 'sqlite', filepath: target }) })).body.id;
 });
 after(async () => {

@@ -538,6 +538,7 @@
   box-shadow: var(--ring);
 }
 
+.formRow > .formField { align-self: flex-start; }
 .formField {
   display: flex;
   flex-direction: column;

@@ -36,13 +36,17 @@ test('an empty engines array also means everywhere, not nowhere', () => {
   assert.equal(snippetsFor('postgres', [{ ...ANY, engines: [] }]).length, 1);
 });
 
-test('every shipped snippet stays visible on every engine', () => {
-  // The built-ins carry no scope, so scoping must never shrink them. Measured
-  // from the list rather than a number typed here.
-  for (const engine of ['postgres', 'mysql', 'sqlite', 'mssql', 'oracle', 'duckdb']) {
-    assert.equal(snippetsFor(engine, BUILTIN_SNIPPETS).length, BUILTIN_SNIPPETS.length);
-    assert.equal(hiddenCount(engine, BUILTIN_SNIPPETS), 0);
+test('a shipped snippet without an engine is visible on every engine, one with an engine only there', () => {
+  const general = BUILTIN_SNIPPETS.filter((s) => !s.engines).map((s) => s.id);
+  assert.ok(general.length >= 12);
+  for (const engine of ['mysql', 'sqlite', 'mssql', 'oracle', 'duckdb']) {
+    assert.deepEqual(snippetsFor(engine, BUILTIN_SNIPPETS).map((s) => s.id), general);
   }
+  const extra = (engine) => snippetsFor(engine, BUILTIN_SNIPPETS).filter((s) => s.engines).map((s) => s.id);
+  assert.deepEqual(extra('timescaledb'), ['bucket']);
+  assert.deepEqual(extra('questdb'), ['sample', 'latest']);
+  assert.deepEqual(extra('influxdb'), ['groupby', 'flux']);
+  assert.deepEqual(extra('victoriametrics'), ['rate', 'avgover']);
 });
 
 /* ── filtering ─────────────────────────────────────────────────────────── */
@@ -140,8 +144,7 @@ test('snippets saved before this change still load and still appear everywhere',
     for (const engine of ['postgres', 'mysql', 'sqlite', '']) {
       const visible = snippetsFor(engine, allSnippets());
       assert.ok(visible.some((s) => s.id === 'u_mine'), `u_mine missing on ${engine}`);
-      assert.equal(visible.length, allSnippets().length, `nothing hidden on ${engine}`);
-      assert.equal(hiddenCount(engine, allSnippets()), 0);
+      assert.equal(visible.filter((s) => !s.engines).length, allSnippets().filter((s) => !s.engines).length, `nothing hidden on ${engine}`);
     }
   }, old);
 });

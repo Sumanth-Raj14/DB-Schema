@@ -1,34 +1,17 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync, rmSync } from 'node:fs';
+import { freePort, startApp } from './helpers/gateServer.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 3097;
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}/api`;
-const DB_PATH = join(tmpdir(), `plc-test-${Date.now()}.db`);
+const DB_PATH = join(tmpdir(), `plc-test-${process.pid}-${Date.now()}.db`);
 let srv;
 
-const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-
 before(async () => {
-  srv = spawn(process.execPath, ['server/index.js'], {
-    cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH },
-    stdio: 'ignore',
-  });
-  // Wait for the server to accept connections.
-  for (let i = 0; i < 50; i++) {
-    try {
-      const r = await fetch(`${BASE}/health`);
-      if (r.ok) return;
-    } catch { /* not up yet */ }
-    await sleep(100);
-  }
-  throw new Error('server did not start');
+  srv = await startApp({ PORT, DB_PATH });
 });
 
 after(() => {

@@ -25,7 +25,19 @@ const CHIP_TINT = {
   redis: 'chipRed', elasticsearch: 'chipOrange', cassandra: 'chipBlue', neo4j: 'chipGreen',
   oracle: 'chipRed', mongodb: 'chipGreen', snowflake: 'chipBlue', bigquery: 'chipBlue',
   databricks: 'chipOrange', jdbc: 'chipOrange', odbc: 'chipBlue',
+  questdb: 'chipRed', influxdb: 'chipBlue', prometheus: 'chipOrange', opentsdb: 'chipGreen', graphite: 'chipGreen',
 };
+
+// What the three sign-in fields mean where it is not a database, a user and a password.
+const DATABASE_LABELS = { influxdb: 'Database or bucket', prometheus: 'Path prefix' };
+const USER_LABELS = { influxdb: 'User or organisation', prometheus: 'User or tenant' };
+const PASSWORD_LABELS = { influxdb: 'Password or token', prometheus: 'Password or token', elasticsearch: 'Password or API key' };
+const SIGN_IN_HINTS = {
+  influxdb: 'InfluxDB 1: the user and password, if sign-in is on. InfluxDB 2: the organisation and an API token. InfluxDB 3: only a token.',
+  prometheus: 'Leave these empty if the server has no sign-in. A password alone is sent as a token, a user alone names the tenant. Grafana Mimir and Cortex need the path prefix "prometheus".',
+};
+// These have no databases to choose from.
+const NO_DATABASE = new Set(['opentsdb', 'graphite']);
 const chipFor = (type) => ({
   code: chipCode(type),
   tint: CHIP_TINT[ENGINE_BY_TYPE[type]?.wire] || 'chipBlue',
@@ -70,6 +82,7 @@ export default function ConnectionManager() {
     const onWindows = typeof navigator !== 'undefined' && /win/i.test(navigator.platform || '');
     return kind ? sslPathHints(kind, onWindows ? 'win' : 'unix') : null;
   }, [form.type]);
+  const formWire = ENGINE_BY_TYPE[form.type]?.wire;
   const [saving, setSaving] = useState(false);
   const [favorites, setFavorites] = useState(() => loadFavorites());
   const [recent, setRecent] = useState(() => loadRecent());
@@ -460,23 +473,26 @@ export default function ConnectionManager() {
                     <input className={styles.formInputSmall} type="number" placeholder="Port" value={form.port} onChange={e => updateField('port', Number(e.target.value))} />
                   </label>
                 </div>
+                {!NO_DATABASE.has(formWire) && (
+                  <div className={styles.formRow}>
+                    <label className={styles.formField}>
+                      <span className={styles.formLabel}>{DATABASE_LABELS[formWire] || 'Database'}</span>
+                      <input className={styles.formInput} placeholder={DATABASE_LABELS[formWire] || 'Database name'} value={form.database} onChange={e => updateField('database', e.target.value)} />
+                    </label>
+                  </div>
+                )}
                 <div className={styles.formRow}>
                   <label className={styles.formField}>
-                    <span className={styles.formLabel}>Database</span>
-                    <input className={styles.formInput} placeholder="Database name" value={form.database} onChange={e => updateField('database', e.target.value)} />
-                  </label>
-                </div>
-                <div className={styles.formRow}>
-                  <label className={styles.formField}>
-                    <span className={styles.formLabel}>Username</span>
-                    <input className={styles.formInput} placeholder="Username" value={form.username} onChange={e => updateField('username', e.target.value)} />
+                    <span className={styles.formLabel}>{USER_LABELS[formWire] || 'Username'}</span>
+                    <input className={styles.formInput} placeholder={USER_LABELS[formWire] || 'Username'} value={form.username} onChange={e => updateField('username', e.target.value)} />
                   </label>
                   <label className={styles.formField}>
-                    <span className={styles.formLabel}>Password</span>
-                    <input className={styles.formInput} type="password" placeholder={editingId ? 'Unchanged' : 'Password'} value={form.password} onChange={e => updateField('password', e.target.value)} />
+                    <span className={styles.formLabel}>{PASSWORD_LABELS[formWire] || 'Password'}</span>
+                    <input className={styles.formInput} type="password" placeholder={editingId ? 'Unchanged' : PASSWORD_LABELS[formWire] || 'Password'} value={form.password} onChange={e => updateField('password', e.target.value)} />
                   </label>
                 </div>
-                <label className={styles.fieldLabel}>Authentication</label>
+                {SIGN_IN_HINTS[formWire] && <p className={styles.formHint}>{SIGN_IN_HINTS[formWire]}</p>}
+                <label className={styles.formLabel}>Authentication</label>
                 <select
                   className={`select ${styles.control}`}
                   value={form.authMode || 'password'}

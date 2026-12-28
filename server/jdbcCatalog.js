@@ -228,6 +228,11 @@ export const JDBC_CATALOG = [
     url: 'jdbc:TAOS-RS://{host}:{port}/{database}',
   },
   {
+    id: 'griddb', name: 'GridDB', group: 'com.github.griddb', artifact: 'gridstore-jdbc',
+    version: '5.9.0', driverClass: 'com.toshiba.mwcloud.gs.sql.Driver', port: 20001,
+    url: 'jdbc:gs://{host}:{port}/{database}',
+  },
+  {
     id: 'flightsql', name: 'Arrow Flight SQL', group: 'org.apache.arrow', artifact: 'flight-sql-jdbc-driver',
     version: '17.0.0', driverClass: 'org.apache.arrow.driver.jdbc.ArrowFlightJdbcDriver', port: 31337,
     url: 'jdbc:arrow-flight-sql://{host}:{port}',

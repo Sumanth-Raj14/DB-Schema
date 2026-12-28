@@ -8,10 +8,12 @@ import { sshEnabled, openTunnel } from './sshTunnel.js';
 import { proxyEnabled, openProxyTunnel } from './proxyTunnel.js';
 import { acquirePool, poolKey } from './pool.js';
 import { readFileSync } from 'node:fs';
+import { connect as tcpConnect } from 'node:net';
 import { openSqlite } from './sqliteCipher.js';
 import { sslOptions, allowsPlaintextFallback } from './sslConfig.js';
 import { writesAllowed, readOnlyRefusal, readOnlyStatement, statementCount, sessionSafe } from './writeGate.js';
 import { CATALOG } from '../src/utils/engineCatalog.js';
+import { likePattern } from './rowFilter.js';
 
 /**
  * Resolve env-vars, then run `fn` with the connection — through an SSH tunnel
@@ -53,7 +55,7 @@ async function withConn(rawConn, fn) {
   finally { tunnel.close(); }
 }
 
-let mysql2, tedious;
+let mysql2;
 
 // Resolve connection timeout (ms) from the saved connection, with a floor/ceiling.
 function timeoutMs(conn, fallback = 5000) {
@@ -93,11 +95,11 @@ function mssqlSsl(conn) {
 // the default behavior of psql and DBeaver. Only triggers on the specific
 // "server does not support SSL" refusal, never on certificate errors.
 // MySQL twin of pgConnectPrefer: retry plaintext when the server has no SSL.
-async function mysqlConnectPrefer(mysql, cfg) {
+// `mayFallBack` is false under require/verify-*, where plaintext is the failure.
+async function mysqlConnectPrefer(mysql, cfg, mayFallBack) {
   try {
     return await mysql.createConnection(cfg);
   } catch (err) {
-    const mayFallBack = cfg.__allowPlaintext !== false;
     if (cfg.ssl && mayFallBack && (err.code === 'HANDSHAKE_NO_SSL_SUPPORT' || /does not support (ssl|secure)/i.test(err.message || ''))) {
       return await mysql.createConnection({ ...cfg, ssl: undefined });
     }
@@ -134,8 +136,8 @@ async function pgEffectiveSsl(pg, cfg) {
   catch (err) { return /does not support ssl/i.test(err.message || '') ? false : cfg.ssl; }
 }
 
-async function mysqlEffectiveSsl(mysql, cfg) {
-  if (!cfg.ssl) return undefined;
+async function mysqlEffectiveSsl(mysql, cfg, mayFallBack) {
+  if (!cfg.ssl || !mayFallBack) return cfg.ssl;
   try { const c = await mysql.createConnection(cfg); await c.end(); return cfg.ssl; }
   catch (err) {
     return (err.code === 'HANDSHAKE_NO_SSL_SUPPORT' || /does not support (ssl|secure)/i.test(err.message || '')) ? undefined : cfg.ssl;
@@ -168,22 +170,188 @@ export function resolveKind(type) {
 /**
  * A date or a timestamp without a zone is text on a calendar, not an instant.
  * Read as a JavaScript Date it moves by the server's own offset — east of
- * Greenwich, to the day before. MySQL's half of this is dateStrings below.
+ * Greenwich, to the day before. MySQL's half of this is mysqlCell below.
  */
 async function loadPg() {
   const { default: pg } = await import('pg');
+  parsePgTimestamp ??= pg.types.getTypeParser(1184);
   for (const oid of [1082, 1114]) pg.types.setTypeParser(oid, (text) => text);
+  pg.types.setTypeParser(1184, keepMicros);
   return pg;
 }
+
+/**
+ * A timestamp with a zone, to the microsecond PostgreSQL stores. A JavaScript
+ * Date stops at the millisecond, so a time read into the grid and sent back as
+ * part of a key matched no row. Only a value that HAS microseconds becomes text.
+ */
+function keepMicros(text) {
+  const date = parsePgTimestamp(text);
+  const micros = /\.\d{3}(\d{1,3})(?!\d)/.exec(text)?.[1];
+  return micros && date instanceof Date ? date.toISOString().replace('Z', `${micros.padEnd(3, '0')}Z`) : date;
+}
+let parsePgTimestamp;
+
+/**
+ * Does this session refuse writes by itself? PostgreSQL does, and says so. Many
+ * servers that speak its protocol accept the read-only setting and ignore it
+ * (QuestDB and GreptimeDB both ran a write), so the server is asked, every
+ * time: an init script or an earlier statement can switch it back off.
+ */
+async function pgEnforcesReadOnly(client) {
+  const r = await client.query('SHOW transaction_read_only').catch(() => null);
+  return Object.values(r?.rows?.[0] ?? {})[0] === 'on';
+}
+
+/** Where the server does not enforce read-only, the statement has to be plainly a read. */
+async function pgReadOnlyRefusal(client, sql) {
+  if (await pgEnforcesReadOnly(client)) return null;
+  const check = readOnlyStatement(sql);
+  return check.ok ? null : { success: false, code: 'READ_ONLY', error: check.reason };
+}
+
+/** The protocol's own cancel request, for servers without pg_cancel_backend(). */
+const pgWireCancel = (conn, pid, secret) => new Promise((resolve, reject) => {
+  const packet = Buffer.alloc(16);
+  [16, 80877102, pid, secret].forEach((n, i) => packet.writeInt32BE(n, i * 4));
+  const socket = tcpConnect({ host: conn.host, port: conn.port }, () => socket.end(packet));
+  socket.on('close', resolve).on('error', reject);
+});
 
 async function lazyLoadMysql() {
   if (!mysql2) mysql2 = await import('mysql2/promise');
   return mysql2.default || mysql2;
 }
 
-async function lazyLoadTedious() {
-  if (!tedious) tedious = await import('tedious');
-  return tedious;
+/**
+ * One cell, as the server prints it. mysql2 calls this for every column.
+ *
+ * Its own readers lose data in the binary protocol: a zero date comes back as
+ * undefined, a TIMESTAMP at midnight without its time, FLOAT 1.1 as the double
+ * nearest to the stored float, 1.100000023841858, and a TIME of one microsecond
+ * as 00:00:00.1.
+ */
+export function mysqlCell(field, next) {
+  switch (field.type) {
+    case 'DATE': case 'NEWDATE': case 'DATETIME': case 'TIMESTAMP': {
+      const text = field.string();
+      if (text === null) return null;
+      const full = String(text).replace('undefined', '0000-00-00');
+      return full.length > 10 || /^(NEW)?DATE$/.test(field.type) ? full : `${full} 00:00:00`;
+    }
+    case 'TIME': {
+      const bytes = field.buffer();
+      if (bytes === null) return null;
+      if (bytes[0] > 1) return bytes.toString('latin1');   // the text protocol
+      const b = Buffer.concat([bytes, Buffer.alloc(12)]);  // zeros at the end are not sent
+      const two = (n) => String(n).padStart(2, '0');
+      const micros = String(b.readUInt32LE(8)).padStart(6, '0');
+      // TIME(3) is 14 wide. The width decides only how many zeros are shown: for
+      // a computed column it can be too small.
+      const digits = Math.max(field.length - 11, micros.replace(/0+$/, '').length);
+      const fraction = digits > 0 ? `.${micros.slice(0, digits)}` : '';
+      return `${b[0] ? '-' : ''}${two(b.readUInt32LE(1) * 24 + b[5])}:${two(b[6])}:${two(b[7])}${fraction}`;
+    }
+    case 'FLOAT': {
+      const value = next();
+      if (typeof value !== 'number') return value;
+      // The shortest decimal that is still the same 32-bit float.
+      for (let digits = 6; digits < 9; digits++) {
+        const short = Number(value.toPrecision(digits));
+        if (Math.fround(short) === value) return short;
+      }
+      return value;
+    }
+    case 'BIT': {
+      // A number, as every client shows it. Wider than 2^53 it stays bytes.
+      const bytes = field.buffer();
+      if (bytes === null) return null;
+      const value = Number(`0x${bytes.toString('hex') || '0'}`);
+      return Number.isSafeInteger(value) ? value : bytes;
+    }
+    default: return next();
+  }
+}
+
+/** The options of every MySQL connection, so a value reads the same whichever path fetched it. */
+async function mysqlConfig(conn, timeout) {
+  const auth = await resolveAuth(conn);
+  return {
+    host: conn.host, port: conn.port,
+    database: conn.database, user: conn.username, password: auth.password,
+    connectTimeout: timeoutMs(conn, timeout),
+    ssl: mysqlSsl(conn),
+    typeCast: mysqlCell,
+    supportBigNumbers: true,  // past 2^53 a string, not a rounded number
+    jsonStrings: true,        // JSON.parse would round the numbers inside
+    // A server allows 16382 prepared statements for all its clients together,
+    // and mysql2 keeps 16000 per connection unless told otherwise.
+    maxPreparedStatements: 100,
+    // What MariaDB on Windows asks for after a wrong password. mysql2 would report
+    // an unknown plugin, which says nothing about the password.
+    authPlugins: { auth_gssapi_client: () => () => { throw new Error('Access denied: the server did not accept the password, and Windows sign-in is not supported here.'); } },
+    ...await sessionExtras(conn, 'mysql'),
+    multipleStatements: false,
+  };
+}
+
+async function mysqlConnect(conn, timeout = 10000) {
+  return mysqlConnectPrefer(await lazyLoadMysql(), await mysqlConfig(conn, timeout), allowsPlaintextFallback(conn));
+}
+
+/**
+ * Run one statement. Values are bound by the server, never pasted into the text.
+ *
+ * MySQL cannot prepare CREATE TRIGGER, CREATE PROCEDURE, USE and a few more
+ * (error 1295). It says so before running anything, so those are sent as text.
+ */
+async function mysqlRun(connection, sql, params = []) {
+  // Checked first: refused after the prepare, it leaves a connection that never answers again.
+  if (params.includes(undefined)) throw new TypeError('Bind parameters must not contain undefined');
+  let statement = null;
+  try { statement = await connection.prepare(sql); }
+  catch (err) { if (err.errno !== 1295 || params.length) throw err; }
+  const [rows, fields] = statement ? await statement.execute(params) : await connection.query(sql);
+  return mysqlResult(rows, fields);
+}
+
+async function openMssql(conn, options) {
+  return (await import('./drivers/mssql.js')).openMssql(conn, options ?? await mssqlOptions(conn));
+}
+
+/** The plan of one statement, as SQL Server's XML. */
+export async function explainMssql(rawConn, sql, { analyze = false } = {}) {
+  const safe = readOnlyStatement(sql, { kind: 'mssql' });
+  if (!safe.ok) return { success: false, code: 'READ_ONLY', error: safe.reason };
+  const { mssqlPlan } = await import('./drivers/mssql.js');
+  return withConn(rawConn, async (conn) => {
+    let db;
+    try { db = await openMssql(conn); return await mssqlPlan(db, sql, analyze); }
+    catch (err) { return { success: false, error: err.message }; }
+    finally { db?.end(); }
+  });
+}
+
+/**
+ * One query, read as it arrives: { next() → { success, rows, fields, done }, close() }.
+ * Paging would need an ORDER BY that T-SQL allows only in some places.
+ */
+export async function streamMssql(rawConn, sql, size) {
+  const safe = readOnlyStatement(sql, { kind: 'mssql' });
+  if (!safe.ok) return { next: async () => ({ success: false, code: 'READ_ONLY', error: safe.reason }), close() {} };
+  const { conn, tunnel } = await openTxnHandle(rawConn);
+  try {
+    const db = await openMssql(conn);
+    const initErr = await runInitSql(conn, (stmt) => db.query(stmt));
+    if (initErr) throw new Error(initErr);
+    await db.query('BEGIN TRANSACTION');   // never committed: see execMssql
+    const next = db.stream(sql, size);
+    return { next: () => next().catch((err) => ({ success: false, error: err.message })), close() { db.end(); tunnel?.close(); } };
+  } catch (err) { tunnel?.close(); throw err; }
+}
+
+async function mssqlOptions(conn, timeout = 10000) {
+  return { connectTimeout: timeoutMs(conn, timeout), ...await sessionExtras(conn, 'mssql'), ...mssqlSsl(conn) };
 }
 
 // An empty path makes better-sqlite3 open an anonymous temp DB, which then dies
@@ -218,6 +386,7 @@ export async function testConnection(conn) {
 
 function runTest(conn) {
   switch (resolveKind(conn.type)) {
+    case 'questdb':
     case 'postgres': return testPostgres(conn);
     case 'mysql':    return testMysql(conn);
     case 'mssql':    return testMssql(conn);
@@ -231,6 +400,10 @@ function runTest(conn) {
     case 'elasticsearch': return import('./drivers/nosql.js').then((m) => m.testElasticsearch(conn));
     case 'cassandra': return import('./drivers/nosql.js').then((m) => m.testCassandra(conn));
     case 'neo4j':    return import('./drivers/nosql.js').then((m) => m.testNeo4j(conn));
+    case 'influxdb': return import('./drivers/timeseries.js').then((m) => m.testInflux(conn));
+    case 'prometheus': return import('./drivers/timeseries.js').then((m) => m.testPrometheus(conn));
+    case 'opentsdb': return import('./drivers/timeseries.js').then((m) => m.testOpentsdb(conn));
+    case 'graphite': return import('./drivers/timeseries.js').then((m) => m.testGraphite(conn));
     // Cloud warehouses live in their own modules, lazy-imported so drivers.js has
     // no load-time dependency on their (optional) SDK packages.
     case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.testSnowflake(conn));
@@ -240,15 +413,25 @@ function runTest(conn) {
   }
 }
 
+/** What every PostgreSQL connection of this app is opened with. */
+async function pgConfig(conn, timeout = 10000) {
+  const auth = await resolveAuth(conn);
+  return {
+    host: conn.host, port: conn.port,
+    database: conn.database, user: conn.username, password: auth.password,
+    connectionTimeoutMillis: timeoutMs(conn, timeout),
+    ssl: pgSsl(conn),
+    // Read by pgConnectPrefer: under require/verify-* a server without TLS is
+    // an error, not a reason to quietly reconnect in plaintext.
+    __allowPlaintext: allowsPlaintextFallback(conn),
+    ...await sessionExtras(conn, 'postgres'),
+  };
+}
+
 async function testPostgres(conn) {
   try {
     const pg = await loadPg();
-    const client = await pgConnectPrefer(pg, {
-      host: conn.host, port: conn.port,
-      database: conn.database, user: conn.username, password: conn.password ?? '',
-      connectionTimeoutMillis: timeoutMs(conn, 5000),
-      ssl: pgSsl(conn),
-    });
+    const client = await pgConnectPrefer(pg, await pgConfig(conn, 5000));
     await client.end();
     return { success: true };
   } catch (err) {
@@ -258,13 +441,7 @@ async function testPostgres(conn) {
 
 async function testMysql(conn) {
   try {
-    const mysql = await lazyLoadMysql();
-    const connection = await mysqlConnectPrefer(mysql, {
-      host: conn.host, port: conn.port,
-      database: conn.database, user: conn.username, password: conn.password ?? '',
-      connectTimeout: timeoutMs(conn, 5000),
-      ssl: mysqlSsl(conn),
-    });
+    const connection = await mysqlConnect(conn, 5000);
     await connection.end();
     return { success: true };
   } catch (err) {
@@ -274,33 +451,8 @@ async function testMysql(conn) {
 
 async function testMssql(conn) {
   try {
-    const { Connection, Request } = await lazyLoadTedious();
-    return new Promise((resolve) => {
-      const config = {
-        server: conn.host,
-        authentication: {
-          type: 'default',
-          options: { userName: conn.username, password: conn.password ?? '' }
-        },
-        options: {
-          database: conn.database,
-          port: conn.port,
-          // Fail-fast: a TEST should answer in seconds. tedious retries
-          // transient connect failures 3× by default (~4 × connectTimeout),
-          // which is how a dead host used to take ~19s to report.
-          connectTimeout: timeoutMs(conn, 8000),
-          requestTimeout: timeoutMs(conn, 8000),
-          maxRetriesOnTransientErrors: 0,
-          ...mssqlSsl(conn),
-        }
-      };
-      const connection = new Connection(config);
-      connection.on('connect', (err) => {
-        if (err) { connection.close(); resolve({ success: false, error: err.message }); }
-        else { connection.close(); resolve({ success: true }); }
-      });
-      connection.connect();
-    });
+    (await openMssql(conn, await mssqlOptions(conn, 8000))).end();
+    return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
   }
@@ -379,8 +531,7 @@ export async function executeQuery(conn, sql, opts = {}) {
 // caller can fall back to the non-atomic path.
 async function pgTransaction(conn, statements) {
   const pg = await loadPg();
-  const cfg = { host: conn.host, port: conn.port, database: conn.database, user: conn.username, password: conn.password ?? '', connectionTimeoutMillis: timeoutMs(conn, 10000), ssl: pgSsl(conn) };
-  const client = await pgConnectPrefer(pg, cfg);
+  const client = await pgConnectPrefer(pg, await pgConfig(conn));
   try {
     await client.query('BEGIN');
     let affected = 0;
@@ -394,18 +545,30 @@ async function pgTransaction(conn, statements) {
 }
 
 async function mysqlTransaction(conn, statements) {
-  const mysql = await lazyLoadMysql();
-  const connection = await mysqlConnectPrefer(mysql, { host: conn.host, port: conn.port, database: conn.database, user: conn.username, password: conn.password ?? '', connectTimeout: timeoutMs(conn, 10000), ssl: mysqlSsl(conn), multipleStatements: false });
+  const connection = await mysqlConnect(conn);
   try {
     await connection.beginTransaction();
     let affected = 0;
-    for (const s of statements) { const [r] = await connection.query(s.sql, s.params || []); affected += (r && r.affectedRows) || 0; }
+    for (const s of statements) affected += (await mysqlRun(connection, s.sql, s.params)).rowCount;
     await connection.commit();
     return { success: true, affected };
   } catch (err) {
     try { await connection.rollback(); } catch { /* noop */ }
     return { success: false, error: err.message };
   } finally { await connection.end(); }
+}
+
+async function mssqlTransaction(conn, statements) {
+  const db = await openMssql(conn);
+  try {
+    await db.query('BEGIN TRANSACTION');
+    let affected = 0;
+    for (const s of statements) affected += (await db.query(s.sql, s.params)).rowCount;
+    await db.query('COMMIT');
+    return { success: true, affected };
+  } catch (err) {
+    return { success: false, error: err.message };   // closing the connection undoes the rest
+  } finally { db.end(); }
 }
 
 async function sqliteTransaction(conn, statements) {
@@ -429,10 +592,12 @@ async function sqliteTransaction(conn, statements) {
 
 export async function executeTransaction(rawConn, statements) {
   if (!writesAllowed()) return readOnlyRefusal('This transaction');
+  const failed = (err) => ({ success: false, error: err.message });   // it could not connect
   const result = await withConn(rawConn, async (conn) => {
     switch (resolveKind(conn.type)) {
-      case 'postgres': return pgTransaction(conn, statements);
-      case 'mysql':    return mysqlTransaction(conn, statements);
+      case 'postgres': return pgTransaction(conn, statements).catch(failed);
+      case 'mysql':    return mysqlTransaction(conn, statements).catch(failed);
+      case 'mssql':    return mssqlTransaction(conn, statements).catch(failed);
       case 'sqlite':   return sqliteTransaction(conn, statements);
       default:         return { success: false, unsupported: true };
     }
@@ -454,17 +619,18 @@ export async function executeTransaction(rawConn, statements) {
  * Engines: pg / mysql / sqlite. Everything else is refused before acquiring.
  * ================================================================ */
 const TXN_IDLE_MS = Math.max(Number(process.env.TXN_IDLE_MS) || 300000, 10000);
-const TXN_KINDS = new Set(['postgres', 'mysql', 'sqlite']);
+const TXN_KINDS = new Set(['postgres', 'mysql', 'mssql', 'sqlite']);
 const sessions = new Map(); // sessionId → { kind, client, tunnel, opened, lastUsed, timer, busy }
 
 const noSession = () => ({ success: false, code: 'NO_SESSION', error: 'Transaction session not found or already ended — start a new transaction.' });
 
-// Resolve env-vars and open an SSH tunnel that OUTLIVES the call (withConn closes
+// Resolve env-vars and open an SSH or proxy tunnel that OUTLIVES the call (withConn closes
 // its tunnel in a finally, which would kill a long-lived session's route).
 async function openTxnHandle(rawConn) {
   const conn = resolveConnEnv(rawConn);
-  if (!sshEnabled(conn)) return { conn, tunnel: null };
-  const tunnel = await openTunnel(conn);
+  const open = sshEnabled(conn) ? openTunnel : proxyEnabled(conn) ? openProxyTunnel : null;
+  if (!open) return { conn, tunnel: null };
+  const tunnel = await open(conn);
   return { conn: { ...conn, host: tunnel.host, port: tunnel.port }, tunnel };
 }
 
@@ -492,14 +658,18 @@ function armTxnIdle(sessionId, entry) {
   entry.timer.unref?.(); // an idle session must never keep the process alive
 }
 
-export async function openTxnSession(rawConn, { readOnly = false } = {}) {
+/**
+ * `autocommit` (SQL Server only) keeps the one connection but opens no
+ * transaction: a script that goes on past errors still needs its SET statements.
+ */
+export async function openTxnSession(rawConn, { readOnly = false, autocommit = false } = {}) {
   const kind = resolveKind(rawConn.type);
   // A writable session can commit anything, so it needs the write switch. A
   // read-only one (export snapshots, plans, the debugger with writes off) is
   // opened READ ONLY at the engine, so the database itself refuses a write.
   if (!readOnly && !writesAllowed()) return readOnlyRefusal('A writable transaction');
   if (!TXN_KINDS.has(kind)) {
-    return { success: false, unsupported: true, code: 'UNSUPPORTED', error: `Manual-commit transactions are not supported for ${rawConn.type} — PostgreSQL, MySQL/MariaDB and SQLite only.` };
+    return { success: false, unsupported: true, code: 'UNSUPPORTED', error: `Manual-commit transactions are not supported for ${rawConn.type} — PostgreSQL, MySQL/MariaDB, SQL Server and SQLite only.` };
   }
   let client = null, tunnel = null;
   try {
@@ -516,26 +686,33 @@ export async function openTxnSession(rawConn, { readOnly = false } = {}) {
       for (const [id, e] of sessions) if (e.client === client) { clearTimeout(e.timer); sessions.delete(id); }
       closeTxnHandle(kind, client, tunnel).catch(() => { /* already gone */ });
     };
+    const initSession = async (run) => { const failed = await runInitSql(conn, run); if (failed) throw new Error(failed); };
     if (kind === 'postgres') {
       const pg = await loadPg();
-      client = await pgConnectPrefer(pg, {
-        host: conn.host, port: conn.port,
-        database: conn.database, user: conn.username, password: conn.password ?? '',
-        connectionTimeoutMillis: timeoutMs(conn, 10000), ssl: pgSsl(conn),
-      });
+      client = await pgConnectPrefer(pg, await pgConfig(conn));
       client.on('error', reap);
+      await initSession((stmt) => client.query(stmt));
       await client.query(readOnly ? 'BEGIN TRANSACTION READ ONLY' : 'BEGIN');
+      if (readOnly && !(await pgEnforcesReadOnly(client))) {
+        await closeTxnHandle(kind, client, tunnel);
+        return { success: false, unsupported: true, code: 'UNSUPPORTED', error: 'This server does not enforce read-only transactions.' };
+      }
     } else if (kind === 'mysql') {
-      const mysql = await lazyLoadMysql();
-      client = await mysqlConnectPrefer(mysql, {
-        host: conn.host, port: conn.port,
-        database: conn.database, user: conn.username, password: conn.password ?? '',
-        connectTimeout: timeoutMs(conn, 10000),
-        ssl: mysqlSsl(conn),
-      });
+      client = await mysqlConnect(conn);
       client.on('error', reap); // same corpse-drop as pg: a parked mysql socket can die too
-      if (readOnly) await client.query('START TRANSACTION READ ONLY');
-      else await client.beginTransaction();
+      await initSession((stmt) => client.query(stmt));
+      if (readOnly) {
+        // One snapshot for every page of an export, whatever the server's own
+        // default is. MySQL takes the level only before the transaction starts.
+        await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        await client.query('START TRANSACTION READ ONLY');
+      } else await client.beginTransaction();
+    } else if (kind === 'mssql') {
+      client = await openMssql(conn);
+      client.on('error', reap);
+      client.on('end', reap);
+      await initSession((stmt) => client.query(stmt));
+      if (!autocommit) await client.query('BEGIN TRANSACTION');
     } else {
       // Writable only when the session may commit; a read-only session opens the
       // file with SQLITE_OPEN_READONLY, so no statement in it can write.
@@ -550,7 +727,7 @@ export async function openTxnSession(rawConn, { readOnly = false } = {}) {
       client.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
     }
     const sessionId = randomUUID();
-    const entry = { kind, client, tunnel, readOnly, opened: Date.now(), lastUsed: Date.now(), timer: null, busy: false };
+    const entry = { kind, client, tunnel, readOnly, autocommit, opened: Date.now(), lastUsed: Date.now(), timer: null, busy: false };
     sessions.set(sessionId, entry);
     armTxnIdle(sessionId, entry);
     return { success: true, sessionId, kind, readOnly, idleTimeoutMs: TXN_IDLE_MS };
@@ -575,8 +752,10 @@ export async function txnExec(sessionId, sql, params = []) {
       return { success: false, code: 'READ_ONLY', error: 'A read-only session runs one statement at a time.' };
     }
     // (Not readOnlyStatement: these engines enforce read-only INSIDE the
-    // transaction themselves; only leaving the transaction needed closing.)
-    const safe = sessionSafe(sql);
+    // transaction themselves; only leaving the transaction needed closing.
+    // MySQL is the exception: there any DDL statement ends the transaction, and
+    // runs, and so may a procedure. SQL Server has no read-only transaction.)
+    const safe = entry.kind === 'mysql' || entry.kind === 'mssql' ? readOnlyStatement(sql, { kind: entry.kind }) : sessionSafe(sql);
     if (!safe.ok) return { success: false, code: 'READ_ONLY', error: safe.reason };
   }
   armTxnIdle(sessionId, entry);
@@ -592,14 +771,22 @@ export async function txnExec(sessionId, sql, params = []) {
       return { success: true, rows: r.rows || [], fields: r.fields?.map((f) => f.name) || [], affected: r.rowCount ?? 0 };
     }
     if (entry.kind === 'mysql') {
-      // query(), not execute(): the prepared-statement protocol rejects some DDL.
-      const [rows, fields] = await entry.client.query(sql, bind);
-      const r = mysqlResult(rows, fields);
+      const r = await mysqlRun(entry.client, sql, bind);
       return { success: true, rows: r.rows, fields: r.fields, affected: r.rowCount, insertId: r.insertId };
+    }
+    if (entry.kind === 'mssql') {
+      const r = await entry.client.query(sql, bind);
+      return { success: true, rows: r.rows, fields: r.fields, affected: r.rowCount };
     }
     const r = sqliteRunStmt(entry.client, sql, bind);
     return { success: true, rows: r.rows, fields: r.fields, affected: r.rowCount };
   } catch (err) {
+    // Some errors make SQL Server undo everything and leave no transaction: the
+    // next statement would commit by itself, so the session ends here.
+    if (entry.kind === 'mssql' && !entry.autocommit && !(await entry.client.query('SELECT @@TRANCOUNT AS n').catch(() => null))?.rows[0].n) {
+      if (sessions.delete(sessionId)) { clearTimeout(entry.timer); await closeTxnHandle(entry.kind, entry.client, entry.tunnel); }
+      return { success: false, error: `${err.message}\nSQL Server has undone the whole transaction. Start a new one.` };
+    }
     return { success: false, error: err.message };
   } finally {
     entry.busy = false;
@@ -621,6 +808,7 @@ export async function txnEnd(sessionId, action = 'commit') {
   try {
     if (entry.kind === 'postgres') await entry.client.query(commit ? 'COMMIT' : 'ROLLBACK');
     else if (entry.kind === 'mysql') await (commit ? entry.client.commit() : entry.client.rollback());
+    else if (entry.kind === 'mssql') await entry.client.query(commit && !entry.readOnly ? 'IF @@TRANCOUNT > 0 COMMIT' : 'IF @@TRANCOUNT > 0 ROLLBACK');
     else if (entry.client.inTransaction) entry.client.exec(commit ? 'COMMIT' : 'ROLLBACK');
     return { success: true, action: commit ? 'commit' : 'rollback' };
   } catch (err) {
@@ -655,6 +843,13 @@ export async function listDatabases(rawConn) {
       }
       case 'sqlite':
         return { success: true, databases: ['main'] };
+      case 'questdb':   // one server, one database
+        return { success: true, databases: ['qdb'] };
+      case 'influxdb':
+        return import('./drivers/timeseries.js').then((m) => m.listInfluxDatabases(conn));
+      case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.listSnowflakeDatabases(conn));
+      case 'bigquery':   return import('./drivers/bigquery.js').then((m) => m.listBigQueryProjects(conn));
+      case 'databricks': return import('./drivers/databricks.js').then((m) => m.listDatabricksCatalogs(conn));
       default:
         return { success: false, error: `Listing databases is not supported for ${conn.type}.` };
     }
@@ -673,7 +868,13 @@ const NO_NATIVE_READ_ONLY = new Set(['duckdb', 'odbc', 'jdbc', 'snowflake', 'big
   // mssql: readOnly there is only a transaction the driver rolls back, which
   // does not undo a statement that committed itself, and T-SQL needs no
   // separator between statements.
-  'mssql']);
+  'mssql',
+  // questdb: accepts the read-only setting and ignores it.
+  'questdb',
+  // mysql: a read-only session refuses to write to a table, but still changes
+  // global settings, and a procedure in it can commit and start over writable.
+  // The session is set read-only as well: only the server sees what a function does.
+  'mysql']);
 
 function runExec(conn, sql, opts = {}) {
   const readOnly = opts.readOnly !== false; // default to read-only
@@ -687,6 +888,7 @@ function runExec(conn, sql, opts = {}) {
   // caller (data.js) builds dialect-correct placeholders; the driver only binds.
   const params = Array.isArray(opts.params) ? opts.params : [];
   switch (resolveKind(conn.type)) {
+    case 'questdb': return execQuestdb(conn, sql, readOnly, params, opts.cancelToken);
     case 'postgres': return execPostgres(conn, sql, readOnly, params, opts.cancelToken);
     case 'mysql':    return execMysql(conn, sql, readOnly, params, opts.cancelToken);
     case 'mssql':    return execMssql(conn, sql, readOnly, params, opts.cancelToken);
@@ -700,6 +902,10 @@ function runExec(conn, sql, opts = {}) {
     case 'elasticsearch': return import('./drivers/nosql.js').then((m) => m.execElasticsearch(conn, sql, readOnly));
     case 'cassandra': return import('./drivers/nosql.js').then((m) => m.execCassandra(conn, sql, readOnly));
     case 'neo4j':    return import('./drivers/nosql.js').then((m) => m.execNeo4j(conn, sql, readOnly));
+    case 'influxdb': return import('./drivers/timeseries.js').then((m) => m.execInflux(conn, sql, readOnly, opts.cancelToken, registerCancel));
+    case 'prometheus': return import('./drivers/timeseries.js').then((m) => m.execPrometheus(conn, sql, readOnly, opts.cancelToken, registerCancel));
+    case 'opentsdb': return import('./drivers/timeseries.js').then((m) => m.execOpentsdb(conn, sql, readOnly, opts.cancelToken, registerCancel));
+    case 'graphite': return import('./drivers/timeseries.js').then((m) => m.execGraphite(conn, sql, readOnly, opts.cancelToken, registerCancel));
     case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.execSnowflake(conn, sql, readOnly, params));
     case 'bigquery':   return import('./drivers/bigquery.js').then((m) => m.execBigQuery(conn, sql, readOnly, params));
     case 'databricks': return import('./drivers/databricks.js').then((m) => m.execDatabricks(conn, sql, readOnly, params));
@@ -781,25 +987,27 @@ function pgQuery(sql, params, readOnly) {
   return readOnly ? { text: sql, queryMode: 'extended' } : sql;
 }
 
+/**
+ * QuestDB accepts a change first and shows it a moment later. Wait for that, or
+ * the row just added is missing from the grid that reloads.
+ */
+async function execQuestdb(conn, sql, readOnly, params, cancelToken) {
+  const result = await execPostgres(conn, sql, readOnly, params, cancelToken);
+  const table = /^\s*(?:INSERT\b.*?\bINTO|UPDATE|ALTER\s+TABLE)\s+("(?:[^"]|"")+"|'[^']+'|[\w.]+)/is.exec(sql)?.[1];
+  if (readOnly || !result.success || !table) return result;
+  const name = /^["']/.test(table) ? table.slice(1, -1).replaceAll('""', '"') : table;
+  // Not every table works this way, and older servers do not have the function: then there is nothing to wait for.
+  // It takes a literal only, not a bound value.
+  await Promise.race([execPostgres(conn, `SELECT wait_wal_table('${name.replaceAll("'", "''")}')`), new Promise((r) => { setTimeout(r, 2000).unref(); })]);
+  return result;
+}
+
 async function execPostgres(conn, sql, readOnly = true, params = [], cancelToken) {
   try {
     const pg = await loadPg();
-    const auth = await resolveAuth(conn);
-    const cfg = {
-      host: conn.host, port: conn.port,
-      database: conn.database, user: conn.username, password: auth.password,
-      connectionTimeoutMillis: timeoutMs(conn, 10000),
-      ssl: pgSsl(conn),
-      // Read by pgConnectPrefer: under require/verify-* a server without TLS is
-      // an error, not a reason to quietly reconnect in plaintext.
-      __allowPlaintext: allowsPlaintextFallback(conn),
-      // Enforce read-only at the session level so a guard bypass can't write.
-      ...(readOnly ? { options: '-c default_transaction_read_only=on' } : {}),
-    };
-    // Saved driver properties and keep-alive, merged last. That is safe only
-    // because the allow-list refuses `options` — otherwise a saved property
-    // could undo the read-only session set just above.
-    Object.assign(cfg, await sessionExtras(conn, 'postgres'));
+    const cfg = await pgConfig(conn);
+    // Enforce read-only at the session level so a guard bypass can't write.
+    if (readOnly) cfg.options = '-c default_transaction_read_only=on';
     // Cancel handle: pg_cancel_backend(pid) from a short-lived second connection.
     const armCancel = (client) => {
       const pid = client.processID;
@@ -807,28 +1015,41 @@ async function execPostgres(conn, sql, readOnly = true, params = [], cancelToken
       registerCancel(cancelToken, 'postgres', async () => {
         const killer = await pgConnectPrefer(pg, cfg);
         try { await killer.query('SELECT pg_cancel_backend($1)', [pid]); }
+        catch { await pgWireCancel(conn, pid, client.secretKey); }
         finally { await killer.end(); }
       });
     };
     // Opt-in pooling: a cached pg.Pool reconnects dropped clients automatically.
     if (conn.pooled) {
       const pool = await acquirePool(`pg:${poolKey(conn)}:${readOnly}`,
-        async () => new pg.Pool({ ...cfg, ssl: await pgEffectiveSsl(pg, cfg), max: 5, idleTimeoutMillis: 30000 }),
+        async () => {
+          const pool = new pg.Pool({ ...cfg, ssl: cfg.__allowPlaintext ? await pgEffectiveSsl(pg, cfg) : cfg.ssl, max: 5, idleTimeoutMillis: 30000 });
+          // A server that restarts drops the idle connections. The pool opens new ones; without a listener the app would stop.
+          pool.on('error', () => {});
+          return pool;
+        },
         { onEvict: (p) => p.end() });
       const client = await pool.connect();
       try {
         armCancel(client);
         const initErr = await runInitSql(conn, (stmt) => client.query(stmt));
         if (initErr) return { success: false, error: initErr };
+        const refusal = readOnly && await pgReadOnlyRefusal(client, sql);
+        if (refusal) return refusal;
         const result = await client.query(pgQuery(sql, params, readOnly));
         return { success: true, rows: result.rows, fields: result.fields?.map(f => f.name) || [], rowCount: result.rowCount };
-      } finally { client.release(); }
+      } finally {
+        // A setting or an open transaction must not meet the next statement.
+        await client.query('ROLLBACK').then(() => client.query('DISCARD ALL')).then(() => client.release(), () => client.release(true));
+      }
     }
     const client = await pgConnectPrefer(pg, cfg);
     try {
       armCancel(client);
       const initErr = await runInitSql(conn, (stmt) => client.query(stmt));
       if (initErr) return { success: false, error: initErr };
+      const refusal = readOnly && await pgReadOnlyRefusal(client, sql);
+      if (refusal) return refusal;
       const result = await client.query(pgQuery(sql, params, readOnly));
       return { success: true, rows: result.rows, fields: result.fields?.map(f => f.name) || [], rowCount: result.rowCount };
     } finally {
@@ -836,7 +1057,7 @@ async function execPostgres(conn, sql, readOnly = true, params = [], cancelToken
     }
   } catch (err) {
     // 57014 = 'canceling statement due to user request' → calm cancelled result.
-    if (/57014|canceling statement/i.test(`${err.code || ''} ${err.message || ''}`)) {
+    if (/57014|canceling statement|cancelled by user/i.test(`${err.code || ''} ${err.message || ''}`)) {
       return { success: false, error: 'Query cancelled', cancelled: true };
     }
     return { success: false, error: err.message };
@@ -846,6 +1067,8 @@ async function execPostgres(conn, sql, readOnly = true, params = [], cancelToken
 // Normalize a mysql2 execute() result into the shared shape. SELECT yields an
 // array of row objects; DML yields a ResultSetHeader carrying affectedRows/insertId.
 function mysqlResult(rows, fields) {
+  // A procedure returns a list of result sets; the first is the one shown.
+  if (Array.isArray(fields?.[0])) return mysqlResult(rows[0], fields[0]);
   if (Array.isArray(rows)) {
     return { success: true, rows, fields: fields ? fields.map(f => f.name) : [], rowCount: rows.length };
   }
@@ -854,24 +1077,13 @@ function mysqlResult(rows, fields) {
 
 async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
   try {
-    const mysql = await lazyLoadMysql();
-    const auth = await resolveAuth(conn);
-    const cfg = {
-      host: conn.host, port: conn.port,
-      database: conn.database, user: conn.username, password: auth.password,
-      connectTimeout: timeoutMs(conn, 10000),
-      dateStrings: ['DATE', 'DATETIME'],
-      ssl: sslOptions('mysql', conn, (path) => readFileSync(path)) || undefined,
-      __allowPlaintext: allowsPlaintextFallback(conn),
-    };
-    Object.assign(cfg, await sessionExtras(conn, 'mysql'));
     // Cancel handle: KILL QUERY <threadId> from a short-lived second connection.
     // threadId comes from the driver, but coerce + validate before interpolating.
     const armCancel = (c) => {
       const threadId = Number(c.threadId ?? c.connection?.threadId);
       if (!cancelToken || !Number.isInteger(threadId) || threadId <= 0) return;
       registerCancel(cancelToken, 'mysql', async () => {
-        const killer = await mysqlConnectPrefer(mysql, cfg);
+        const killer = await mysqlConnect(conn);
         try { await killer.query(`KILL QUERY ${threadId}`); }
         finally { await killer.end(); }
       });
@@ -879,7 +1091,10 @@ async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
     // Opt-in pooling: a cached mysql2 pool reconnects dropped clients.
     if (conn.pooled) {
       const pool = await acquirePool(`mysql:${poolKey(conn)}:${readOnly}`,
-        async () => mysql.createPool({ ...cfg, ssl: await mysqlEffectiveSsl(mysql, cfg), connectionLimit: 5, idleTimeout: 30000 }),
+        async () => {
+          const [mysql, cfg] = [await lazyLoadMysql(), await mysqlConfig(conn, 10000)];
+          return mysql.createPool({ ...cfg, ssl: await mysqlEffectiveSsl(mysql, cfg, allowsPlaintextFallback(conn)), connectionLimit: 5, idleTimeout: 30000 });
+        },
         { onEvict: (p) => p.end() });
       const c = await pool.getConnection();
       try {
@@ -887,19 +1102,20 @@ async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
         if (readOnly) await c.query('SET SESSION TRANSACTION READ ONLY');
         const initErr = await runInitSql(conn, (stmt) => c.query(stmt));
         if (initErr) return { success: false, error: initErr };
-        const [rows, fields] = await c.execute(sql, params);
-        return mysqlResult(rows, fields);
-      } finally { c.release(); }
+        return await mysqlRun(c, sql, params);
+      } finally {
+        // USE, SET and an open transaction would carry over to the next query.
+        if (sessionSafe(sql).ok) c.release(); else c.destroy();
+      }
     }
-    const connection = await mysqlConnectPrefer(mysql, cfg);
+    const connection = await mysqlConnect(conn);
     try {
       armCancel(connection);
       // Enforce read-only at the session level (defense in depth).
       if (readOnly) await connection.query('SET SESSION TRANSACTION READ ONLY');
       const initErr = await runInitSql(conn, (stmt) => connection.query(stmt));
       if (initErr) return { success: false, error: initErr };
-      const [rows, fields] = await connection.execute(sql, params);
-      return mysqlResult(rows, fields);
+      return await mysqlRun(connection, sql, params);
     } finally {
       await connection.end();
     }
@@ -911,89 +1127,39 @@ async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
   }
 }
 
-// Infer the tedious TYPE for a positional bind value. data.js passes plain JS
-// values (like the other drivers); the driver picks the wire type since TYPES is
-// only available here. Names are assigned by index (p0, p1, ...) to match the
-// `@pN` placeholders data.js emits.
-function tediousTypeFor(TYPES, value) {
-  if (value === null || value === undefined) return TYPES.NVarChar;
-  if (typeof value === 'boolean') return TYPES.Bit;
-  if (typeof value === 'bigint') return TYPES.BigInt;
-  if (typeof value === 'number') {
-    if (Number.isInteger(value)) return (value >= -2147483648 && value <= 2147483647) ? TYPES.Int : TYPES.BigInt;
-    return TYPES.Float;
-  }
-  if (value instanceof Date) return TYPES.DateTime2;
-  if (Buffer.isBuffer(value)) return TYPES.VarBinary;
-  return TYPES.NVarChar;
+/** A connection for one statement. With pooling, one that an earlier statement has finished with. */
+async function borrowMssql(conn) {
+  if (!conn.pooled) { const db = await openMssql(conn); return { db, giveBack: () => db.end() }; }
+  const idle = await acquirePool(`mssql:${poolKey(conn)}`, () => [], { onEvict: (list) => { list.evicted = true; list.forEach((db) => db.end()); } });
+  let db;
+  do db = idle.pop(); while (db?.closed);
+  db ??= await openMssql(conn);
+  return { db, giveBack: () => db.reset().then(() => { if (idle.evicted || idle.length >= 5) db.end(); else idle.push(db); }, () => db.end()) };
 }
 
 async function execMssql(conn, sql, readOnly = true, params = [], cancelToken) {
+  let borrowed;
   try {
-    const { Connection, Request, TYPES } = await lazyLoadTedious();
-    return new Promise((resolve) => {
-      const config = {
-        server: conn.host,
-        authentication: {
-          type: 'default',
-          options: { userName: conn.username, password: conn.password ?? '' }
-        },
-        options: {
-          database: conn.database,
-          port: conn.port,
-          connectTimeout: timeoutMs(conn, 10000),
-          ...mssqlSsl(conn),
-          requestTimeout: 30000,
-        }
-      };
-      const connection = new Connection(config);
-      const rows = [];
-      const fields = [];
-      connection.on('connect', (err) => {
-        if (err) return resolve({ success: false, error: err.message });
-        // Cancel handle: tedious cancels the connection's active request.
-        if (cancelToken) registerCancel(cancelToken, 'mssql', () => connection.cancel());
-        // tedious reports the affected/returned row count as the 2nd callback arg.
-        const request = new Request(sql, (err, rowCount) => {
-          const affected = rowCount ?? rows.length;
-          // In read-only mode the statement runs inside a transaction we always
-          // roll back, so any write that slips past the guard is discarded.
-          const finish = () => { connection.close(); };
-          if (err) {
-            // ECANCEL / 'Canceled' = user-requested cancellation, not a fault.
-            const failure = (err.code === 'ECANCEL' || /\bcancell?ed\b/i.test(err.message || ''))
-              ? { success: false, error: 'Query cancelled', cancelled: true }
-              : { success: false, error: err.message };
-            if (readOnly) return connection.rollbackTransaction(() => { finish(); resolve(failure); });
-            finish(); return resolve(failure);
-          }
-          if (readOnly) return connection.rollbackTransaction(() => { finish(); resolve({ success: true, rows, fields, rowCount: affected }); });
-          finish(); resolve({ success: true, rows, fields, rowCount: affected });
-        });
-        // Bind positional params by convention name p{index} to match @pN placeholders.
-        params.forEach((val, i) => request.addParameter(`p${i}`, tediousTypeFor(TYPES, val), val));
-        request.on('row', (columns) => {
-          const row = {};
-          columns.forEach(col => { row[col.metadata.colName] = col.value; });
-          rows.push(row);
-        });
-        request.on('columnMetadata', (columns) => {
-          columns.forEach(col => { if (!fields.includes(col.colName)) fields.push(col.colName); });
-        });
-        if (readOnly) {
-          connection.beginTransaction((txErr) => {
-            if (txErr) { connection.close(); return resolve({ success: false, error: txErr.message }); }
-            connection.execSql(request);
-          });
-        } else {
-          connection.execSql(request);
-        }
-      });
-      connection.connect();
-    });
+    borrowed = await borrowMssql(conn);
+    const { db } = borrowed;
+    const initErr = await runInitSql(conn, (stmt) => db.query(stmt));
+    if (initErr) return { success: false, error: initErr };
+    if (cancelToken) registerCancel(cancelToken, 'mssql', () => db.cancel());
+    // In read-only mode the statement runs inside a transaction that is always
+    // rolled back, so a write that slips past the guard is discarded.
+    if (readOnly) await db.query('BEGIN TRANSACTION');
+    try {
+      const { rows, fields, rowCount } = await db.query(sql, params);
+      return { success: true, rows, fields, rowCount };
+    } finally {
+      if (readOnly) await db.query('IF @@TRANCOUNT > 0 ROLLBACK').catch(() => {});
+    }
   } catch (err) {
-    return { success: false, error: err.message };
-  }
+    // ECANCEL / 'Canceled' = user-requested cancellation, not a fault.
+    return err.code === 'ECANCEL' || /\bcancell?ed\b/i.test(err.message || '')
+      ? { success: false, error: 'Query cancelled', cancelled: true }
+      : { success: false, error: err.message };
+  } finally { borrowed?.giveBack(); }
 }
 
 // better-sqlite3 only binds numbers/strings/bigints/buffers/null, so coerce the
@@ -1019,7 +1185,11 @@ function sqliteRunStmt(db, sql, params = []) {
     ? stmt.reader
     : (upper.startsWith('SELECT') || upper.startsWith('PRAGMA') || upper.startsWith('EXPLAIN') || upper.startsWith('WITH'));
   if (returnsRows) {
-    const rows = stmt.all(...bind);
+    // Past 2^53 an integer comes back as text, as the other drivers have it. As a number it would be rounded.
+    const rows = stmt.safeIntegers(true).all(...bind);
+    for (const row of rows) {
+      for (const k in row) if (typeof row[k] === 'bigint') row[k] = Number.isSafeInteger(Number(row[k])) ? Number(row[k]) : String(row[k]);
+    }
     return { success: true, rows, fields: stmt.columns().map(c => c.name), rowCount: rows.length };
   }
   const result = stmt.run(...bind);
@@ -1043,6 +1213,20 @@ async function execSqlite(conn, sql, readOnly = true, params = []) {
   } catch (err) {
     return { success: false, error: err.message };
   }
+}
+
+/** One page of a table no SELECT can read (NOT_SQL): { table, schema, filters, terms, limit, offset }. */
+export async function browseTable(rawConn, req) {
+  const started = Date.now();
+  const result = await withConn(rawConn, async (conn) => {
+    const kind = resolveKind(conn.type);
+    if (kind === 'mongodb') return browseMongo(conn, req);
+    const nosql = await import('./drivers/nosql.js');
+    return nosql.BROWSE[kind] ? nosql.BROWSE[kind](conn, req)
+      : (await import('./drivers/timeseries.js')).browseTimeseries(kind, conn, req);
+  });
+  if (!result.success && !result.diagnostics) result.diagnostics = classifyConnectionError(result.error, rawConn);
+  return { ...result, ms: Date.now() - started };
 }
 
 /**
@@ -1070,6 +1254,7 @@ export async function introspectSchema(conn, opts = {}) {
 
 function runIntrospect(conn, opts = {}) {
   switch (resolveKind(conn.type)) {
+    case 'questdb':
     case 'postgres': return introspectPostgres(conn, opts);
     case 'mysql':    return introspectMysql(conn);
     case 'mssql':    return introspectMssql(conn);
@@ -1083,19 +1268,20 @@ function runIntrospect(conn, opts = {}) {
     case 'elasticsearch': return import('./drivers/nosql.js').then((m) => m.introspectElasticsearch(conn));
     case 'cassandra': return import('./drivers/nosql.js').then((m) => m.introspectCassandra(conn));
     case 'neo4j':    return import('./drivers/nosql.js').then((m) => m.introspectNeo4j(conn));
-    // Cloud warehouses: connection + SQL execution work once the SDK is installed,
-    // but structured introspection isn't wired yet — query INFORMATION_SCHEMA from
-    // the SQL Editor instead. Kept explicit so it degrades clearly, not as a crash.
-    case 'snowflake':
-    case 'bigquery':
-    case 'databricks':
-      return { success: false, error: `Schema introspection for ${conn.type} is not yet wired — use the SQL Editor to query INFORMATION_SCHEMA. Connection + query activate once the ${(ENGINES[conn.type] || {}).driver} SDK is installed (see SETUP.md).` };
+    case 'influxdb': return import('./drivers/timeseries.js').then((m) => m.introspectInflux(conn));
+    case 'prometheus': return import('./drivers/timeseries.js').then((m) => m.introspectPrometheus(conn));
+    case 'opentsdb': return import('./drivers/timeseries.js').then((m) => m.introspectOpentsdb(conn));
+    case 'graphite': return import('./drivers/timeseries.js').then((m) => m.introspectGraphite(conn));
+    case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.introspectSnowflake(conn));
+    case 'bigquery':   return import('./drivers/bigquery.js').then((m) => m.introspectBigQuery(conn));
+    case 'databricks': return import('./drivers/databricks.js').then((m) => m.introspectDatabricks(conn));
     default:         return { success: false, error: `Unknown database type: ${conn.type}` };
   }
 }
 
 // All schemas except Postgres internals.
-const PG_SYS = `('pg_catalog','information_schema')`;
+// _timescaledb_internal holds one table per chunk, which can be thousands.
+const PG_SYS = `('pg_catalog','information_schema','_timescaledb_internal')`;
 // Alias-qualified: queries that join pg_namespace more than once (e.g. FK
 // owning schema + referenced schema) would otherwise hit "nspname is ambiguous".
 const pgNotSys = (a) => `${a}.nspname NOT IN ${PG_SYS} AND ${a}.nspname NOT LIKE 'pg\\_temp%' AND ${a}.nspname NOT LIKE 'pg\\_toast%'`;
@@ -1124,15 +1310,14 @@ function pgSchemaList(schemas) {
 async function introspectPostgres(conn, opts = {}) {
   try {
     const pg = await loadPg();
-    const client = await pgConnectPrefer(pg, {
-      host: conn.host, port: conn.port,
-      database: conn.database, user: conn.username, password: conn.password ?? '',
-      connectionTimeoutMillis: timeoutMs(conn, 10000),
-      ssl: pgSsl(conn),
-    });
+    const client = await pgConnectPrefer(pg, await pgConfig(conn));
+    // In turn: the next version of pg refuses a query while another one runs.
+    let last = Promise.resolve();
+    const q = (sql) => (last = last.catch(() => {}).then(() => client.query(sql)).then((r) => r.rows));
     try {
-
-    const q = (sql) => client.query(sql).then((r) => r.rows);
+    if (resolveKind(conn.type) === 'questdb') {
+      return await (await import('./drivers/pgTimeseries.js')).introspectQuestdb(q, conn);
+    }
 
     // A schema restriction, threaded through every query below via `notSys`
     // rather than pasted into each one — a query that forgot it would quietly
@@ -1250,6 +1435,11 @@ async function introspectPostgres(conn, opts = {}) {
     ]);
 
     const mapped = mapPostgresCatalog({ tables, columns, pks, fks, uniques, indexes, sequences, enums: enumRows, checks, columnComments });
+    if (extensions.some((e) => e.name === 'timescaledb')) {
+      // Extra facts only: an old extension version without these views still
+      // gets its ordinary schema.
+      await (await import('./drivers/pgTimeseries.js')).addTimescaleDetails(q, mapped.tables).catch(() => {});
+    }
 
     // Routines (procedures/functions) + triggers across all schemas — best-effort.
     const routines = [];
@@ -1274,6 +1464,10 @@ async function introspectPostgres(conn, opts = {}) {
       loadedSchemas: opts.schemas?.length ? [...opts.schemas] : mapped.schemas,
       partial: !!opts.schemas?.length,
     };
+    } catch (err) {
+      const other = await import('./drivers/pgTimeseries.js');
+      if (!other.lacksPgCatalog(err)) throw err;
+      return await other.introspectInformationSchema(q, conn);
     } finally {
       await client.end();
     }
@@ -1282,18 +1476,40 @@ async function introspectPostgres(conn, opts = {}) {
   }
 }
 
+/**
+ * A column's DEFAULT as SQL, from an information_schema row.
+ *
+ * MariaDB already stores it as SQL, with NULL as the word. MySQL stores the bare
+ * text of a literal — on, for DEFAULT 'on' — and marks expressions in `extra`.
+ * ON UPDATE belongs with it: a definition written back without it loses it.
+ */
+export function mysqlDefault(c, isMaria) {
+  let value = c.column_default ?? null;
+  if (value !== null && !isMaria) {
+    if (/^(datetime|timestamp)$/.test(c.data_type) && /^current_timestamp\b/i.test(value)) { /* the one function that needs no brackets */ }
+    else if (/DEFAULT_GENERATED/i.test(c.extra)) value = `(${value.replace(/\\'/g, "'")})`;
+    else if (!/int|decimal|float|double|^bit|^year/.test(c.data_type) && !/^0x/i.test(value)) {
+      value = `'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+    }
+  }
+  const onUpdate = /on update (\S+)/i.exec(c.extra)?.[1];
+  if (onUpdate) return `${value ?? 'NULL'} ON UPDATE ${onUpdate}`;
+  return value === 'NULL' ? null : value;
+}
+
 async function introspectMysql(conn) {
   try {
-    const mysql = await lazyLoadMysql();
-    const connection = await mysqlConnectPrefer(mysql, {
-      host: conn.host, port: conn.port,
-      database: conn.database, user: conn.username, password: conn.password ?? '',
-      connectTimeout: timeoutMs(conn, 10000),
-      ssl: mysqlSsl(conn),
-    });
+    const connection = await mysqlConnect(conn);
     try {
+    // MySQL 8 names information_schema columns in capitals, MariaDB as the
+    // query wrote them.
+    const read = async (sql, params) => (await mysqlRun(connection, sql, params)).rows
+      .map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.toLowerCase(), v])));
+    const isMaria = /mariadb/i.test((await read('SELECT VERSION() AS v'))[0].v);
+    // MySQL 8 returns the quotes inside an expression escaped: _utf8mb4\'on\'.
+    const expression = (text) => (isMaria ? text : String(text ?? '').replace(/\\'/g, "'"));
 
-    const [tables] = await connection.execute(
+    const tables = await read(
       `SELECT table_name, table_type, table_rows, table_comment FROM information_schema.tables WHERE table_schema = ? ORDER BY table_name`,
       [conn.database]
     );
@@ -1301,44 +1517,46 @@ async function introspectMysql(conn) {
     // View definitions (set-based, one round-trip) keyed by view name.
     const viewDefs = new Map();
     try {
-      const [vrows] = await connection.execute(
+      const vrows = await read(
         `SELECT table_name, view_definition FROM information_schema.views WHERE table_schema = ?`, [conn.database]);
       for (const v of vrows) viewDefs.set(v.table_name, v.view_definition || null);
     } catch { /* views schema unavailable */ }
 
-    // CHECK constraints (MySQL 8.0.16+/MariaDB 10.2+). check_constraints has no
-    // table name, so join table_constraints to attribute each check to its table.
+    // CHECK constraints (MySQL 8.0.16+/MariaDB 10.2+). MySQL's check_constraints
+    // has no table name, so join table_constraints to attribute each check to its
+    // table. MariaDB has one, and needs it: two tables may use the same name.
     const checksByTable = new Map();
     try {
-      const [crows] = await connection.execute(
-        `SELECT tc.table_name AS table_name, cc.constraint_name AS name, cc.check_clause AS check_clause
+      const crows = await read(isMaria
+        ? `SELECT table_name, constraint_name AS name, check_clause
+           FROM information_schema.check_constraints WHERE constraint_schema = ?`
+        : `SELECT tc.table_name AS table_name, cc.constraint_name AS name, cc.check_clause AS check_clause
          FROM information_schema.check_constraints cc
          JOIN information_schema.table_constraints tc
            ON tc.constraint_schema = cc.constraint_schema AND tc.constraint_name = cc.constraint_name
          WHERE cc.constraint_schema = ?`, [conn.database]);
       for (const c of crows) {
         if (!checksByTable.has(c.table_name)) checksByTable.set(c.table_name, []);
-        checksByTable.get(c.table_name).push({ name: c.name, definition: c.check_clause || '' });
+        checksByTable.get(c.table_name).push({ name: c.name, definition: expression(c.check_clause) || '' });
       }
     } catch { /* CHECK constraints unsupported on this server version */ }
 
     const result = [];
     for (const t of tables) {
-      const [cols] = await connection.execute(
-        `SELECT column_name, data_type, is_nullable, column_default, character_maximum_length,
-          numeric_precision, numeric_scale, column_key, extra, ordinal_position, column_comment
-         FROM information_schema.columns WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position`,
+      const cols = await read(
+        // *, because older servers and lookalikes have no generation_expression.
+        `SELECT * FROM information_schema.columns WHERE table_schema = ? AND table_name = ? ORDER BY ordinal_position`,
         [conn.database, t.table_name]
       );
 
       // Foreign keys with ON DELETE/UPDATE rules and composite grouping.
-      const [fkRows] = await connection.execute(
+      const fkRows = await read(
         `SELECT kcu.constraint_name, kcu.ordinal_position, kcu.column_name,
             kcu.referenced_table_schema, kcu.referenced_table_name, kcu.referenced_column_name,
             rc.delete_rule, rc.update_rule
          FROM information_schema.key_column_usage kcu
          JOIN information_schema.referential_constraints rc
-           ON rc.constraint_schema = kcu.table_schema AND rc.constraint_name = kcu.constraint_name
+           ON rc.constraint_schema = kcu.table_schema AND rc.constraint_name = kcu.constraint_name AND rc.table_name = kcu.table_name
          WHERE kcu.table_schema = ? AND kcu.table_name = ? AND kcu.referenced_table_name IS NOT NULL
          ORDER BY kcu.constraint_name, kcu.ordinal_position`,
         [conn.database, t.table_name]
@@ -1352,13 +1570,25 @@ async function introspectMysql(conn) {
       const foreignKeys = [...fkGroups.values()].map(g => ({ ...g, column: g.columns[0], refColumn: g.refColumns[0] }));
       const fkColSet = new Set(foreignKeys.flatMap(g => g.columns));
 
-      const [indexRows] = await connection.execute(`SHOW INDEX FROM \`${t.table_name}\``);
+      const indexRows = await read(`SHOW INDEX FROM \`${t.table_name.replaceAll('`', '``')}\``);
       const idxGroups = new Map();
       for (const i of indexRows) {
-        if (!idxGroups.has(i.Key_name)) idxGroups.set(i.Key_name, { name: i.Key_name, unique: !i.Non_unique, primary: i.Key_name === 'PRIMARY', cols: [] });
-        idxGroups.get(i.Key_name).cols.push({ col: i.Column_name, seq: i.Seq_in_index });
+        if (!idxGroups.has(i.key_name)) idxGroups.set(i.key_name, { name: i.key_name, unique: !i.non_unique, primary: i.key_name === 'PRIMARY', cols: [] });
+        const g = idxGroups.get(i.key_name);
+        if (/^(FULLTEXT|SPATIAL)$/.test(i.index_type)) g.type = i.index_type;
+        // A name does not say everything: KEY (note(20)) and KEY ((lower(a))).
+        const col = i.column_name ?? `(${expression(i.expression)})`;
+        const quoted = i.column_name ? `\`${col.replaceAll('`', '``')}\`` : col;
+        g.cols.push({ col, seq: i.seq_in_index, sql: i.sub_part && !g.type ? `${quoted}(${i.sub_part})` : quoted });
+        if (i.expression || (i.sub_part && !g.type)) g.special = true;
       }
-      const indices = [...idxGroups.values()].map(g => ({ name: g.name, unique: g.unique, primary: g.primary, columns: g.cols.sort((a, b) => a.seq - b.seq).map(c => c.col) }));
+      const indices = [...idxGroups.values()].map(({ name, unique, primary, type, special, cols: parts }) => {
+        parts.sort((a, b) => a.seq - b.seq);
+        return {
+          name, unique, primary, columns: parts.map((p) => p.col),
+          ...(type ? { type } : {}), ...(special ? { columnsSql: parts.map((p) => p.sql).join(', ') } : {}),
+        };
+      });
       const uniques = indices.filter(ix => ix.unique && !ix.primary).map(ix => ({ name: ix.name, columns: ix.columns }));
       const uqColSet = new Set(uniques.flatMap(u => u.columns));
 
@@ -1372,13 +1602,15 @@ async function introspectMysql(conn) {
         checks: checksByTable.get(t.table_name) || [],
         columns: cols.map(c => ({
           name: c.column_name,
-          type: c.data_type,
-          rawType: c.data_type,
+          // The whole type: "int unsigned", "enum('a','b')", "datetime(6)". Its
+          // name alone, with a length beside it, cannot say any of these.
+          type: c.column_type || c.data_type,
+          rawType: c.column_type || c.data_type,
           nullable: c.is_nullable === 'YES',
-          default: c.column_default,
-          maxLength: c.character_maximum_length,
-          precision: c.numeric_precision,
-          scale: c.numeric_scale,
+          default: mysqlDefault(c, isMaria),
+          ...(c.generation_expression ? {
+            generated: `GENERATED ALWAYS AS (${expression(c.generation_expression)}) ${/stored|persistent/i.test(c.extra) ? 'STORED' : 'VIRTUAL'}`,
+          } : {}),
           ordinal: c.ordinal_position,
           isPk: c.column_key === 'PRI',
           isFk: fkColSet.has(c.column_name),
@@ -1396,12 +1628,14 @@ async function introspectMysql(conn) {
     // Routines (procedures/functions) + triggers — best-effort.
     const routines = [];
     try {
-      const [procs] = await connection.execute(
+      const procs = await read(
         `SELECT routine_name AS name, routine_type AS type, routine_definition AS def FROM information_schema.routines WHERE routine_schema = ?`, [conn.database]);
       procs.forEach(r => routines.push({ schema: conn.database, name: r.name, type: r.type, definition: r.def || '' }));
-      const [trigs] = await connection.execute(
+      const trigs = await read(
         `SELECT trigger_name AS name, action_timing AS timing, event_manipulation AS evt, event_object_table AS tbl, action_statement AS stmt FROM information_schema.triggers WHERE trigger_schema = ?`, [conn.database]);
       trigs.forEach(r => routines.push({ schema: conn.database, name: r.name, type: 'TRIGGER', definition: `CREATE TRIGGER ${r.name} ${r.timing} ${r.evt} ON ${r.tbl} FOR EACH ROW ${r.stmt}` }));
+      const events = await read('SELECT event_name AS name, event_definition AS def FROM information_schema.events WHERE event_schema = ?', [conn.database]);
+      events.forEach(r => routines.push({ schema: conn.database, name: r.name, type: 'EVENT', definition: r.def || '' }));
     } catch { /* insufficient grants / unsupported */ }
 
     return { success: true, engine: 'mysql', tables: result, routines, schemas: [conn.database], defaultSchema: conn.database, database: conn.database };
@@ -1414,146 +1648,106 @@ async function introspectMysql(conn) {
 }
 
 async function introspectMssql(conn) {
+  let db;
   try {
-    const { Connection, Request } = await lazyLoadTedious();
-    return new Promise((resolve) => {
-      const config = {
-        server: conn.host,
-        authentication: {
-          type: 'default',
-          options: { userName: conn.username, password: conn.password ?? '' }
-        },
-        options: {
-          database: conn.database,
-          port: conn.port,
-          connectTimeout: timeoutMs(conn, 10000),
-          ...mssqlSsl(conn),
-          requestTimeout: 30000,
-        }
-      };
-      const connection = new Connection(config);
-
-      connection.on('connect', (err) => {
-        if (err) return resolve({ success: false, error: err.message });
-
-        // params: array of { name, type, value } bound via request.addParameter,
-        // so object names never get concatenated into the SQL text.
-        const runQuery = (sql, params = []) => {
-          return new Promise((res, rej) => {
-            const rows = [];
-            const request = new Request(sql, (err) => {
-              if (err) rej(err); else res(rows);
-            });
-            for (const p of params) request.addParameter(p.name, p.type, p.value);
-            request.on('row', (columns) => {
-              const row = {};
-              columns.forEach(col => { row[col.metadata.colName] = col.value; });
-              rows.push(row);
-            });
-            connection.execSql(request);
-          });
-        };
-
-        // Set-based catalog queries across ALL schemas (no per-table N+1).
-        Promise.all([
-          runQuery(`
-            SELECT s.name AS [schema], t.name AS name, 'table' AS kind,
-              (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id=t.object_id AND p.index_id IN (0,1)) AS rowcount,
-              CAST(NULL AS nvarchar(max)) AS definition,
-              CAST((SELECT value FROM sys.extended_properties WHERE major_id=t.object_id AND minor_id=0 AND class=1 AND name='MS_Description') AS nvarchar(max)) AS comment
-            FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
-            UNION ALL
-            SELECT s.name, v.name, 'view', NULL,
-              CAST(OBJECT_DEFINITION(v.object_id) AS nvarchar(max)),
-              CAST((SELECT value FROM sys.extended_properties WHERE major_id=v.object_id AND minor_id=0 AND class=1 AND name='MS_Description') AS nvarchar(max))
-            FROM sys.views v JOIN sys.schemas s ON s.schema_id=v.schema_id`),
-          runQuery(`
-            SELECT sch.name AS [schema], o.name AS [table], c.name AS name, ty.name AS data_type, ty.name AS udt_name,
-              CASE WHEN c.is_nullable=1 THEN 'YES' ELSE 'NO' END AS is_nullable,
-              dc.definition AS column_default, c.max_length AS char_max_length,
-              c.precision AS numeric_precision, c.scale AS numeric_scale, c.column_id AS ordinal,
-              c.is_identity,
-              CAST(ep.value AS nvarchar(max)) AS comment
-            FROM sys.columns c
-            JOIN sys.objects o ON o.object_id=c.object_id AND o.type IN ('U','V')
-            JOIN sys.schemas sch ON sch.schema_id=o.schema_id
-            JOIN sys.types ty ON ty.user_type_id=c.user_type_id
-            LEFT JOIN sys.default_constraints dc ON dc.object_id=c.default_object_id
-            LEFT JOIN sys.extended_properties ep ON ep.major_id=c.object_id AND ep.minor_id=c.column_id AND ep.class=1 AND ep.name='MS_Description'`),
-          runQuery(`
-            SELECT sch.name AS [schema], t.name AS [table], col.name AS [column]
-            FROM sys.key_constraints kc
-            JOIN sys.tables t ON t.object_id=kc.parent_object_id
-            JOIN sys.schemas sch ON sch.schema_id=t.schema_id
-            JOIN sys.index_columns ic ON ic.object_id=kc.parent_object_id AND ic.index_id=kc.unique_index_id
-            JOIN sys.columns col ON col.object_id=ic.object_id AND col.column_id=ic.column_id
-            WHERE kc.type='PK'`),
-          runQuery(`
-            SELECT fk.name AS [constraint], sch.name AS [schema], t.name AS [table], pc.name AS [column],
-              fkc.constraint_column_id AS ordinal, rsch.name AS ref_schema, rt.name AS ref_table, rc.name AS ref_column,
-              REPLACE(fk.delete_referential_action_desc,'_',' ') AS on_delete,
-              REPLACE(fk.update_referential_action_desc,'_',' ') AS on_update
-            FROM sys.foreign_keys fk
-            JOIN sys.tables t ON t.object_id=fk.parent_object_id
-            JOIN sys.schemas sch ON sch.schema_id=t.schema_id
-            JOIN sys.tables rt ON rt.object_id=fk.referenced_object_id
-            JOIN sys.schemas rsch ON rsch.schema_id=rt.schema_id
-            JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id=fk.object_id
-            JOIN sys.columns pc ON pc.object_id=fkc.parent_object_id AND pc.column_id=fkc.parent_column_id
-            JOIN sys.columns rc ON rc.object_id=fkc.referenced_object_id AND rc.column_id=fkc.referenced_column_id`),
-          runQuery(`
-            SELECT kc.name AS [constraint], sch.name AS [schema], t.name AS [table], col.name AS [column]
-            FROM sys.key_constraints kc
-            JOIN sys.tables t ON t.object_id=kc.parent_object_id
-            JOIN sys.schemas sch ON sch.schema_id=t.schema_id
-            JOIN sys.index_columns ic ON ic.object_id=kc.parent_object_id AND ic.index_id=kc.unique_index_id
-            JOIN sys.columns col ON col.object_id=ic.object_id AND col.column_id=ic.column_id
-            WHERE kc.type='UQ'`),
-          runQuery(`
-            SELECT sch.name AS [schema], t.name AS [table], i.name AS name, col.name AS [column],
-              i.is_unique, i.is_primary_key AS is_primary, ic.key_ordinal AS ordinal
-            FROM sys.indexes i
-            JOIN sys.tables t ON t.object_id=i.object_id
-            JOIN sys.schemas sch ON sch.schema_id=t.schema_id
-            JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id
-            JOIN sys.columns col ON col.object_id=ic.object_id AND col.column_id=ic.column_id
-            WHERE i.name IS NOT NULL AND ic.is_included_column=0`),
-          runQuery(`
-            SELECT sch.name AS [schema], t.name AS [table], cc.name AS name, cc.definition AS definition
-            FROM sys.check_constraints cc
-            JOIN sys.tables t ON t.object_id=cc.parent_object_id
-            JOIN sys.schemas sch ON sch.schema_id=t.schema_id`),
-        ]).then(async ([tablesR, columnsR, pks, fks, uniques, indexes, checks]) => {
-          // Mark identity columns as autoincrement before mapping.
-          columnsR.forEach(c => { if (c.is_identity) c.column_default = (c.column_default || '') + ' IDENTITY nextval'; });
-          const mapped = mapCatalog({ tables: tablesR, columns: columnsR, pks, fks, uniques, indexes, checks });
-
-          const routines = [];
-          try {
-            const procs = await runQuery(`SELECT s.name AS [schema], o.name AS name,
-              CASE o.type WHEN 'P' THEN 'PROCEDURE' WHEN 'FN' THEN 'FUNCTION' WHEN 'IF' THEN 'FUNCTION' WHEN 'TF' THEN 'FUNCTION' WHEN 'TR' THEN 'TRIGGER' END AS type,
-              OBJECT_DEFINITION(o.object_id) AS def
-              FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id
-              WHERE o.type IN ('P','FN','IF','TF','TR')`);
-            procs.forEach(r => routines.push({ schema: r.schema, name: r.name, type: r.type, definition: r.def || '' }));
-          } catch { /* insufficient grants */ }
-
-          connection.close();
-          resolve({
-            success: true, engine: 'mssql', database: conn.database,
-            schemas: mapped.schemas, defaultSchema: 'dbo',
-            tables: mapped.tables, sequences: mapped.sequences, routines,
-          });
-        }).catch((e) => {
-          connection.close();
-          resolve({ success: false, error: e.message });
-        });
-      });
-      connection.connect();
-    });
+    db = await openMssql(conn);
+    const rows = async (sql) => (await db.query(sql)).rows;
+    const sets = {
+      tables: await rows(`
+        SELECT s.name AS [schema], t.name AS name, 'table' AS kind,
+          (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id=t.object_id AND p.index_id IN (0,1)) AS [rowcount],
+          CAST(NULL AS nvarchar(max)) AS definition,
+          CAST((SELECT value FROM sys.extended_properties WHERE major_id=t.object_id AND minor_id=0 AND class=1 AND name='MS_Description') AS nvarchar(max)) AS comment
+        FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id WHERE t.is_ms_shipped=0
+        UNION ALL
+        SELECT s.name, v.name, 'view', NULL,
+          CAST(OBJECT_DEFINITION(v.object_id) AS nvarchar(max)),
+          CAST((SELECT value FROM sys.extended_properties WHERE major_id=v.object_id AND minor_id=0 AND class=1 AND name='MS_Description') AS nvarchar(max))
+        FROM sys.views v JOIN sys.schemas s ON s.schema_id=v.schema_id WHERE v.is_ms_shipped=0`),
+      columns: (await rows(`
+        SELECT sch.name AS [schema], o.name AS [table], c.name AS name, COALESCE(base.name, ty.name) AS type_name,
+          CASE WHEN c.is_nullable=1 THEN 'YES' ELSE 'NO' END AS is_nullable,
+          dc.definition AS column_default, c.max_length, c.precision, c.scale, c.column_id AS ordinal,
+          c.is_identity, cc.definition AS computed, cc.is_persisted,
+          CAST(ep.value AS nvarchar(max)) AS comment
+        FROM sys.columns c
+        JOIN sys.objects o ON o.object_id=c.object_id AND o.type IN ('U','V') AND o.is_ms_shipped=0
+        JOIN sys.schemas sch ON sch.schema_id=o.schema_id
+        JOIN sys.types ty ON ty.user_type_id=c.user_type_id
+        LEFT JOIN sys.types base ON base.user_type_id=c.system_type_id AND ty.is_assembly_type=0
+        LEFT JOIN sys.computed_columns cc ON cc.object_id=c.object_id AND cc.column_id=c.column_id
+        LEFT JOIN sys.default_constraints dc ON dc.object_id=c.default_object_id
+        LEFT JOIN sys.extended_properties ep ON ep.major_id=c.object_id AND ep.minor_id=c.column_id AND ep.class=1 AND ep.name='MS_Description'`))
+        .map((c) => ({ ...c, data_type: mssqlType(c), generated: c.computed ? `AS ${c.computed}${c.is_persisted ? ' PERSISTED' : ''}` : c.type_name === 'timestamp' ? 'rowversion' : null })),
+      pks: await rows(`
+        SELECT sch.name AS [schema], t.name AS [table], col.name AS [column]
+        FROM sys.key_constraints kc
+        JOIN sys.tables t ON t.object_id=kc.parent_object_id
+        JOIN sys.schemas sch ON sch.schema_id=t.schema_id
+        JOIN sys.index_columns ic ON ic.object_id=kc.parent_object_id AND ic.index_id=kc.unique_index_id AND ic.is_included_column=0
+        JOIN sys.columns col ON col.object_id=ic.object_id AND col.column_id=ic.column_id
+        WHERE kc.type='PK' ORDER BY kc.object_id, ic.key_ordinal`),
+      fks: await rows(`
+        SELECT fk.name AS [constraint], sch.name AS [schema], t.name AS [table], pc.name AS [column],
+          fkc.constraint_column_id AS ordinal, rsch.name AS ref_schema, rt.name AS ref_table, rc.name AS ref_column,
+          REPLACE(fk.delete_referential_action_desc,'_',' ') AS on_delete,
+          REPLACE(fk.update_referential_action_desc,'_',' ') AS on_update
+        FROM sys.foreign_keys fk
+        JOIN sys.tables t ON t.object_id=fk.parent_object_id
+        JOIN sys.schemas sch ON sch.schema_id=t.schema_id
+        JOIN sys.tables rt ON rt.object_id=fk.referenced_object_id
+        JOIN sys.schemas rsch ON rsch.schema_id=rt.schema_id
+        JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id=fk.object_id
+        JOIN sys.columns pc ON pc.object_id=fkc.parent_object_id AND pc.column_id=fkc.parent_column_id
+        JOIN sys.columns rc ON rc.object_id=fkc.referenced_object_id AND rc.column_id=fkc.referenced_column_id`),
+      uniques: await rows(`
+        SELECT kc.name AS [constraint], sch.name AS [schema], t.name AS [table], col.name AS [column]
+        FROM sys.key_constraints kc
+        JOIN sys.tables t ON t.object_id=kc.parent_object_id
+        JOIN sys.schemas sch ON sch.schema_id=t.schema_id
+        JOIN sys.index_columns ic ON ic.object_id=kc.parent_object_id AND ic.index_id=kc.unique_index_id AND ic.is_included_column=0
+        JOIN sys.columns col ON col.object_id=ic.object_id AND col.column_id=ic.column_id
+        WHERE kc.type='UQ' ORDER BY kc.object_id, ic.key_ordinal`),
+      // The index behind a UNIQUE constraint is listed as the constraint.
+      indexes: await rows(`
+        SELECT sch.name AS [schema], t.name AS [table], i.name AS name, col.name AS [column],
+          i.is_unique, i.is_primary_key AS is_primary, ic.key_ordinal AS ordinal
+        FROM sys.indexes i
+        JOIN sys.tables t ON t.object_id=i.object_id AND t.is_ms_shipped=0
+        JOIN sys.schemas sch ON sch.schema_id=t.schema_id
+        JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id
+        JOIN sys.columns col ON col.object_id=ic.object_id AND col.column_id=ic.column_id
+        WHERE i.name IS NOT NULL AND ic.is_included_column=0 AND i.is_unique_constraint=0`),
+      checks: await rows(`
+        SELECT sch.name AS [schema], t.name AS [table], cc.name AS name, 'CHECK ' + cc.definition AS definition
+        FROM sys.check_constraints cc
+        JOIN sys.tables t ON t.object_id=cc.parent_object_id
+        JOIN sys.schemas sch ON sch.schema_id=t.schema_id`),
+      sequences: await rows('SELECT s.name AS [schema], q.name AS name FROM sys.sequences q JOIN sys.schemas s ON s.schema_id=q.schema_id').catch(() => []),
+    };
+    const mapped = mapCatalog(sets);
+    const routines = await rows(`SELECT s.name AS [schema], o.name AS name,
+      CASE o.type WHEN 'P' THEN 'PROCEDURE' WHEN 'TR' THEN 'TRIGGER' ELSE 'FUNCTION' END AS type,
+      OBJECT_DEFINITION(o.object_id) AS definition, OBJECT_NAME(NULLIF(o.parent_object_id, 0)) AS [table]
+      FROM sys.objects o JOIN sys.schemas s ON s.schema_id=o.schema_id
+      WHERE o.type IN ('P','FN','IF','TF','TR') AND o.is_ms_shipped=0`).catch(() => []);
+    return {
+      success: true, engine: 'mssql', database: conn.database, defaultSchema: 'dbo',
+      schemas: mapped.schemas, tables: mapped.tables, sequences: mapped.sequences,
+      routines: routines.map((r) => ({ ...r, definition: r.definition || '' })),
+    };
   } catch (err) {
     return { success: false, error: err.message };
-  }
+  } finally { db?.end(); }
+}
+
+/** nvarchar(40), decimal(12,3), datetime2(7): the whole type, as it is written. A type of the user's own is only another name for one of these. */
+function mssqlType({ type_name: name, max_length: bytes, precision, scale }) {
+  if (name === 'timestamp') return 'rowversion';   // no time in it, and every other engine would think so
+  if (/^(n?char|n?varchar|binary|varbinary)$/.test(name)) return `${name}(${bytes === -1 ? 'max' : /^n/.test(name) ? bytes / 2 : bytes})`;
+  if (/^(decimal|numeric)$/.test(name)) return `${name}(${precision},${scale})`;
+  if (/^(datetime2|datetimeoffset|time)$/.test(name)) return `${name}(${scale})`;
+  return name;
 }
 
 // Quote a SQLite identifier with SQL double-quote escaping ("" doubles quotes).
@@ -1790,9 +1984,9 @@ async function introspectOracle(conn) {
 }
 
 /* ================================================================
- * MongoDB — metadata only, via lazy-loaded `mongodb`. Collections become
- * tables; fields are inferred from a document sample (see introspectMongo.js).
- * LIVE PATH UNVERIFIED here (no Mongo server). DRIVER_MISSING when absent.
+ * MongoDB, via lazy-loaded `mongodb`. Collections become tables; fields are
+ * inferred from a document sample (see introspectMongo.js). Checked against a
+ * real mongod by scripts/verify-nosql.mjs and verify-mongo-live.mjs.
  * ================================================================ */
 function mongoUrl(conn) {
   if (conn.connectString) return conn.connectString;
@@ -1800,18 +1994,36 @@ function mongoUrl(conn) {
   return `mongodb://${auth}${conn.host}:${conn.port || 27017}/${conn.database || ''}`;
 }
 
+/** Connect. A user is usually kept in the "admin" database, and sometimes in the one that is opened. */
+async function mongoConnect(conn, wait = 10000) {
+  const { MongoClient } = await lazyLoadMongo();
+  const tls = sslOptions('mongodb', conn, (path) => readFileSync(path));
+  const open = async (authSource) => {
+    const client = new MongoClient(mongoUrl(conn), {
+      serverSelectionTimeoutMS: timeoutMs(conn, wait), connectTimeoutMS: timeoutMs(conn, wait),
+      ...(conn.connectString ? {} : {
+        // This server, not the members of its replica set by the names they
+        // give each other, which a tunnel or a container does not reach.
+        directConnection: !/,/.test(conn.host),
+        retryWrites: false,   // Amazon DocumentDB refuses them
+        ...(conn.username ? { authSource } : {}),
+        ...(tls ? { tls: true, ...tls } : {}),
+      }),
+    });
+    try { return await client.connect(); } catch (err) { await client.close(); throw err; }
+  };
+  try {
+    return await open('admin');
+  } catch (err) {
+    if (err.code !== 18 || conn.connectString || !conn.database || conn.database === 'admin') throw err;
+    return open(conn.database);
+  }
+}
+
 async function testMongo(conn) {
   try {
-    const { MongoClient } = await lazyLoadMongo();
-    // Fail-fast: bound both server selection and the raw socket connect, so a
-    // TEST against a dead host reports in ~5s instead of the driver's 30s default.
-    const client = new MongoClient(mongoUrl(conn), {
-      serverSelectionTimeoutMS: timeoutMs(conn, 5000),
-      connectTimeoutMS: timeoutMs(conn, 8000),
-    });
-    await client.connect();
-    await client.db(conn.database).command({ ping: 1 });
-    await client.close();
+    const client = await mongoConnect(conn, 5000);
+    try { await client.db(conn.database).command({ ping: 1 }); } finally { await client.close(); }
     return { success: true };
   } catch (err) { return { success: false, error: err.message }; }
 }
@@ -1825,18 +2037,49 @@ async function execMongo(conn, text, readOnly = true) {
   try {
     const { parseMongoQuery, runMongoCommand, fieldsOf } = await import('./drivers/mongoQuery.js');
     const cmd = parseMongoQuery(text); // throws with a teaching message on bad input
-    const { MongoClient } = await lazyLoadMongo();
-    const client = new MongoClient(mongoUrl(conn), { serverSelectionTimeoutMS: timeoutMs(conn, 10000) });
-    await client.connect();
+    const client = await mongoConnect(conn);
     try {
       const { rows, affected } = await runMongoCommand(client.db(conn.database), cmd, readOnly);
       return { success: true, rows, fields: fieldsOf(rows), affected, rowCount: rows.length };
     } finally { await client.close(); }
   } catch (err) {
     const out = { success: false, error: err.message };
-    if (err.code === 'READ_ONLY') out.diagnostics = { code: 'READ_ONLY' };
+    if (err.code === 'READ_ONLY') Object.assign(out, { code: 'READ_ONLY', diagnostics: { code: 'READ_ONLY' } });
     return out;
   }
+}
+
+/** One page of a collection. A filter is typed as text, so it is tried as every type that text can be. */
+async function browseMongo(conn, { table, filters, terms, limit, offset }) {
+  try {
+    const { fieldsOf, toPlain } = await import('./drivers/mongoQuery.js');
+    const mod = await lazyLoadMongo();
+    const readings = (v) => {
+      const s = String(v);
+      // A number twice: 19.99 is one value as a double and another as a decimal.
+      const n = /^[+-]?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+      return [s, ...(Number.isNaN(n) ? [] : [mod.Decimal128.fromString(s), ...(Number.isInteger(n) && !Number.isSafeInteger(n) ? [] : [n])]),
+        ...(/^(true|false)$/i.test(s) ? [/^t/i.test(s)] : []), ...(mod.UUID.isValid(s) ? [new mod.UUID(s)] : []),
+        ...(/^[0-9a-f]{24}$/i.test(s) ? [new mod.ObjectId(s)] : []), ...(/^\d{4}-\d\d-\d\d/.test(s) && !Number.isNaN(Date.parse(s)) ? [new Date(s)] : [])];
+    };
+    const where = filters.map(({ col, op, value }) => {
+      if (op === 'IS NULL') return { [col]: null };
+      if (op === 'IS NOT NULL') return { [col]: { $ne: null } };
+      if (op === '=') return { [col]: { $in: readings(value) } };
+      if (op === '!=') return { [col]: { $nin: [...readings(value), null] } };   // as in SQL, a missing value is not "different"
+      if (op === 'LIKE') return { $expr: { $regexMatch: { input: { $convert: { input: `$${col}`, to: 'string', onError: '', onNull: '' } }, regex: likePattern(value), options: 'is' } } };
+      const cmp = { '<': '$lt', '>': '$gt', '<=': '$lte', '>=': '$gte' }[op];
+      return { $or: readings(value).map((v) => ({ [col]: { [cmp]: v } })) };
+    });
+    const query = where.length ? { $and: where } : {};
+    const client = await mongoConnect(conn);
+    try {
+      const coll = client.db(conn.database).collection(table);
+      const docs = await coll.find(query).sort(terms.map((t) => [t.col, t.dir === 'DESC' ? -1 : 1])).skip(offset).limit(limit).toArray();
+      const rows = docs.map((d) => toPlain(d));
+      return { success: true, rows, fields: fieldsOf(rows), rowCount: rows.length, total: where.length ? await coll.countDocuments(query) : await coll.estimatedDocumentCount() };
+    } finally { await client.close(); }
+  } catch (err) { return { success: false, error: err.message }; }
 }
 
 /**
@@ -1851,7 +2094,6 @@ export async function mongoOp(conn, req = {}) {
   }
   const tools = await import('./mongoTools.js');
   const mod = await lazyLoadMongo();
-  const { MongoClient } = mod;
   // Filters, stage specs and edit values arrive as Extended JSON. Without this
   // a filter {"_id":{"$oid":"…"}} is a nested object that matches nothing, and
   // a plain {"_id":"65f…"} is a string that never equals an ObjectId — so no
@@ -1859,9 +2101,9 @@ export async function mongoOp(conn, req = {}) {
   const ejson = (v) => (v === undefined || v === null || typeof v !== 'object'
     ? v
     : mod.BSON.EJSON.deserialize(v, { relaxed: true }));
-  const client = new MongoClient(mongoUrl(conn), { serverSelectionTimeoutMS: timeoutMs(conn, 10000) });
+  let client;
   try {
-    await client.connect();
+    client = await mongoConnect(conn);
     const db = client.db(conn.database);
     req = {
       ...req,
@@ -1895,18 +2137,16 @@ export async function mongoOp(conn, req = {}) {
   } catch (err) {
     return { success: false, error: err.message };
   } finally {
-    await client.close().catch(() => {});
+    await client?.close().catch(() => {});
   }
 }
 
 async function introspectMongo(conn) {
   try {
-    const { MongoClient } = await lazyLoadMongo();
-    const client = new MongoClient(mongoUrl(conn), { serverSelectionTimeoutMS: timeoutMs(conn, 10000) });
-    await client.connect();
+    const client = await mongoConnect(conn);
     try {
       const db = client.db(conn.database);
-      const colls = await db.listCollections().toArray();
+      const colls = (await db.listCollections().toArray()).filter((c) => !c.name.startsWith('system.'));
       const out = [];
       for (const ci of colls) {
         const coll = db.collection(ci.name);

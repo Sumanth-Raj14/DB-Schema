@@ -9,17 +9,20 @@
 import { parseSync } from 'vite';
 import MagicString from 'magic-string';
 
-const ATTRS = /^(title|aria-label|aria-description|placeholder|alt|label|subtitle|hint|description|message|confirmLabel|cancelLabel|emptyText|heading|note|help|detail)$/;
-const PROPS = /^(title|label|message|confirmLabel|cancelLabel|placeholder|hint|subtitle|description|heading|detail|desc|tip|help|note|blurb|verb|why|msg|reason|warning|cancelNote)$/;
+const ATTRS = /^(title|aria-label|aria-description|placeholder|alt|label|subtitle|hint|description|message|confirmLabel|cancelLabel|emptyText|heading|note|help|detail|sub)$/;
+const PROPS = /^(title|label|message|confirmLabel|cancelLabel|placeholder|hint|subtitle|description|heading|detail|desc|tip|help|note|blurb|verb|why|msg|reason|warning|cancelNote|caption|meaning|whatToDo)$/;
 /** Names that also hold data: only a phrase, such as 'Query failed', counts under these. */
 const PHRASE_PROPS = /^(body|error|err|text)$/;
-const isPhrase = (n) => /^(?!\p{Lu}{4})\p{Lu}[\p{L}’']+ \S*\p{Ll}/u.test(n?.type === 'TemplateLiteral' ? n.quasis[0].value.cooked + (n.quasis.length > 1 ? 'x' : '') : ending(n) ?? '');
+const isPhrase = (n) => (n?.type === 'LogicalExpression' ? isPhrase(n.right) : n?.type === 'BinaryExpression' ? isPhrase(n.left)
+  : n?.type === 'ParenthesizedExpression' ? isPhrase(n.expression) : n?.type === 'ConditionalExpression' ? isPhrase(n.consequent) || isPhrase(n.alternate) : /^(?!\p{Lu}{4})\p{Lu}[\p{L}’']+ \S*\p{Ll}/u.test(n?.type === 'TemplateLiteral' ? n.quasis[0].value.cooked + (n.quasis.length > 1 ? 'x' : '') : ending(n) ?? ''));
 /** Variables that hold what a person reads, and tables of such text: CONTEXT_LABEL = { global: 'Everywhere' }. */
-const NAMES = /^(__confirmMsg|msg|message|label|title|hint|heading|subtitle|note|verb|summary|review|labelsNote|memoryNote)$/;
+const NAMES = /^(__confirmMsg|msg|message|label|title|hint|heading|subtitle|note|verb|summary|review|labelsNote|memoryNote|criterion)$/;
 const TABLES = /(LABELS?|TITLES?|HINTS?|[A-Z]_NAMES)$/;
-const CALLS = /^(toast|setError|setErr|setMessage|setMsg|setNotice|setInfo|confirm|noteError|ensureComplete|set\w+(Error|Notice|Problem))$/;
+const CALLS = /^(toast|setError|setErr|setMessage|setMsg|setNotice|setInfo|confirm|ensureComplete|set\w*(Error|Notice|Problem))$/;
 /** Helpers inside components that take a heading or a tooltip somewhere among their arguments. */
-const HELPER_CALLS = /^(emptyState|go|group|section)$/;
+const HELPER_CALLS = /^(emptyState|go|group|section|guard|fmt|self|copy|item|noteError|dumpMessage)$/;
+/** Lists that collect what is then shown. */
+const COLLECTED = /^(errors|warnings|problems)$/;
 /** Words at all — not an icon, a unit, a file name or an identifier. */
 const isText = (s) => /\p{L}{2}/u.test(s) && !/^(https?:|[a-z]+:\/\/|[a-z0-9]+([_./-][a-z0-9*]+)+$|[a-z]+[A-Z]\w*$|--|\.\w+$)/.test(s.trim());
 const clean = (s) => s.replace(/\s+/g, ' ');
@@ -52,6 +55,7 @@ export function findText(code, id = 'file.jsx') {
     } else if (n.type === 'ConditionalExpression') { value(n.consequent); value(n.alternate); }
     else if (n.type === 'LogicalExpression') { if (n.operator !== '&&') value(n.left); value(n.right); }
     else if (n.type === 'ParenthesizedExpression') value(n.expression);
+    else if (n.type === 'BinaryExpression' && n.operator === '+' && isPhrase(n.left)) value(n.left);   // 'Import error: ' + err.message
   };
   // Code is not language, and an <option> without a value uses its text as one.
   const skip = (el) => {
@@ -84,14 +88,20 @@ export function findText(code, id = 'file.jsx') {
     } else if (n.type === 'Property' && !n.computed && props.test(n.key.name || n.key.value || '') && /^Object(Expression|Pattern)$/.test(parent?.type)) value(n.value);
     else if (n.type === 'Property' && !n.computed && PHRASE_PROPS.test(n.key.name || n.key.value || '')) {
       for (const x of n.value.type === 'LogicalExpression' ? [n.value.right] : n.value.type === 'ConditionalExpression' ? [n.value.consequent, n.value.alternate] : [n.value]) if (isPhrase(x)) value(x);
-    } else if (n.type === 'CallExpression' && HELPER_CALLS.test(n.callee.name || '')) n.arguments.forEach((x) => { if (isPhrase(x)) value(x); });
+    } else if ((n.type === 'CallExpression' && (HELPER_CALLS.test(n.callee.name || n.callee.property?.name || '') || (n.callee.property?.name === 'push' && COLLECTED.test(n.callee.object.name || ''))))
+      || (n.type === 'NewExpression' && n.callee.name === 'Error')) n.arguments.forEach((x) => { if (isPhrase(x)) value(x); });
+    // F('AVG', '(expr)', 'numeric', 'Mean of the non-NULL values.', …) in the function reference.
+    else if (n.type === 'CallExpression' && n.callee.name === 'F' && id.endsWith('sqlFunctions.js')) value(n.arguments[3]);
     else if (n.type === 'CallExpression' && CALLS.test(n.callee.name || n.callee.property?.name || '')) value(n.arguments[0]);
     else if (n.type === 'VariableDeclarator' && NAMES.test(n.id.name || '')) value(n.init);
     else if (n.type === 'VariableDeclarator' && TABLES.test(n.id.name || '') && n.init?.type === 'ObjectExpression') n.init.properties.forEach((p) => value(p.value));
     else if (n.type === 'AssignmentExpression' && NAMES.test(n.left.name || n.left.property?.name || '')) value(n.right);
-    else if (n.type === 'ArrayExpression' && parent?.type === 'ArrayExpression' && /^[a-z][\w-]*$/.test(ending(n.elements[0]) ?? '')) {
+    else if (n.type === 'ArrayExpression' && parent?.type === 'ArrayExpression' && /^([a-z][\w-]*)?$/.test(ending(n.elements[0]) ?? '-')) {
       // A row of a small table in the markup: ['entity', 'Entity', 'Table names only'].
-      n.elements.slice(1).forEach((x) => { if (/^\p{Lu}/u.test(ending(x) ?? '')) value(x); });
+      n.elements.slice(1).forEach((x) => { if (isPhrase(x) || /^\p{Lu}.*\p{Ll}/u.test(ending(x?.type === 'ConditionalExpression' ? x.alternate : x) ?? '')) value(x); });
+    } else if (n.type === 'ArrayExpression' && parent?.type === 'ArrayExpression' && id.endsWith('SqlCheatSheet.jsx')) {
+      value(n.elements[0]);
+      if (/[^.]\.$/.test(ending(n.elements[1]) ?? '')) value(n.elements[1]);   // a sentence, not SQL
     }
     for (const k in n) if (k !== 'type' && k !== 'start' && k !== 'end' && n[k] && typeof n[k] === 'object') walk(n[k], n);
   };
@@ -132,7 +142,7 @@ export const isManual = (id) => /[\\/](UserGuide\.jsx$|learn[\\/]|contexts[\\/])
 
 /** Helper files whose text is shown to people. The others hold data, SQL or prompts. */
 const HELPERS = ['appPrefs', 'applyMigration', 'bulkScope', 'cellFormat', 'delimitedText', 'diagramPrint', 'dialogs', 'environment', 'erdCompare', 'erdNotation',
-  'errorLookup', 'featureCatalog', 'formController', 'formHost', 'keymap', 'mockGen', 'mongoTemplates', 'schemaAdvisor', 'scriptTemplates', 'snippets', 'sqlInspect'];
+  'errorLookup', 'featureCatalog', 'formController', 'formHost', 'keymap', 'mockGen', 'mongoTemplates', 'schemaAdvisor', 'scriptTemplates', 'snippets', 'sqlFunctions', 'sqlInspect'];
 
 /** Is this one of the app's files (under src/) whose text is translated? */
 export const isTranslated = (id) => (id.endsWith('.jsx') && !isManual(id)) || HELPERS.some((h) => id.endsWith(`/utils/${h}.js`));

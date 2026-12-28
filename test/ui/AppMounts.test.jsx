@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react'
 
 // Every top-level view and every dialog of the REAL app mounts without throwing.
@@ -108,6 +108,14 @@ function Probe() {
 let errors
 const onWindowError = (e) => errors.push(`window error: ${e.error?.stack || e.message}`)
 const onJsdomError = (e) => errors.push(`jsdom: ${e?.stack || e?.message || e}`)
+// The tabs are React.lazy, and the first import of each transforms hundreds of
+// files: a matter of machine speed, not of whether the tab mounts. Done here, it
+// does not use up the time limit of whichever test happens to come first. A tab
+// that cannot be loaded still fails in its own tests, by name.
+beforeAll(() => Promise.allSettled([
+  import('../../src/components/TableEditor'), import('../../src/components/DiagramTabs'), import('../../src/components/SqlEditor'),
+  import('../../src/components/QueryBuilder'), import('../../src/components/DatabaseBrowser'), import('../../src/components/LearnPanel'),
+]), 180000)
 beforeEach(() => {
   window.addEventListener('error', onWindowError)
   globalThis.jsdom?.virtualConsole?.on('jsdomError', onJsdomError)
@@ -139,7 +147,7 @@ async function mount({ tab = 'learn', conn = null, lane = null } = {}) {
   render(<React.StrictMode><Boundary><SchemaProvider><App /><Probe /></SchemaProvider></Boundary></React.StrictMode>)
   if (conn) await act(async () => ctx.setActiveConnection(conn))
   if (lane) await act(async () => ctx.setEditorLane(lane))
-  // The tabs are React.lazy; the first import of each is a real transform.
+  // A React.lazy tab shows this for a moment even when it is already loaded.
   await vi.waitFor(() => expect(mainText()).not.toMatch(/^\s*Loading\.\.\./), { timeout: 20000 })
   await tick()
   // Fail here, with the error, rather than later on a missing heading.

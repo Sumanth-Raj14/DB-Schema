@@ -94,13 +94,21 @@ router.post('/table-op', async (req, res) => {
       });
     }
 
+    const target = database ? { ...conn, database } : conn;
+    let columns;
+    if (op === 'duplicate' && kind === 'mysql') {
+      const r = await executeQuery(target, `SELECT column_name AS name FROM information_schema.columns
+        WHERE table_schema = COALESCE(?, DATABASE()) AND table_name = ? AND COALESCE(generation_expression, '') = ''
+        ORDER BY ordinal_position`, { readOnly: true, params: [schema || null, table] });
+      columns = (r.rows || []).map((c) => c.name);
+    }
+
     let plan;
     if (op === 'truncate') plan = truncateOps(kind, { schema, table, cascade, restartIdentity });
-    else if (op === 'duplicate') plan = duplicateOps(kind, { schema, table, newName, withData });
+    else if (op === 'duplicate') plan = duplicateOps(kind, { schema, table, newName, withData, columns });
     else if (op === 'rename') plan = renameTableOps(kind, { schema, table, newName });
     else plan = dropTableOps(kind, { schema, table, cascade });
 
-    const target = database ? { ...conn, database } : conn;
     const ran = [];
     for (const sql of plan.statements) {
       const r = await executeQuery(target, sql, { readOnly: false });

@@ -124,7 +124,7 @@ test('buildWhere binds every value and never interpolates one', () => {
     { col: 'name', op: 'LIKE', value: "%'; DROP TABLE t; --" },
     { col: 'deleted_at', op: 'IS NULL' },
   ]);
-  assert.equal(where, ' WHERE "name" LIKE $1 AND "deleted_at" IS NULL');
+  assert.equal(where, ' WHERE CAST("name" AS text) LIKE $1 AND "deleted_at" IS NULL');
   assert.deepEqual(params, ["%'; DROP TABLE t; --"]);
   assert.equal(where.includes('DROP'), false);
 });

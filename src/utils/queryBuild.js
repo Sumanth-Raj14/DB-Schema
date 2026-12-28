@@ -1,7 +1,7 @@
 /**
  * queryBuild.js — visual query builder → dialect-correct, read-only SELECT.
  *
- * Pure and dependency-free. Two exports:
+ * Pure. Two exports:
  *   buildQuerySQL(spec, dialect) → formatted SELECT string (throws on invalid spec)
  *   suggestJoins(tables, modelTables) → FK-based join suggestions
  *
@@ -14,6 +14,8 @@
  * backslashes on the mysql family (backslash is an escape char there unless
  * NO_BACKSLASH_ESCAPES — same lesson as DataCompareModal.sqlLiteral).
  */
+
+import { nPrefix } from './rowSql.js';
 
 // ── Dialect normalization ────────────────────────────────────────────────────
 
@@ -39,7 +41,7 @@ function quoteIdent(name, d) {
 function quoteStr(str, d) {
   let v = String(str);
   if (d === 'mysql') v = v.replace(/\\/g, '\\\\');
-  return "'" + v.replace(/'/g, "''") + "'";
+  return nPrefix(d, v) + "'" + v.replace(/'/g, "''") + "'";
 }
 
 // Strict SQL numeric literal (JS Number() also accepts 0x/0b/0o, which SQL doesn't).

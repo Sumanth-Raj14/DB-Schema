@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
 import net from 'node:net';
 import { once } from 'node:events';
-import { announcedServers, buildQuery, localServers, parseMessage, toServers, usualPorts } from '../server/discovery.js';
+import { announcedServers, buildQuery, followUp, localServers, parseMessage, toServers, usualPorts } from '../server/discovery.js';
 import { needsAdmin } from '../server/auth.js';
 
 const label = (s) => Buffer.concat([Buffer.from([Buffer.byteLength(s)]), Buffer.from(s)]);
@@ -59,6 +59,41 @@ test('the query is well formed, and a broken or looping message is refused, not 
   }
   const loop = Buffer.concat([Buffer.from([0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0]), u16(0xc00c)]);
   assert.throws(() => parseMessage(loop), RangeError);
+});
+
+test('a goodbye, a question and an odd service name are not servers', () => {
+  const found = (msg) => toServers(parseMessage(msg).map((r) => ({ ...r, from: '10.0.0.9' }))).length;
+  assert.equal(found(reply()), 1);
+  // 'x' is the time to live reply() writes: 120 seconds.
+  assert.equal(found(Buffer.from(reply().toString('latin1').replaceAll('\0\0\0x', '\0\0\0\0'), 'latin1')), 0, 'time to live 0 withdraws a record');
+  const question = reply();
+  question[2] = 0;
+  assert.equal(found(question), 0, 'a question may repeat what its sender knows');
+  for (const service of ['constructor', '__proto__']) assert.equal(found(reply({ service })), 0, service);
+});
+
+const PTR = 12; const SRV = 33; const A = 1;
+const service = [['Shop', '_mysql', '_tcp', 'local'], ['box', 'local']];
+const srv = (from, port = 3306) => ({ type: SRV, name: service[0], port, target: service[1], from });
+const addr = (address, from) => ({ type: A, name: service[1], address, from });
+
+test('of several addresses, the one the answer came from is used, and one server is listed once', () => {
+  const hosts = (heard) => toServers(heard).map((s) => s.host);
+  assert.deepEqual(hosts([srv('10.0.0.7'), addr('10.0.0.7'), addr('172.17.0.1')]), ['10.0.0.7']);
+  assert.deepEqual(hosts([srv('10.0.0.7'), addr('127.0.1.1')]), ['10.0.0.7'], 'its own loopback is of no use here');
+  assert.deepEqual(hosts([srv('10.0.0.7'), addr('10.0.0.8')]), ['10.0.0.8'], 'announced on behalf of another host');
+  assert.deepEqual(hosts([srv('10.0.0.7'), addr('10.0.0.7'), srv('10.1.0.7'), addr('10.1.0.7')]), ['10.0.0.7'], 'heard on two network cards');
+  assert.deepEqual(hosts([srv('10.0.0.7'), srv('10.0.0.7', 3307)]).length, 2);
+});
+
+test('details a responder leaves out are asked for, one step at a time', () => {
+  const asks = (heard) => followUp(heard)?.toString('latin1') ?? null;
+  const ptr = { type: PTR, name: service[0].slice(1), target: service[0] };
+  assert.ok(asks([ptr]).endsWith('\x04Shop\x06_mysql\x04_tcp\x05local\0\0\x21\x80\x01'), 'where is it?');
+  assert.ok(asks([ptr, srv('10.0.0.7')]).endsWith('\x03box\x05local\0\0\x01\x80\x01'), 'at which address?');
+  assert.equal(asks([ptr, srv('10.0.0.7'), addr('10.0.0.7')]), null, 'nothing is missing');
+  assert.equal(asks([{ ...ptr, target: ['Office', '_printer', '_tcp', 'local'] }]), null, 'not a database');
+  assert.equal(asks([{ ...ptr, target: ['\ufffd'.repeat(40), ...service[0].slice(1)] }]), null, 'a name too long to ask about');
 });
 
 test('an engine listening on this machine is found; a closed port is not', async () => {

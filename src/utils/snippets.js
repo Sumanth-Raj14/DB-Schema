@@ -215,6 +215,34 @@ export const BUILTIN_SNIPPETS = [
     body: 'SELECT *,\n       row_number() OVER (PARTITION BY ${partition} ORDER BY ${order_by} DESC) AS rn\n  FROM ${table};$0',
   },
   {
+    id: 'bucket', prefix: 'bucket', label: 'Average per hour (TimescaleDB)', engines: ['postgres'],
+    body: "SELECT time_bucket('${every:1 hour}', ${time:time}) AS bucket, avg(${value:value}) AS average\nFROM ${table}\nWHERE ${time:time} > now() - INTERVAL '${range:1 day}'\nGROUP BY bucket\nORDER BY bucket$0",
+  },
+  {
+    id: 'sample', prefix: 'sample', label: 'Average per hour (QuestDB)', engines: ['questdb'],
+    body: "SELECT ${time:timestamp}, avg(${value:value}) AS average\nFROM ${table}\nWHERE ${time:timestamp} > dateadd('d', -1, now())\nSAMPLE BY ${every:1h}$0",
+  },
+  {
+    id: 'latest', prefix: 'latest', label: 'Newest row of each series (QuestDB)', engines: ['questdb'],
+    body: 'SELECT * FROM ${table}\nLATEST ON ${time:timestamp} PARTITION BY ${series:symbol}$0',
+  },
+  {
+    id: 'groupby', prefix: 'groupby', label: 'Average per minute (InfluxQL)', engines: ['influxdb'],
+    body: 'SELECT MEAN("${field:value}") FROM "${measurement}"\nWHERE time > now() - ${range:1h}\nGROUP BY time(${every:1m}) fill(none)$0',
+  },
+  {
+    id: 'flux', prefix: 'flux', label: 'Average per minute (Flux)', engines: ['influxdb'],
+    body: 'from(bucket: "${bucket}")\n  |> range(start: -${range:1h})\n  |> filter(fn: (r) => r._measurement == "${measurement}" and r._field == "${field:value}")\n  |> aggregateWindow(every: ${every:1m}, fn: mean, createEmpty: false)$0',
+  },
+  {
+    id: 'rate', prefix: 'rate', label: 'Increase per second of a counter (PromQL)', engines: ['prometheus'],
+    body: 'sum by (${label:job}) (rate(${metric}[${window:5m}]))$0',
+  },
+  {
+    id: 'avgover', prefix: 'avgover', label: 'Average over the last hour (PromQL)', engines: ['prometheus'],
+    body: 'avg_over_time(${metric}[${window:1h}])$0',
+  },
+  {
     id: 'dup', prefix: 'dup', label: 'Find duplicates',
     body: 'SELECT ${column}, count(*) AS n\n  FROM ${table}\n GROUP BY ${column}\nHAVING count(*) > 1\n ORDER BY n DESC;$0',
   },

@@ -230,11 +230,11 @@ describe('B24 — schema refresh and the default-schema menu', () => {
     const peeks = screen.getAllByTitle(/SELECT \*/)
     fireEvent.click(peeks[0])                        // dbo.users → bare
     await waitFor(() => expect(api.executeQuery).toHaveBeenCalled())
-    expect(api.executeQuery.mock.calls[0][1]).toContain('FROM users')
+    expect(api.executeQuery.mock.calls[0][1]).toContain('FROM [users]')
 
     fireEvent.click(peeks[1])                        // sales.orders → qualified
     await waitFor(() => expect(api.executeQuery).toHaveBeenCalledTimes(2))
-    expect(api.executeQuery.mock.calls[1][1]).toContain('FROM sales.orders')
+    expect(api.executeQuery.mock.calls[1][1]).toContain('FROM [sales].[orders]')
   })
 })
 

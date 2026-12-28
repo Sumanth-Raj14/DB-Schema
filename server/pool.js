@@ -11,11 +11,19 @@
  * so the verified per-request path stays the default.
  */
 
+import { createHash } from 'node:crypto';
+
 const registry = new Map(); // key → { value, idleTimer }
 
-/** Stable pool key from non-secret connection identity. */
+/**
+ * Stable pool key. A pool signs in once, so another password, a stricter SSL
+ * mode or other driver settings must not be served by one opened without them;
+ * they are in the key as a digest, never as themselves.
+ */
 export function poolKey(conn) {
-  return [conn.type, conn.host, conn.port, conn.database, conn.username].join('|');
+  const rest = createHash('sha256').update(JSON.stringify([conn.password, conn.ssl, conn.ssl_mode, conn.ssl_reject_unauthorized,
+    conn.ssl_ca, conn.ssl_cert, conn.ssl_key, conn.ssl_key_password, conn.ssl_server_name, conn.keep_alive ?? conn.keepAlive, conn.driver_props ?? conn.driverProps])).digest('hex');
+  return [conn.type, conn.host, conn.port, conn.database, conn.username, rest].join('|');
 }
 
 /**
@@ -26,9 +34,13 @@ export async function acquirePool(key, factory, opts = {}) {
   const idleMs = opts.idleMs ?? 300000;
   let entry = registry.get(key);
   if (!entry) {
-    entry = { value: await factory(), onEvict: opts.onEvict };
+    // Registered before it is ready: two requests at once must share one pool.
+    entry = { onEvict: opts.onEvict };
+    entry.making = Promise.resolve().then(factory).then((value) => { entry.value = value; });
     registry.set(key, entry);
   }
+  try { await entry.making; }
+  catch (err) { if (registry.get(key) === entry) registry.delete(key); throw err; }
   clearTimeout(entry.idleTimer);
   entry.idleTimer = setTimeout(() => {
     registry.delete(key);

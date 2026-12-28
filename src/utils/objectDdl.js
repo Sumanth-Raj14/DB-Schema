@@ -173,6 +173,13 @@ export function replaceSql(kind, { type, schema, name, table, definition, cascad
   };
 }
 
+// What MySQL's SHOW CREATE puts between CREATE and the type:
+// ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER
+const NAME = '(?:`(?:[^`]|``)*`|\'[^\']*\'|[\\w.%]+)';
+const ATTRIBUTES = `((?:(?:ALGORITHM\\s*=\\s*\\w+|DEFINER\\s*=\\s*${NAME}(?:\\(\\))?(?:\\s*@\\s*${NAME})?|SQL\\s+SECURITY\\s+\\w+)\\s+)*)`;
+/** An existing CREATE [OR REPLACE|OR ALTER] [attributes] <TYPE> clause. */
+const createClause = (type) => new RegExp(`^CREATE\\s+(?:OR\\s+(?:REPLACE|ALTER)\\s+)?${ATTRIBUTES}${type}\\b`, 'i');
+
 /**
  * Normalise the leading CREATE clause of a definition to the form we want.
  *
@@ -186,9 +193,8 @@ export function rewriteCreate(definition, want, type) {
   const body = String(definition).trim();
   const t = String(type).toUpperCase();
 
-  // An existing CREATE [OR REPLACE|OR ALTER] <TYPE> prefix, if there is one.
-  const re = new RegExp(`^CREATE\\s+(?:OR\\s+(?:REPLACE|ALTER)\\s+)?${t}\\b`, 'i');
-  if (re.test(body)) return body.replace(re, `${want} ${t}`);
+  const re = createClause(t);
+  if (re.test(body)) return body.replace(re, (_, attributes) => `${want} ${attributes}${t}`);
 
   // Postgres hands back a view's SELECT with no CREATE clause at all. There is
   // nothing to rewrite and no name here, so the caller's wrapper is required.
@@ -208,7 +214,7 @@ export function wrapView(kind, { schema, name, body, orReplace = true }) {
   const select = String(body || '').trim().replace(/;\s*$/, '');
   if (!select) throw new Error('The definition is empty.');
   // Already a complete statement? Then it needs rewriting, not wrapping.
-  if (/^CREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?VIEW\b/i.test(select)) {
+  if (createClause('VIEW').test(select)) {
     return rewriteCreate(select, head.replace(/\s+VIEW$/, ''), 'view');
   }
   return `${head} ${qualify(kind, schema, name)} AS\n${select}`;
@@ -362,13 +368,15 @@ export function objectsFromSchema(schema) {
  * Pull the definition out of a source row.
  *
  * MySQL's `SHOW CREATE PROCEDURE` names the column after the object type
- * ("Create Procedure", "Create View", "SQL Original Statement"), so there is no
- * single column name to read — the longest string in the row is the body.
+ * ("Create Procedure", "Create View", "SQL Original Statement"). The longest
+ * string is only the fallback: beside a short body, sql_mode is longer.
  */
 export function pickSource(row) {
   if (!row) return '';
   if (row.src !== undefined && row.src !== null) return row.src;
   let best = '';
+  const named = Object.keys(row).find((k) => /^(create |sql original statement$)/i.test(k));
+  if (named) return row[named] ?? '';
   for (const v of Object.values(row)) {
     if (typeof v === 'string' && v.length > best.length) best = v;
   }

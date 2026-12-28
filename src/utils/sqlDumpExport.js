@@ -34,6 +34,7 @@
 
 import { api } from './api.js';
 import { validateCheckExpression, checkRejectionNote } from './sqlExpr.js';
+import { nPrefix } from './rowSql.js';
 
 // ── Engine normalization ─────────────────────────────────────────────────────
 
@@ -87,7 +88,7 @@ function quoteString(str, engine) {
   // and MSSQL/SQLite take backslash literally, so only single-quote doubling.
   if (isMysql(engine)) v = v.replace(/\\/g, '\\\\');
   v = v.replace(/'/g, "''");
-  return `'${v}'`;
+  return `${nPrefix(engine, v)}'${v}'`;
 }
 
 /**
@@ -118,7 +119,8 @@ function quoteValue(value, engine) {
       const hex = toHex(bytes);
       if (isPg(engine)) return `'\\x${hex}'`;         // bytea hex format
       if (isSqlite(engine)) return `X'${hex}'`;        // blob literal
-      if (isMysql(engine) || isMssql(engine)) return `0x${hex}`;
+      if (isMysql(engine)) return `X'${hex}'`;         // 0x with no digits is an error
+      if (isMssql(engine)) return `0x${hex}`;
       return quoteString(hex, engine);
     }
     // JSON / JSONB / array columns.
@@ -156,6 +158,15 @@ function columnClause(col, engine, opts) {
   const q = (n) => quoteIdent(n, engine);
   const parts = [q(col.name), columnType(col, engine, opts.pkInline)];
 
+  // SQL Server works out the type of a computed column itself, and refuses to be told.
+  if (isMssql(engine) && col.generated) return `${q(col.name)} ${col.generated}${/PERSISTED$/.test(col.generated) && col.nullable === false ? ' NOT NULL' : ''}`;
+
+  if (col.generated) {
+    parts.push(col.generated);
+    if (col.nullable === false) parts.push('NOT NULL');
+    return parts.join(' ');
+  }
+
   if (opts.pkInline) {
     parts.push('PRIMARY KEY AUTOINCREMENT');
     return parts.join(' ');
@@ -164,6 +175,8 @@ function columnClause(col, engine, opts) {
   if (isMssql(engine) && (col.isAutoIncrement || col.isIdentity)) parts.push('IDENTITY(1,1)');
 
   if (col.nullable === false) parts.push('NOT NULL');
+  // A server older than MySQL 8 reads a bare TIMESTAMP as NOT NULL, set to now.
+  else if (isMysql(engine) && /^timestamp/i.test(parts[1])) parts.push('NULL');
 
   // Keep a real default, but drop sequence/identity artifacts (handled by the type).
   if (!isAutoDefault(col.default) && col.default != null && col.default !== '') {
@@ -255,18 +268,22 @@ function indexStatements(table, engine, multi) {
   const ref = tableRef(table, engine, multi);
   const out = [];
   const seen = new Set([(table.primaryKey || []).join(',')]);
-  const push = (name, columns, unique) => {
-    const sig = columns.join(',');
+  const push = (name, columns, unique, ix = {}) => {
+    const sig = (ix.type || '') + columns.join(',');
     if (!sig || seen.has(sig)) return;
     seen.add(sig);
     const ixName = name || `${unique ? 'uq' : 'idx'}_${table.name}_${columns.join('_')}`;
-    out.push(`CREATE ${unique ? 'UNIQUE ' : ''}INDEX ${q(ixName)} ON ${ref} (${columns.map(q).join(', ')});`);
+    if (ix.constraint) { out.push(`ALTER TABLE ${ref} ADD CONSTRAINT ${q(ixName)} UNIQUE (${columns.map(q).join(', ')});`); return; }
+    out.push(`CREATE ${ix.type ? `${ix.type} ` : unique ? 'UNIQUE ' : ''}INDEX ${q(ixName)} ON ${ref} (${ix.columnsSql || columns.map(q).join(', ')});`);
   };
+  // These list the constraints apart from the indexes, which hold them as well.
+  const constraint = isPg(engine) || isMssql(engine);
+  if (constraint) for (const u of table.uniques || []) push(u.name, u.columns || [], true, { constraint });
   for (const ix of table.indexes || []) {
     if (ix.primary) continue;
-    push(ix.name, ix.columns || [], !!ix.unique);
+    push(ix.name, ix.columns || [], !!ix.unique, ix);
   }
-  for (const u of table.uniques || []) push(u.name, u.columns || [], true);
+  if (!constraint) for (const u of table.uniques || []) push(u.name, u.columns || [], true);
   return out;
 }
 
@@ -280,7 +297,7 @@ function insertStatements(table, rows, engine, multi, opts) {
   if (!rows || !rows.length) return [];
   const q = (n) => quoteIdent(n, engine);
   const ref = tableRef(table, engine, multi);
-  const cols = orderedColumns(table);
+  const cols = orderedColumns(table).filter((c) => !c.generated);   // the engine computes those
   const colNames = cols.map((c) => c.name);
   const colList = colNames.map(q).join(', ');
 
@@ -396,8 +413,16 @@ export function generateSqlDump(model, rowsByTable = {}, opts = {}) {
   out.push('-- ============================================================');
   out.push('');
 
-  if (isMysql(engine)) out.push('SET FOREIGN_KEY_CHECKS = 0;', 'SET NAMES utf8mb4;', '');
+  // The mode is mysqldump's: a zero date is accepted, and a key of 0 stays 0
+  // instead of taking the next number.
+  if (isMysql(engine)) out.push('SET FOREIGN_KEY_CHECKS = 0;', 'SET NAMES utf8mb4;', "SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';", '');
   if (isSqlite(engine)) out.push('PRAGMA foreign_keys = OFF;', '');
+  // Otherwise a datetime is read as year-day-month where the sign-in's language is British.
+  if (isMssql(engine)) out.push('SET DATEFORMAT ymd;', '');
+
+  const made = multi ? [...new Set(tables.map((t) => t.schema))].filter((s) => s && !/^(public|dbo)$/.test(s)) : [];
+  if (isPg(engine)) out.push(...made.map((s) => `CREATE SCHEMA IF NOT EXISTS ${quoteIdent(s, engine)};`));
+  if (isMssql(engine)) out.push(...made.map((s) => `IF SCHEMA_ID(${quoteString(s, engine)}) IS NULL EXEC (${quoteString(`CREATE SCHEMA ${quoteIdent(s, engine)}`, engine)});`));
 
   // ── Schema: CREATE TABLE (+ indexes) ────────────────────────────────────────
   out.push('-- ---------- Schema ----------', '');
@@ -451,7 +476,9 @@ export function generateSqlDump(model, rowsByTable = {}, opts = {}) {
   if (isMysql(engine)) out.push('SET FOREIGN_KEY_CHECKS = 1;');
   if (isSqlite(engine)) out.push('PRAGMA foreign_keys = ON;');
 
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+  // Every statement its own batch, as SQL Server's tools write one.
+  const text = isMssql(engine) ? out.map((x) => (/;$/.test(x) ? `${x}\nGO` : x)) : out;
+  return text.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
 
 // ── Browser download helpers ─────────────────────────────────────────────────

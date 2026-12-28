@@ -19,8 +19,8 @@ test('the engines that can upsert in one statement are known', () => {
   assert.equal(supportsUpsert('sqlite'), true);
   assert.equal(supportsUpsert('duckdb'), true);
   assert.equal(supportsUpsert('mysql'), true);
-  // These need MERGE, which is a different statement shape and is not built.
-  assert.equal(supportsUpsert('mssql'), false);
+  assert.equal(supportsUpsert('mssql'), true);
+  // This one needs MERGE, which is a different statement shape and is not built.
   assert.equal(supportsUpsert('oracle'), false);
 });
 
@@ -41,11 +41,11 @@ test('the MySQL difference is warned about, not glossed over', () => {
 });
 
 test('an engine that needs MERGE says so instead of inserting duplicates', () => {
-  const r = checkMode('mssql', { mode: 'upsert', keyColumns: ['id'], columns: COLS });
+  const r = checkMode('oracle', { mode: 'upsert', keyColumns: ['id'], columns: COLS });
   assert.equal(r.ok, false);
   assert.match(r.error, /MERGE statement/);
   // "update" is plain UPDATE, so it works there.
-  assert.equal(checkMode('mssql', { mode: 'update', keyColumns: ['id'], columns: COLS }).ok, true);
+  assert.equal(checkMode('oracle', { mode: 'update', keyColumns: ['id'], columns: COLS }).ok, true);
 });
 
 /* ── checking the request before anything runs ─────────────────────────── */

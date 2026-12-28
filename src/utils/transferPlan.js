@@ -89,6 +89,7 @@ export const ON_EXISTING = ['skip', 'append', 'replace', 'recreate'];
  *
  * @param {Array} tables            source tables (with columns and foreignKeys)
  * @param {object} opts
+ *   sourceEngine   engine family of the source
  *   targetEngine   engine family of the destination
  *   targetSchema   schema to create into, or null
  *   existing       names already present at the target
@@ -97,6 +98,7 @@ export const ON_EXISTING = ['skip', 'append', 'replace', 'recreate'];
  * @returns {{steps, order, cyclic, external, losses, warnings, summary}}
  */
 export function planTransfer(tables, {
+  sourceEngine,
   targetEngine = 'postgres',
   targetSchema = null,
   existing = [],
@@ -132,7 +134,7 @@ export function planTransfer(tables, {
   // useless on any schema with a mutual reference, which is common.
   for (const t of [...order, ...cyclic]) {
     const exists = alreadyThere(targetSchema ?? t.schema, t.name);
-    const { table: converted, losses: tableLosses } = mapTable(t, targetEngine);
+    const { table: converted, losses: tableLosses } = mapTable(t, targetEngine, sourceEngine);
     if (tableLosses.length) losses.push({ table: t.name, columns: tableLosses });
 
     if (exists && onExisting === 'skip') {

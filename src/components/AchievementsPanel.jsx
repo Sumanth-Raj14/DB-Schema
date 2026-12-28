@@ -9,9 +9,9 @@ const lessonId = (l) => l.id || l.slug || l.title;
 
 // Tier badges by total lessons complete. `need: null` means "all lessons".
 const TIERS = [
-  { id: 'novice', name: 'SQL Novice', need: 5 },
-  { id: 'adept', name: 'SQL Adept', need: 20 },
-  { id: 'master', name: 'SQL Master', need: null },
+  { id: 'novice', label: 'SQL Novice', need: 5 },
+  { id: 'adept', label: 'SQL Adept', need: 20 },
+  { id: 'master', label: 'SQL Master', need: null },
 ];
 
 // Accept a Set, an array of ids, or an object (either {id: true} or {i: id}).
@@ -143,7 +143,7 @@ export default function AchievementsPanel({ lessons = [], progress, quizResults 
       const earned = total > 0 && completed >= need;
       return {
         id: `tier-${t.id}`,
-        name: t.name,
+        name: t.label,
         earned,
         criterion: earned ? null : `Complete ${need} lessons (${completed}/${need})`,
       };

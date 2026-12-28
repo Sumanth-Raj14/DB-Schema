@@ -601,8 +601,7 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
     setRows(newRows);
     const nT = parsedTables.length;
     toast(
-      `Reverse engineered ${nT} table${nT !== 1 ? 's' : ''}, ${importedCols} column${importedCols !== 1 ? 's' : ''}, ` +
-      `${fkCount} foreign key${fkCount !== 1 ? 's' : ''} recovered`,
+      `Reverse engineered ${nT} table${nT !== 1 ? 's' : ''}, ${importedCols} column${importedCols !== 1 ? 's' : ''}, ${fkCount} foreign key${fkCount !== 1 ? 's' : ''} recovered`,
       'success'
     );
     close();

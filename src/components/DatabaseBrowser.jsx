@@ -60,7 +60,7 @@ export default function DatabaseBrowser() {
   const [schema, setSchema] = useState(null);
   const [drift, setDrift] = useState(null);
   const [driftDialect, setDriftDialect] = useState('postgresql');
-  const [driftTitle, setDriftTitle] = useState('Drift vs model');
+  const [driftTitle, setDriftTitle] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [errorDiag, setErrorDiag] = useState(null);
@@ -747,8 +747,8 @@ export default function DatabaseBrowser() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
               {drift.inSync
-                ? <><CheckCircle2 size={16} color="var(--tint-green-text)" /> {driftTitle}: in sync</>
-                : <><GitCompare size={16} color="var(--tint-orange-text)" /> {driftTitle} — {drift.diff.totalChanges} change(s)</>}
+                ? <><CheckCircle2 size={16} color="var(--tint-green-text)" /> {driftTitle ?? 'Drift vs model'}: in sync</>
+                : <><GitCompare size={16} color="var(--tint-orange-text)" /> {driftTitle ?? 'Drift vs model'} — {drift.diff.totalChanges} change(s)</>}
             </span>
             <button className={styles.actionBtn} onClick={() => setDrift(null)} title="Dismiss"><X size={14} /></button>
           </div>

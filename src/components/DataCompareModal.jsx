@@ -4,6 +4,7 @@ import {
   Database, ArrowRight, Plus, Minus, Pencil, Ban,
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { nPrefix } from '../utils/rowSql';
 import styles from './DataCompareModal.module.css';
 
 /** Max rows fetched per side. ponytail: capped compare — first CAP rows only. */
@@ -61,7 +62,7 @@ function sqlLiteral(v, dialect) {
   const esc = dialect === 'mysql'
     ? raw.replace(/\\/g, '\\\\').replace(/'/g, "''")
     : raw.replace(/'/g, "''");
-  return `'${esc}'`;
+  return `${nPrefix(dialect, esc)}'${esc}'`;
 }
 
 /** null-safe stringy equality used for CHANGED detection. */

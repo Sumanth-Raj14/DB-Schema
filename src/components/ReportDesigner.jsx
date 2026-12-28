@@ -790,7 +790,7 @@ export default function ReportDesigner({
     if (file.size > 4 * LIMITS.json) { setLoadErrors([`${file.name} is too large to be a report definition.`]); return; }
     let text;
     try { text = await readFile(file, 'text'); }
-    catch { setLoadErrors([`Could not read ${file.name}.`]); return; }
+    catch { const message = `Could not read ${file.name}.`; setLoadErrors([message]); return; }
     const { report, errors: errs, warnings } = parseReport(text);
     if (!report) { setLoadErrors(errs); return; }   // the current design stays exactly as it was
     setLoadErrors(null);

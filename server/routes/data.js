@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { conflictTail, buildUpdateStatements, checkMode } from '../upsertSql.js';
+import { conflictTail, buildUpdateStatements, buildMssqlInserts, withNumbers, checkMode } from '../upsertSql.js';
 import { planTransfer } from '../../src/utils/transferPlan.js';
 // Whitelisted filter operators (NULL checks take no value/placeholder). Shared
 // with the grid so the row count a user confirms for a filtered bulk update is
@@ -10,9 +10,11 @@ import { createTableDDL } from '../../src/utils/ddlGenerate.js';
 // Re-exported: several routes import it from here, and moving it out of this
 // file was about breaking an import cycle, not about changing its home.
 export { makeBinder } from '../bind.js';
-import { makeBinder } from '../bind.js';
+import { makeBinder, pageClause, LITERAL_LIMIT } from '../bind.js';
+import { questdbPage } from '../drivers/pgTimeseries.js';
 import { getDb } from '../db.js';
-import { executeQuery, executeTransaction, resolveKind, txnExec, introspectSchema, mongoOp } from '../drivers.js';
+import { executeQuery, executeTransaction, resolveKind, txnExec, introspectSchema, mongoOp, browseTable } from '../drivers.js';
+import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 import { redisTypeOp } from '../drivers/nosql.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { classifyConnectionError } from '../connectionErrors.js';
@@ -34,10 +36,74 @@ export const withDatabase = (conn, database) => (database ? { ...conn, database 
 // The SQL and params are built identically either way, so transaction mode
 // reuses the same dialect-safe, parameterized statements as autocommit mode —
 // nothing is re-implemented as string SQL on the client.
-const runMutation = (sessionId, target, sql, params) =>
-  (sessionId
-    ? txnExec(sessionId, sql, params)
-    : executeQuery(target, sql, { readOnly: false, params }));
+const NO_EDITS = { success: false, error: 'Rows of this database cannot be edited in this grid. Use the SQL editor, in the language of the database.' };
+const runMutation = async (sessionId, target, sql, params, numberedTable) => {
+  const kind = resolveKind(target.type);
+  if (NOT_SQL.has(kind)) return NO_EDITS;
+  const run = (text) => (sessionId
+    ? txnExec(sessionId, text, params)
+    : executeQuery(target, text, { readOnly: false, params }));
+  if (kind !== 'mssql') return run(sql);
+  // Asked for, because the count and the number that arrive by themselves include a trigger's.
+  const asked = `${sql}; SELECT @@ROWCOUNT AS n, CAST(SCOPE_IDENTITY() AS bigint) AS id`;
+  const r = await run(numberedTable ? withNumbers(numberedTable, asked) : asked);
+  if (r.success) { const { n, id } = r.rows[0]; Object.assign(r, { affected: n, rowCount: n, insertId: id }); }
+  return r;
+};
+
+/**
+ * put(column, value, bind): the SQL that stands for a value being written.
+ *
+ * MySQL has to be told the column's type for two kinds of value. A text goes
+ * into BIT as its bytes, so '6' is stored as 54. And a time written with a T and
+ * a Z, as a copy from PostgreSQL has it, is refused.
+ *
+ * QuestDB reads the 1 that SQLite and MySQL have for yes as no.
+ */
+async function valueWriter(kind, target, schema, table) {
+  if (kind === 'questdb') {
+    const r = await executeQuery(target, `SELECT "column" AS c FROM table_columns('${String(table).replaceAll("'", "''")}') WHERE type = 'BOOLEAN'`, { readOnly: true });
+    const yesNo = new Set((r.rows || []).map((x) => x.c));
+    return (col, v, bind) => bind(yesNo.has(col) && v != null ? /^(1|t|true|y|yes)$/i.test(v) : v);
+  }
+  if (kind === 'mssql') {
+    // SQL Server numbers these itself unless told otherwise, one table at a time.
+    const r = await executeQuery(target, 'SELECT name, is_identity AS numbered, TYPE_NAME(system_type_id) AS type FROM sys.columns WHERE object_id = OBJECT_ID(@p0)', { readOnly: true, params: [qualifiedTable(kind, schema, table)] });
+    const known = new Map((r.rows || []).map((x) => [x.name.toLowerCase(), x]));
+    const put = (col, v, bind) => {
+      if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d/.test(v)) return bind(v);
+      // PostgreSQL writes +00 where this server wants +00:00.
+      const at = bind(/[ T][\d:.]+[+-]\d\d$/.test(v) ? `${v}:00` : v);
+      // The old types refuse a text with more than three decimals.
+      return /^(small)?datetime$/.test(known.get(String(col).toLowerCase())?.type) ? `CAST(${at} AS datetimeoffset)` : at;
+    };
+    put.numbered = (columns) => columns.some((c) => known.get(String(c).toLowerCase())?.numbered);
+    return put;
+  }
+  if (kind !== 'mysql') return (_col, v, bind) => bind(v);
+  const r = await executeQuery(target,
+    'SELECT column_name AS c, data_type AS t FROM information_schema.columns WHERE table_schema = COALESCE(?, DATABASE()) AND table_name = ?',
+    { readOnly: true, params: [schema || null, table] });
+  const types = new Map((r.rows || []).map((x) => [String(x.c).toLowerCase(), String(x.t).toLowerCase()]));
+  return (col, v, bind) => {
+    const type = types.get(String(col).toLowerCase());
+    if (type === 'bit' && !Buffer.isBuffer(v)) return `CAST(${bind(v)} AS UNSIGNED)`;
+    const iso = v instanceof Date ? v.toISOString() : v;
+    if (/^(date|datetime|timestamp)$/.test(type) && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(iso)) {
+      const utc = bind(iso.slice(0, -1).replace('T', ' '));
+      // A TIMESTAMP is a moment, read in the session's zone. The others keep UTC.
+      return type === 'timestamp' ? `CONVERT_TZ(${utc}, '+00:00', @@session.time_zone)` : utc;
+    }
+    return bind(v);
+  };
+}
+
+/** What a copy INTO such a database is answered with, or null. */
+const cannotCopyInto = (kind) => (NOT_SQL.has(kind)
+  ? 'Rows cannot be copied into this database from here. They can be copied out of it.' : null);
+
+// The first `limit` rows of a source that no SELECT can read.
+const readSource = (target, schema, table, limit) => browseTable(target, { schema, table, filters: [], terms: [], oldestFirst: true, limit, offset: 0 });
 
 // txnExec reports `affected` directly; executeQuery needs per-engine normalizing.
 const affectedOf = (sessionId, kind, result) =>
@@ -49,9 +115,11 @@ const affectedOf = (sessionId, kind, result) =>
 export function quoteIdent(kind, name) {
   const s = String(name ?? '');
   switch (kind) {
+    case 'databricks':
     case 'mysql':  return '`' + s.replaceAll('`', '``') + '`';
+    case 'bigquery': return '`' + s.replace(/[\\`]/g, '\\$&') + '`';   // a backslash escapes there, and nothing is doubled
     case 'mssql':  return '[' + s.replaceAll(']', ']]') + ']';
-    default:       return '"' + s.replaceAll('"', '""') + '"'; // postgres, sqlite, oracle
+    default:       return '"' + s.replaceAll('"', '""') + '"'; // postgres, sqlite, oracle, snowflake
   }
 }
 
@@ -77,7 +145,12 @@ export function buildWhere(kind, bind, filters) {
     // NULL/IS NOT NULL normalize cleanly. Whitelisted only — never interpolated.
     const op = String(f.op || '=').toUpperCase();
     const col = quoteIdent(kind, f.col);
-    if (NULL_OPS.has(op)) {
+    // These engines have no LIKE for a date, a UUID or JSON, and the grid sends
+    // one for each of them. On a text column the cast changes nothing.
+    const as = { postgres: 'text', duckdb: 'text', questdb: 'varchar', snowflake: 'varchar', bigquery: 'string', databricks: 'string' }[kind];
+    if (op === 'LIKE' && as) {
+      clauses.push(`CAST(${col} AS ${as}) LIKE ${bind(f.value)}`);
+    } else if (NULL_OPS.has(op)) {
       clauses.push(`${col} ${op}`);
     } else if (VALUE_OPS.has(op)) {
       clauses.push(`${col} ${op} ${bind(f.value)}`);
@@ -117,8 +190,10 @@ function sendFailure(res, conn, result, extra = {}) {
 // under the cap AND under ~500 rows so no single INSERT is pathologically large.
 function paramCap(kind) {
   switch (kind) {
-    case 'mssql':  return 2000;
+    case 'mssql':  return 1000;   // 2100 are allowed, but take twice as long to prepare
     case 'sqlite': return 900;   // conservative floor across SQLite builds
+    case 'bigquery': return 10000;
+    case 'databricks': return 250;   // no limit is documented, so keep it low
     default:       return 60000; // postgres, mysql, oracle
   }
 }
@@ -130,11 +205,14 @@ function paramCap(kind) {
 // caller can classify+report it (with the partial count). `nullEmpty` maps '' → NULL.
 // Build the chunked, parameterized INSERT statements (without executing) so the
 // same batches can be run either one-at-a-time or inside a single transaction.
-function buildInsertStatements(kind, { schema, table, columns, rows, chunkSize = 500, nullEmpty = false, mode = 'insert', keyColumns = [] }) {
+function buildInsertStatements(kind, { schema, table, columns, rows, chunkSize = 500, nullEmpty = false, mode = 'insert', keyColumns = [], put }) {
   const from = qualifiedTable(kind, schema, table);
   // "update" is not an INSERT at all — one statement per row, keyed.
   if (mode === 'update') {
-    return buildUpdateStatements(kind, { from, columns, rows, keyColumns, nullEmpty });
+    return buildUpdateStatements(kind, { from, columns, rows, keyColumns, nullEmpty, put });
+  }
+  if (kind === 'mssql') {
+    return buildMssqlInserts({ from, columns, rows, keyColumns, nullEmpty, put, mode, cap: paramCap(kind), numbered: put.numbered?.(columns) });
   }
   const tail = conflictTail(kind, { mode, keyColumns, columns });
   const colList = columns.map((c) => quoteIdent(kind, c)).join(', ');
@@ -149,7 +227,7 @@ function buildInsertStatements(kind, { schema, table, columns, rows, chunkSize =
         let v = Array.isArray(row) ? row[ci] : row[col];
         if (v === undefined) v = null;
         if (nullEmpty && v === '') v = null;
-        return bind(v);
+        return put(col, v, bind);
       });
       return `(${vals.join(', ')})`;
     }).join(', ');
@@ -159,12 +237,16 @@ function buildInsertStatements(kind, { schema, table, columns, rows, chunkSize =
 }
 
 async function bulkInsertRows(target, kind, opts) {
-  const statements = buildInsertStatements(kind, opts);
+  if (NOT_SQL.has(kind)) return { success: false, result: NO_EDITS, inserted: 0 };
+  if (kind === 'mssql') target = { ...target, pooled: 1 };   // not a new sign-in for every batch
+  const put = opts.put ?? await valueWriter(kind, target, opts.schema, opts.table);
+  const statements = buildInsertStatements(kind, { ...opts, put });
   let inserted = 0;
   for (const s of statements) {
     const result = await executeQuery(target, s.sql, { readOnly: false, params: s.params });
     if (!result.success) return { success: false, result, inserted };
-    inserted += affectedFrom(kind, result) || s.count;
+    // SQL Server also counts the rows a trigger wrote.
+    inserted += (kind !== 'mssql' && affectedFrom(kind, result)) || s.count;
   }
   return { success: true, inserted };
 }
@@ -186,7 +268,6 @@ router.post('/rows', async (req, res) => {
 
     const from = qualifiedTable(kind, schema, table);
     const { params, bind } = makeBinder(kind);
-    const where = buildWhere(kind, bind, filters);
 
     // ORDER BY: quote every column (injection-safe) + whitelist each direction.
     //
@@ -197,18 +278,20 @@ router.post('/rows', async (req, res) => {
     const terms = Array.isArray(orderList) && orderList.length
       ? orderList
       : (orderBy ? [{ col: orderBy, dir: orderDir }] : []);
-    if (terms.length) {
-      const parts = terms
-        .filter((t) => t && t.col)
-        // Cap the depth: an unbounded list is a way to make the server build an
-        // arbitrarily large statement.
-        .slice(0, 8)
-        .map((t) => {
-          const dir = String(t.dir || '').toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-          return `${quoteIdent(kind, t.col)} ${dir}`;
-        });
-      if (parts.length) order = ` ORDER BY ${parts.join(', ')}`;
+    // Cap the depth: an unbounded list is a way to make the server build an
+    // arbitrarily large statement.
+    const sorted = terms.filter((t) => t && t.col).slice(0, 8)
+      .map((t) => ({ col: String(t.col), dir: String(t.dir || '').toUpperCase() === 'DESC' ? 'DESC' : 'ASC' }));
+    if (sorted.length) order = ` ORDER BY ${sorted.map((t) => `${quoteIdent(kind, t.col)} ${t.dir}`).join(', ')}`;
+
+    if (NOT_SQL.has(kind)) {
+      const usable = (Array.isArray(filters) ? filters : []).filter((f) => f?.col)
+        .map((f) => ({ col: String(f.col), op: String(f.op || '=').toUpperCase(), value: f.value }))
+        .filter((f) => VALUE_OPS.has(f.op) || NULL_OPS.has(f.op));
+      const r = await browseTable(target, { schema, table, filters: usable, terms: sorted, limit: pageSize, offset });
+      return r.success ? res.json({ ...r, page, pageSize }) : sendFailure(res, target, r);
     }
+    const where = buildWhere(kind, bind, filters);
 
     // Paging clause is dialect-specific. Limit/offset are validated integers.
     let sql;
@@ -216,6 +299,15 @@ router.post('/rows', async (req, res) => {
       // OFFSET/FETCH requires an ORDER BY; supply a stable no-op when none given.
       const ord = order || ' ORDER BY (SELECT NULL)';
       sql = `SELECT * FROM ${from}${where}${ord} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(pageSize)} ROWS ONLY`;
+    } else if (kind === 'questdb') {
+      const cols = await executeQuery(target, `SELECT * FROM table_columns('${String(table).replace(/'/g, "''")}')`, { readOnly: true });
+      if (!cols.success) return sendFailure(res, target, cols);
+      const { timeColumn, wrap } = questdbPage(cols.rows);
+      // Newest first unless the user sorted: that is the end people look at.
+      const ord = order || (timeColumn ? ` ORDER BY ${quoteIdent(kind, timeColumn)} DESC` : '');
+      sql = wrap(`SELECT * FROM ${from}${where}${ord} ${pageClause(kind, pageSize, offset)}`);
+    } else if (LITERAL_LIMIT.has(kind)) {
+      sql = `SELECT * FROM ${from}${where}${order} ${pageClause(kind, pageSize, offset)}`;
     } else {
       sql = `SELECT * FROM ${from}${where}${order} LIMIT ${bind(pageSize)} OFFSET ${bind(offset)}`;
     }
@@ -268,7 +360,8 @@ router.post('/update', async (req, res) => {
 
     const from = qualifiedTable(kind, schema, table);
     const { params, bind } = makeBinder(kind);
-    const setClause = changeCols.map((c) => `${quoteIdent(kind, c)} = ${bind(changes[c])}`).join(', ');
+    const put = await valueWriter(kind, target, schema, table);
+    const setClause = changeCols.map((c) => `${quoteIdent(kind, c)} = ${put(c, changes[c], bind)}`).join(', ');
     let whereClause;
     if (filteredScope) {
       // Same guard as the other write routes in this file.
@@ -319,16 +412,17 @@ router.post('/insert', async (req, res) => {
     const from = qualifiedTable(kind, schema, table);
     const { params, bind } = makeBinder(kind);
     const colList = cols.map((c) => quoteIdent(kind, c)).join(', ');
-    const valList = cols.map((c) => bind(values[c])).join(', ');
+    const put = await valueWriter(kind, target, schema, table);
+    const valList = cols.map((c) => put(c, values[c], bind)).join(', ');
     const returning = kind === 'postgres' ? ' RETURNING *' : '';
     const sql = `INSERT INTO ${from} (${colList}) VALUES (${valList})${returning}`;
 
-    const result = await runMutation(sessionId, target, sql, params);
+    const result = await runMutation(sessionId, target, sql, params, put.numbered?.(cols) && from);
     if (!result.success) return sendFailure(res, target, result);
     const out = { success: true, affected: affectedOf(sessionId, kind, result), ms: result.ms };
     if (kind === 'postgres' && result.rows?.[0]) out.row = result.rows[0];
     if (kind === 'sqlite' && result.rows?.[0]?.lastInsertRowid != null) out.insertId = result.rows[0].lastInsertRowid;
-    if (kind === 'mysql' && result.insertId != null) out.insertId = result.insertId;
+    if ((kind === 'mysql' || kind === 'mssql') && result.insertId != null) out.insertId = result.insertId;
     res.json(out);
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -434,6 +528,8 @@ router.post('/transfer-schema', async (req, res) => {
     const srcTarget = withDatabase(srcConn, sourceDatabase);
     const tgtTarget = withDatabase(tgtConn, targetDatabase);
 
+    if (cannotCopyInto(tgtKind)) return res.status(400).json({ success: false, error: cannotCopyInto(tgtKind) });
+
     // Read both ends. The target is read to find out what is already there —
     // the plan cannot decide about conflicts without knowing.
     const srcModel = await introspectSchema(srcTarget);
@@ -450,6 +546,7 @@ router.post('/transfer-schema', async (req, res) => {
     if (!chosen.length) return res.status(400).json({ success: false, error: 'No tables matched.' });
 
     const plan = planTransfer(chosen, {
+      sourceEngine: srcKind,
       targetEngine: tgtKind,
       targetSchema,
       // Compared by NAME unless a target schema was named. The source schema
@@ -466,7 +563,7 @@ router.post('/transfer-schema', async (req, res) => {
     if (preview) return res.json({ success: true, preview: true, ...plan });
 
     // ── run it ──────────────────────────────────────────────────────────
-    const dialect = { postgres: 'postgresql', mysql: 'mysql', mssql: 'mssql', oracle: 'oracle', sqlite: 'sqlite' }[tgtKind] || 'postgresql';
+    const dialect = { postgres: 'postgresql', mysql: 'mysql', mssql: 'mssql', oracle: 'oracle', sqlite: 'sqlite', questdb: 'questdb' }[tgtKind] || 'postgresql';
     const cap = Math.min(Number(rowLimit) || TRANSFER_CAP, TRANSFER_CAP);
     const results = [];
 
@@ -508,7 +605,8 @@ router.post('/transfer-schema', async (req, res) => {
       if (step.copyData) {
         const cols = (step.definition.columns || []).map((c) => c.name);
         const sel = cols.map((c) => quoteIdent(srcKind, c)).join(', ');
-        const read = await executeQuery(srcTarget, `SELECT ${sel} FROM ${from}`, { readOnly: true });
+        const read = NOT_SQL.has(srcKind) ? await readSource(srcTarget, step.schema, step.table, cap + 1)
+          : await executeQuery(srcTarget, `SELECT ${sel} FROM ${from}`, { readOnly: true });
         if (!read.success) { results.push({ ...rowsCopied, error: read.error }); break; }
         // Coerced, not just projected: a jsonb column arrives as a parsed
         // object and an array column as a JavaScript array, neither of which
@@ -516,7 +614,8 @@ router.post('/transfer-schema', async (req, res) => {
         const rows = (read.rows || []).slice(0, cap)
           .map((r) => coerceRow(cols.map((c) => r[c]), tgtKind));
         if (rows.length) {
-          const stmts = buildInsertStatements(tgtKind, { schema: outSchema, table: step.table, columns: cols, rows });
+          const put = await valueWriter(tgtKind, tgtTarget, outSchema, step.table);
+          const stmts = buildInsertStatements(tgtKind, { schema: outSchema, table: step.table, columns: cols, rows, put });
           let failed = null;
           for (const st of stmts) {
             const w = await executeQuery(tgtTarget, st.sql, { readOnly: false, params: st.params });
@@ -616,6 +715,8 @@ router.post('/transfer', async (req, res) => {
     const srcTarget = withDatabase(srcConn, sourceDatabase);
     const tgtTarget = withDatabase(tgtConn, targetDatabase);
 
+    if (cannotCopyInto(tgtKind)) return res.status(400).json({ success: false, error: cannotCopyInto(tgtKind) });
+
     const requested = toInt(limit, 0);
 
     // ── How far the read may go, and whether it can be paged ────────────────
@@ -630,7 +731,8 @@ router.post('/transfer', async (req, res) => {
     // columns instead would not help; they are not unique, and ties between
     // pages are the same duplicate/skip bug.
     const probeCeiling = requested > 0 ? Math.min(requested, TRANSFER_MAX) : TRANSFER_MAX;
-    const orderCols = await transferOrderColumns(srcTarget, sourceSchema, sourceTable, probeCeiling);
+    // What no SELECT can read is read once, from the start.
+    const orderCols = NOT_SQL.has(srcKind) ? [] : await transferOrderColumns(srcTarget, sourceSchema, sourceTable, probeCeiling);
     const { paged, ceiling, pageSize, ourCeiling } = transferPaging(requested, orderCols);
 
     const colSel = srcCols.map((c) => quoteIdent(srcKind, c)).join(', ');
@@ -654,26 +756,28 @@ router.post('/transfer', async (req, res) => {
           ? `SELECT ${colSel} FROM ${srcFrom}${orderSql} OFFSET ${bind(offset)} ROWS FETCH FIRST ${bind(want)} ROWS ONLY`
           : `SELECT ${colSel} FROM ${srcFrom} FETCH FIRST ${bind(want)} ROWS ONLY`;
       } else {
-        sql = `SELECT ${colSel} FROM ${srcFrom}${orderSql} LIMIT ${bind(want)} OFFSET ${bind(offset)}`;
+        sql = `SELECT ${colSel} FROM ${srcFrom}${orderSql} ${LITERAL_LIMIT.has(srcKind) ? pageClause(srcKind, want, offset) : `LIMIT ${bind(want)} OFFSET ${bind(offset)}`}`;
       }
       return { sql, params };
     };
 
-    // Optional truncate (TRUNCATE, or DELETE on SQLite which has none). It rides
+    // Optional truncate (TRUNCATE, or DELETE on SQLite which has none, and on
+    // MySQL, whose TRUNCATE commits by itself and cannot be rolled back). It rides
     // inside the FIRST page's transaction so a failure there cannot leave the
     // target emptied and unfilled — the guarantee the single-shot version gave.
     const tgtFrom = qualifiedTable(tgtKind, targetSchema, targetTable);
     const truncStmt = truncate
-      ? { sql: tgtKind === 'sqlite' ? `DELETE FROM ${tgtFrom}` : `TRUNCATE TABLE ${tgtFrom}`, params: [] }
+      ? { sql: tgtKind === 'sqlite' || tgtKind === 'mysql' ? `DELETE FROM ${tgtFrom}` : `TRUNCATE TABLE ${tgtFrom}`, params: [] }
       : null;
 
+    const put = await valueWriter(tgtKind, tgtTarget, targetSchema, targetTable);
     // Write one page atomically. Each batch is all-or-nothing; across pages it
     // cannot be, which is the honest cost of being able to move a table larger
     // than memory, and why `atomic` below is false as soon as there are two.
     const writePage = async (rows, withTruncate) => {
       const stmts = [
         ...(withTruncate && truncStmt ? [truncStmt] : []),
-        ...buildInsertStatements(tgtKind, { schema: targetSchema, table: targetTable, columns: tgtCols, rows }),
+        ...buildInsertStatements(tgtKind, { schema: targetSchema, table: targetTable, columns: tgtCols, rows, put }),
       ];
       if (stmts.length === 0) return { ok: true, inserted: 0, atomic: true };
 
@@ -689,7 +793,7 @@ router.post('/transfer', async (req, res) => {
         if (!truncRes.success) return { ok: false, result: truncRes, inserted: 0, atomic: false };
       }
       if (rows.length === 0) return { ok: true, inserted: 0, atomic: false };
-      const out = await bulkInsertRows(tgtTarget, tgtKind, { schema: targetSchema, table: targetTable, columns: tgtCols, rows });
+      const out = await bulkInsertRows(tgtTarget, tgtKind, { schema: targetSchema, table: targetTable, columns: tgtCols, rows, put });
       return out.success
         ? { ok: true, inserted: out.inserted, atomic: false }
         : { ok: false, result: out.result, inserted: out.inserted, atomic: false };
@@ -702,13 +806,17 @@ router.post('/transfer', async (req, res) => {
       if (want <= 0) { hitCeiling = true; break; }
 
       const q = pageSelect(want, read);
-      const readRes = await executeQuery(srcTarget, q.sql, { readOnly: true, params: q.params });
+      // No key to page by, so this is the one read of the whole copy.
+      const readRes = NOT_SQL.has(srcKind) ? await readSource(srcTarget, sourceSchema, sourceTable, want)
+        : await executeQuery(srcTarget, q.sql, { readOnly: true, params: q.params });
       // A failure after page 1 has already committed rows; report the partial
       // count rather than implying nothing moved.
       if (!readRes.success) return sendFailure(res, srcTarget, readRes, pages ? { copied, pages } : {});
 
       // Rows come back keyed by the source column name; project into arrays.
-      const batch = (readRes.rows || []).map((r) => srcCols.map((c) => r[c]));
+      const batch = (readRes.rows || []).map((r) => srcCols.map((c) => r[c]))
+        // These have true and false, objects and lists, which most drivers cannot bind.
+        .map((row) => (NOT_SQL.has(srcKind) ? coerceRow(row, tgtKind) : row));
       // Page 0 always runs, even empty: that is what honours `truncate` on an
       // empty source.
       const w = await writePage(batch, pages === 0);

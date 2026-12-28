@@ -37,6 +37,8 @@ export const NO_RELATIONSHIP = '/* no relationship found — add the join condit
 // them all fall through to the wrong branch elsewhere in this app.
 const QUOTES = {
   mysql: ['`', '`'],
+  bigquery: ['`', '`'],
+  databricks: ['`', '`'],
   mssql: ['[', ']'],
 };
 

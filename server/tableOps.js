@@ -25,7 +25,8 @@ function q(kind, name) {
 }
 
 function qualify(kind, schema, name) {
-  return schema ? `${q(kind, schema)}.${q(kind, name)}` : q(kind, name);
+  // QuestDB has one schema, and does not accept its name here.
+  return schema && kind !== 'questdb' ? `${q(kind, schema)}.${q(kind, name)}` : q(kind, name);
 }
 
 /**
@@ -64,7 +65,7 @@ export function truncateOps(kind, { schema, table, restartIdentity = false, casc
     };
   }
 
-  if (kind === 'mysql' || kind === 'mssql' || kind === 'oracle') {
+  if (kind === 'mysql' || kind === 'mssql' || kind === 'oracle' || kind === 'questdb') {
     // None of these accept RESTART IDENTITY; all of them reset the counter as
     // part of TRUNCATE anyway, so asking for it is not an error, just a no-op.
     return {
@@ -85,7 +86,7 @@ export function truncateOps(kind, { schema, table, restartIdentity = false, casc
  * no primary key, no indexes, no foreign keys, no defaults on most engines.
  * Saying so is the difference between a useful button and a trap.
  */
-export function duplicateOps(kind, { schema, table, newName, withData = true }) {
+export function duplicateOps(kind, { schema, table, newName, withData = true, columns = [] }) {
   if (!newName || !String(newName).trim()) throw new Error('The copy needs a name.');
   if (String(newName).toLowerCase() === String(table).toLowerCase()) {
     throw new Error('The copy needs a different name from the original.');
@@ -98,11 +99,21 @@ export function duplicateOps(kind, { schema, table, newName, withData = true }) 
     // all, via CREATE TABLE ... LIKE. Using CTAS here instead would throw that
     // away for no reason.
     const statements = [`CREATE TABLE ${dst} LIKE ${src}`];
-    if (withData) statements.push(`INSERT INTO ${dst} SELECT * FROM ${src}`);
+    // Generated columns are not in `columns`: MySQL computes them and refuses a value.
+    const cols = columns.map((c) => q(kind, c)).join(', ');
+    if (withData) statements.push(`INSERT INTO ${dst}${cols && ` (${cols})`} SELECT ${cols || '*'} FROM ${src}`);
     return {
       statements,
       structureComplete: true,
       note: 'MySQL copies indexes and keys with CREATE TABLE ... LIKE.',
+    };
+  }
+
+  if (kind === 'questdb') {
+    return {
+      statements: [`CREATE TABLE ${dst} (LIKE ${src})`, ...(withData ? [`INSERT INTO ${dst} SELECT * FROM ${src}`] : [])],
+      structureComplete: true,
+      note: 'QuestDB copies the time column, partitioning, deduplication and indexes too.',
     };
   }
 
@@ -116,12 +127,10 @@ export function duplicateOps(kind, { schema, table, newName, withData = true }) 
     };
   }
 
-  const tail = withData ? '' : ' WITH NO DATA';
-  const stmt = kind === 'oracle'
-    ? `CREATE TABLE ${dst} AS SELECT * FROM ${src}${withData ? '' : ' WHERE 1 = 0'}`
-    : `CREATE TABLE ${dst} AS SELECT * FROM ${src}${tail}`;
+  // Oracle and SQLite have no WITH NO DATA.
+  const none = kind === 'oracle' || kind === 'sqlite' ? ' WHERE 1 = 0' : ' WITH NO DATA';
   return {
-    statements: [stmt],
+    statements: [`CREATE TABLE ${dst} AS SELECT * FROM ${src}${withData ? '' : none}`],
     structureComplete: false,
     note: 'Only the columns are copied — no primary key, indexes or constraints.',
   };
@@ -148,11 +157,13 @@ export function renameTableOps(kind, { schema, table, newName }) {
   const src = qualify(kind, schema, table);
   switch (kind) {
     case 'mysql':
+    case 'questdb':
       return { statements: [`RENAME TABLE ${src} TO ${qualify(kind, schema, newName)}`] };
     case 'mssql':
       // sp_rename takes the new name UNQUALIFIED — passing schema.name renames
       // it to a table literally called "schema.name".
-      return { statements: [`EXEC sp_rename '${String(table).replace(/'/g, "''")}', '${String(newName).replace(/'/g, "''")}'`] };
+      // The old one needs its schema, or a table outside dbo is not found.
+      return { statements: [`EXEC sp_rename '${src.replace(/'/g, "''")}', '${String(newName).replace(/'/g, "''")}'`] };
     default:
       // Postgres, SQLite and Oracle all take the bare new name here too.
       return { statements: [`ALTER TABLE ${src} RENAME TO ${q(kind, newName)}`] };
@@ -161,7 +172,7 @@ export function renameTableOps(kind, { schema, table, newName }) {
 
 /** Everything the tree can offer for this engine. */
 export function availableOps(kind) {
-  const known = ['postgres', 'mysql', 'mssql', 'oracle', 'sqlite', 'duckdb'];
+  const known = ['postgres', 'mysql', 'mssql', 'oracle', 'sqlite', 'duckdb', 'questdb'];
   if (!known.includes(kind)) return [];
   return ['truncate', 'duplicate', 'rename', 'drop'];
 }

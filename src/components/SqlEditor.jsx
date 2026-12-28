@@ -10,7 +10,6 @@ import { usageLines, renameIdentifier, extractCte } from '../utils/sqlRefactor';
 import { findParams, bindParams, coerceValue, reconcile } from '../utils/sqlParams';
 import { resultEditability, pkFor, editableColumns } from '../utils/resultEdit';
 import { formatSql } from '../utils/sqlFormat';
-import { splitStatements } from '../utils/ddlGenerate';
 import { exportRowsToExcel } from '../utils/exportUtils';
 import { rowsToXml, rowsToParquet } from '../utils/rowExport';
 import { saveResponseToFile, canStreamToDisk, humanBytes } from '../utils/downloadStream';
@@ -27,9 +26,11 @@ import { parseAliases } from '../utils/sqlAliases';
 import { normalizeVfks, mergeWithReal, linksFor, joinCondition } from '../utils/virtualLinks';
 import {
   textToRun, moveLine, moveStatement, replaceInRange, lineStart,
-  unquoteCode, isDdl, rankCompletions, insertSetTable, qualifyTable, defaultSchemaOptions,
+  unquoteCode, isDdl, rankCompletions, insertSetTable, defaultSchemaOptions,
 } from '../utils/editorCommands';
-import { CATALOG_BY_TYPE } from '../utils/engineCatalog';
+import { CATALOG_BY_TYPE, NOT_SQL } from '../utils/engineCatalog';
+import { peekQuery } from '../utils/peekQuery';
+import { splitScript } from '../utils/splitScript';
 import { DRAG_MIME, serializeSelection, parseSelection, sqlForDrop } from '../utils/objectDrag';
 import HistorySearchModal from './HistorySearchModal';
 import GitHistoryPanel from './GitHistoryPanel';
@@ -61,6 +62,7 @@ const DIALECT_BY_KIND = {
   sqlite: SQLite,
   duckdb: PostgreSQL,   // DuckDB's SQL is Postgres-flavoured
   mssql: MSSQL,
+  questdb: PostgreSQL,
 };
 
 function dialectFor(type) {
@@ -331,6 +333,7 @@ export default function SqlEditor() {
   // Database selector (server-side databases for the active connection)
   const [databases, setDatabases] = useState([]);
   const [selectedDb, setSelectedDb] = useState(null);
+  const [dbsFor, setDbsFor] = useState(null);   // the connection whose list of databases has been answered
 
   // Query history
   const [history, setHistory] = useState([]);
@@ -387,18 +390,21 @@ export default function SqlEditor() {
         if (cancelled) return;
         const list = (r.success && r.databases) || [];
         setDatabases(list);
+        setDbsFor(activeConnection.id);
         // Prefer the connection's own database, else the first real database.
         setSelectedDb(activeConnection.database || list[0] || null);
       })
-      .catch(() => { if (!cancelled) { setDatabases([]); setSelectedDb(activeConnection.database || null); } });
+      .catch(() => { if (!cancelled) { setDatabases([]); setSelectedDb(activeConnection.database || null); setDbsFor(activeConnection.id); } });
     return () => { cancelled = true; };
   }, [activeConnection, isSqlite]);
 
   /* ── live-schema introspection → autocomplete + explorer ── */
+  // Wait until a database has been resolved, but not for ever: Prometheus,
+  // Redis and others have no list of databases to choose from.
+  const dbKnown = isSqlite || !!dbArg || (dbsFor != null && dbsFor === connId);
   const loadSchema = useCallback(async () => {
     if (!activeConnection) { setSchemaTables([]); return; }
-    // For non-sqlite we wait until a database has been resolved.
-    if (!isSqlite && !dbArg) { setSchemaTables([]); return; }
+    if (!dbKnown) { setSchemaTables([]); return; }
     setSchemaLoading(true);
     try {
       const r = await api.introspectSchema(activeConnection.id, dbArg);
@@ -408,7 +414,7 @@ export default function SqlEditor() {
     } finally {
       setSchemaLoading(false);
     }
-  }, [activeConnection, isSqlite, dbArg]);
+  }, [activeConnection, dbKnown, dbArg]);
 
   useEffect(() => { loadSchema(); }, [loadSchema]);
 
@@ -461,16 +467,13 @@ export default function SqlEditor() {
   /* ── CodeMirror configuration ── */
   const dialect = useMemo(() => dialectFor(activeConnection?.type), [activeConnection]);
   // Placeholder style differs per engine ($1 / ? / @p1 / :name).
-  const engineKind = useMemo(() => {
-    const t = String(activeConnection?.type || '').toLowerCase();
-    if (/postgres|redshift|cockroach|yugabyte|timescale|aurora-postgres/.test(t)) return 'postgres';
-    if (/mysql|maria|aurora-mysql/.test(t)) return 'mysql';
-    if (/mssql|synapse/.test(t)) return 'mssql';
-    if (/oracle/.test(t)) return 'oracle';
-    if (/sqlite/.test(t)) return 'sqlite';
-    if (/duckdb/.test(t)) return 'duckdb';
-    return 'standard';
-  }, [activeConnection]);
+  // From the catalogue, not from the engine's name: Supabase and Neon bind
+  // values exactly as PostgreSQL does, and so does QuestDB.
+  const wireKind = CATALOG_BY_TYPE[String(activeConnection?.type || '').toLowerCase()]?.kind || null;
+  const engineKind = wireKind === 'questdb' ? 'postgres'
+    : ['postgres', 'mysql', 'mssql', 'oracle', 'sqlite', 'duckdb'].includes(wireKind) ? wireKind : 'standard';
+  // PromQL, Flux, Cypher, …: a colon is no parameter there, and a semicolon ends nothing.
+  const notSql = NOT_SQL.has(wireKind);
   const schemaMap = useMemo(() => buildSchemaMap(schemaTables), [schemaTables]);
 
   // Real + virtual relationships in one model, in the shape virtualLinks.js
@@ -494,8 +497,8 @@ export default function SqlEditor() {
   // keystroke — this is a pure function of the text and the schema, and a
   // setState-in-effect here would re-render on its own output.
   const findings = useMemo(
-    () => inspectSql(active.sql, { model: schemaTables.length ? { tables: schemaTables } : null }),
-    [active.sql, schemaTables],
+    () => (notSql ? [] : inspectSql(active.sql, { model: schemaTables.length ? { tables: schemaTables } : null })),
+    [active.sql, schemaTables, notSql],
   );
   const findingCounts = useMemo(() => summarize(findings), [findings]);
   const fnDialect = useMemo(() => dialectOf(engineKind), [engineKind]);
@@ -522,10 +525,6 @@ export default function SqlEditor() {
   /* ── default schema (MySQL / SQL Server) ──
      Keyed on the catalogue's wire protocol. Matching engine NAMES is what once
      made every Postgres-compatible engine fall through to the wrong branch. */
-  const wireKind = useMemo(
-    () => CATALOG_BY_TYPE[String(activeConnection?.type || '').toLowerCase()]?.kind || null,
-    [activeConnection],
-  );
   const [defaultSchema, setDefaultSchema] = useState('');
   const schemaChoices = useMemo(
     () => defaultSchemaOptions(wireKind, { databases, tables: schemaTables }),
@@ -558,7 +557,7 @@ export default function SqlEditor() {
 
   // Named parameters (:name). Derived from the text during render; the entered
   // VALUES are state, reconciled so editing the SQL does not lose what you typed.
-  const params = useMemo(() => findParams(active.sql), [active.sql]);
+  const params = useMemo(() => (notSql ? [] : findParams(active.sql)), [active.sql, notSql]);
   const [paramValues, setParamValues] = useState({});
 
   // Can these results be edited in place? Only when the rows map back to one
@@ -1208,7 +1207,7 @@ Run against "${activeConnection.name}" anyway?`,
     try {
       // Rewrite :name into the engine's placeholder and send the values
       // separately, so a value containing a quote is data rather than syntax.
-      const bound = bindParams(sqlToRun, Object.fromEntries(
+      const bound = notSql ? { sql: sqlToRun, params: [], missing: [] } : bindParams(sqlToRun, Object.fromEntries(
         Object.entries(paramValues).map(([k, v]) => [k, coerceValue(v)]),
       ), engineKind);
       if (bound.missing.length) {
@@ -1255,7 +1254,7 @@ Run against "${activeConnection.name}" anyway?`,
     } finally {
       updateTab(tabId, { running: false, cancelToken: null });
     }
-  }, [activeConnection, activeId, active.running, toast, dbArg, loadHistory, loadSchema, readDoc, updateTab, engineKind, paramValues, noteError]);
+  }, [activeConnection, activeId, active.running, toast, dbArg, loadHistory, loadSchema, readDoc, updateTab, engineKind, notSql, paramValues, noteError]);
 
   /* ── EXPLAIN ── */
   const runExplain = useCallback(async (analyze = false) => {
@@ -1303,7 +1302,7 @@ Run against "${activeConnection.name}" anyway?`,
     const full = readDoc().trim();
     if (!activeConnection) { toast('Connect to a database first (Databases tab)', 'error'); return; }
     if (!full) { toast('Enter SQL to execute', 'error'); return; }
-    const stmts = splitStatements(full);
+    const stmts = notSql ? [full] : splitScript(full, wireKind);
     // One (or zero) statements → behave exactly like Run.
     if (stmts.length <= 1) { runQuery(); return; }
 
@@ -1354,7 +1353,7 @@ Run against "${activeConnection.name}" anyway?`,
       .then(loadHistory).catch(() => {});
     if (wasCancelled) toast('Query cancelled (remaining statements skipped)', 'info');
     else toast(`${okCount}/${collected.length} statement(s) succeeded`, okCount === collected.length ? 'success' : 'error');
-  }, [activeConnection, activeId, toast, dbArg, runQuery, loadHistory, loadSchema, readDoc, updateTab, noteError]);
+  }, [activeConnection, activeId, toast, dbArg, runQuery, loadHistory, loadSchema, readDoc, updateTab, noteError, notSql, wireKind]);
 
   // Fire-and-forget: the running /api/query request resolves on its own with
   // cancelled:true. The token comes from the tab on screen, so a cancel can
@@ -1575,9 +1574,7 @@ ${memoryNote}`)) return;
   };
 
   const peekTable = (t) => {
-    // Qualified when the table is outside the chosen default schema — on SQL
-    // Server a bare `FROM orders` simply fails when orders lives in `sales`.
-    const q = `SELECT * FROM ${qualifyTable(t, defaultSchema)} LIMIT 100;`;
+    const q = peekQuery(wireKind, t, defaultSchema);
     setEditor(q, true);
     runQuery(q);
   };
@@ -2090,7 +2087,7 @@ ${memoryNote}`)) return;
               extensions={extensions}
               theme={cmTheme}
               height="100%"
-              placeholder="Write SQL, then Run (⌘/Ctrl+Enter)…"
+              placeholder={notSql ? 'Write a query, then Run (⌘/Ctrl+Enter)…' : 'Write SQL, then Run (⌘/Ctrl+Enter)…'}
               basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true, autocompletion: true }}
               className={styles.cm}
             />

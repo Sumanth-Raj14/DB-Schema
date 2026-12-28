@@ -13,7 +13,7 @@ import EmbeddedPostgres from 'embedded-postgres';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { executeQuery } from '../server/drivers.js';
+import { executeQuery, executeTransaction, introspectSchema, openTxnSession, testConnection, txnEnd, txnExec } from '../server/drivers.js';
 
 // The server on test is this script's own, so it may be written to.
 process.env.ALLOW_DB_WRITES = '1';
@@ -132,6 +132,34 @@ async function main() {
     : ok('a driver property cannot undo the read-only session');
   const count = await run(base, 'SELECT count(*)::int AS n FROM app.item');
   count.rows?.[0]?.n === 1 ? ok('nothing was written') : bad('a row got in', String(count.rows?.[0]?.n));
+
+  // ── a manual-commit session is set up like any other ─────────────────────
+  const s = await openTxnSession(withArchive);
+  const inside = await txnExec(s.sessionId, 'SELECT tag FROM item');
+  inside.rows?.[0]?.tag === 'old' ? ok('init SQL applied to a manual-commit session') : bad('manual-commit init', s.error || inside.error);
+  await txnEnd(s.sessionId, 'rollback');
+  const half = await openTxnSession(broken);
+  /bogus_setting/.test(half.error) ? ok('and a failing one stops it from opening') : bad('manual-commit init failure', JSON.stringify(half));
+
+  // ── a pooled connection starts clean every time ──────────────────────────
+  const pooled = { ...base, pooled: 1 };
+  await Promise.all(Array.from({ length: 5 }, () => run(pooled, 'SET search_path TO app', true)));
+  await Promise.all(Array.from({ length: 5 }, () => run(pooled, 'BEGIN', true)));
+  const clean = await Promise.all(Array.from({ length: 5 }, () => run(pooled, "SELECT current_setting('search_path') AS p, now() = statement_timestamp() AS alone", true)));
+  clean.every((r) => /public/.test(r.rows?.[0]?.p) && r.rows[0].alone) ? ok('a pooled connection keeps neither settings nor a transaction') : bad('LEAK in the pool', JSON.stringify(clean.map((r) => r.rows || r.error)));
+  const ro = await run(pooled, "INSERT INTO app.item VALUES ('pooled')");
+  !ro.success ? ok('a pooled read-only connection still refuses a write') : bad('READ-ONLY BYPASSED in the pool');
+
+  // ── "encryption required" holds on every path (this server has none) ─────
+  const strict = { ...base, ssl: true, ssl_mode: 'require' };
+  const paths = {
+    test: () => testConnection(strict), query: () => run(strict, 'SELECT 1'), pooled: () => run({ ...strict, pooled: 1 }, 'SELECT 1'),
+    transaction: () => executeTransaction(strict, [{ sql: 'SELECT 1' }]), session: () => openTxnSession(strict), schema: () => introspectSchema(strict),
+  };
+  for (const [name, go] of Object.entries(paths)) {
+    const r = await go();
+    !r.success && /ssl/i.test(r.error) ? ok(`encryption required: ${name} refuses a server without it`) : bad(`ENCRYPTION DROPPED: ${name}`, JSON.stringify(r).slice(0, 120));
+  }
 }
 
 main()

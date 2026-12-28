@@ -69,7 +69,8 @@ export function compareSummary(diff) {
   const a = (diff.added || []).length;
   const r = (diff.removed || []).length;
   const c = (diff.changed || []).length;
-  if (!a && !r && !c) return 'Schemas are identical';
+  const summary = 'Schemas are identical';
+  if (!a && !r && !c) return summary;
   const bits = [];
   if (a) bits.push(`${a} only here`);
   if (r) bits.push(`${r} only there`);

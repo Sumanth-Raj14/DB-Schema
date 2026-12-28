@@ -1,0 +1,94 @@
+# What cannot run on the computer this is developed on: OpenTSDB and Graphite
+# (Linux only), AppleScript (macOS only), and SQL Server over an encrypted
+# connection. That last one starts only when the repository variable
+# MSSQL_ACCEPT_EULA is Y: the image runs only for someone who accepts Microsoft's
+# licence (https://aka.ms/mcr/osslegalnotice), and that is for the owner to do.
+name: Live checks
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/live.yml'
+      - 'server/drivers/timeseries.js'
+      - 'scripts/verify-timeseries.mjs'
+      - 'electron/processes.js'
+      - 'scripts/verify-form-programs.mjs'
+      - 'server/drivers/mssql.js'
+      - 'scripts/verify-mssql.mjs'
+
+jobs:
+  timeseries:
+    runs-on: ubuntu-latest
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PLC_TS_GRAPHITE: http://127.0.0.1:8080
+      PLC_TS_CARBON: tcp://127.0.0.1:2003
+      PLC_TS_OPENTSDB: http://127.0.0.1:4242
+    services:
+      graphite:
+        image: graphiteapp/graphite-statsd:1.1.10-5
+        ports: ['8080:80', '2003:2003']
+      opentsdb:
+        image: petergrace/opentsdb-docker:latest
+        ports: ['4242:4242']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - name: Wait for the servers
+        run: |
+          for url in "$PLC_TS_GRAPHITE/metrics/find?query=*" "$PLC_TS_OPENTSDB/api/version"; do
+            timeout 240 bash -c "until curl -fsS '$url'; do sleep 3; done" || echo "::error::$url did not answer"
+          done
+      # The log needs a GitHub sign-in to read; an annotation does not.
+      - name: Graphite and OpenTSDB
+        run: |
+          code=0
+          for name in graphite opentsdb; do
+            node scripts/verify-timeseries.mjs $name > out.txt 2>&1 || code=1
+            while read -r line; do echo "::notice title=$name::$line"; done < out.txt
+          done
+          exit $code
+
+  applescript:
+    runs-on: macos-latest
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - name: Programs started from a form, AppleScript among them
+        run: |
+          npx electron scripts/verify-form-programs.mjs > out.txt 2>&1 && code=0 || code=1
+          while read -r line; do echo "::notice title=programs::$line"; done < out.txt
+          exit $code
+
+  sqlserver:
+    if: vars.MSSQL_ACCEPT_EULA == 'Y'
+    runs-on: ubuntu-latest
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: '1'
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      MSSQL_URL: mssql://sa:Throwaway-1@127.0.0.1:1433
+      MSSQL_SSL: '1'
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: "${{ vars.MSSQL_ACCEPT_EULA }}", MSSQL_SA_PASSWORD: Throwaway-1 }
+        ports: ['1433:1433']
+        options: --health-cmd "timeout 1 bash -c '</dev/tcp/127.0.0.1/1433'" --health-interval 5s --health-retries 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - name: SQL Server
+        run: |
+          node scripts/verify-mssql.mjs > out.txt 2>&1 && code=0 || code=1
+          echo "::notice title=mssql::$(grep -v '^PASS' out.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
+          exit $code

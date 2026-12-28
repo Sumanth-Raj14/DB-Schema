@@ -17,13 +17,13 @@ Verdicts are deliberately blunt:
 ## 1. Databases — now settled
 
 All three lists were merged into one catalogue: `src/utils/engineCatalog.js`,
-**166 engines**, read by both the connection picker and the server dispatcher so
+**176 engines**, read by both the connection picker and the server dispatcher so
 they cannot drift apart.
 
 | Tier | Count | What it means |
 |---|---|---|
-| Bundled driver | **67** | Connects out of the box. Mostly Postgres-/MySQL-/TDS-wire forks and services — Supabase, Neon, TiDB, SingleStore, CrateDB, ScyllaDB, FerretDB, Valkey, OpenSearch and the rest answer an existing protocol. |
-| One-click JDBC | **39** | Manage → Drivers downloads the jar from Maven Central. **All 40 catalogue jars verified reachable** — `node scripts/verify-drivers.mjs`. |
+| Bundled driver | **76** | Connects out of the box. Mostly Postgres-/MySQL-/TDS-wire forks and services — Supabase, Neon, TiDB, SingleStore, CrateDB, ScyllaDB, FerretDB, Valkey, OpenSearch and the rest answer an existing protocol. Time series: QuestDB, InfluxDB 1–3, TimescaleDB, GreptimeDB, Prometheus and its family, OpenTSDB, Graphite. |
+| One-click JDBC | **40** | Manage → Drivers downloads the jar from Maven Central. **All 41 catalogue jars verified reachable** — `node scripts/verify-drivers.mjs`. |
 | Bring-your-own jar | **58** | Vendor does not publish to Maven Central. The URL template and driver class are pre-filled; only the jar is yours to supply. |
 | Escape hatches | **2** | ODBC (any installed driver) and generic JDBC. |
 

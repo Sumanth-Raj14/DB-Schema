@@ -74,16 +74,19 @@ export function literal(kind, value) {
 
   if (typeof value === 'object') {
     // A JSON column comes back parsed; re-serialising is the round trip.
-    return str(JSON.stringify(value));
+    return str(JSON.stringify(value), kind);
   }
 
-  return str(String(value));
+  return str(String(value), kind);
 }
 
 /** A SQL string literal, with the quote doubled. */
-function str(s) {
-  return `'${s.replace(/'/g, "''")}'`;
+function str(s, kind) {
+  return `${nPrefix(kind, s)}'${s.replace(/'/g, "''")}'`;
 }
+
+/** SQL Server reads '…' in the database's code page, where the rest of Unicode becomes a question mark. */
+export const nPrefix = (kind, s) => (kind === 'mssql' && /[^ -~\s]/.test(s) ? 'N' : '');
 
 /** Is this a byte buffer of some kind? */
 function isBytes(v) {

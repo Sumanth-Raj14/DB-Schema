@@ -19,10 +19,20 @@
  *
  * Pure: SQL and rows in, SQL and text out. The route does the I/O.
  */
+import { pageClause } from './bind.js';
+import { nPrefix } from '../src/utils/rowSql.js';
+import { maskLiterals } from '../src/utils/sqlInspect.js';
 
 /** Strip the trailing semicolon so the statement can be wrapped. */
 export function stripTrailer(sql) {
   return String(sql ?? '').trim().replace(/;\s*$/, '');
+}
+
+/** T-SQL takes a sorted query as a subquery only when it also says how much of it. */
+export function countable(sql) {
+  let top = maskLiterals(sql);
+  for (let was = ''; was !== top;) { was = top; top = top.replace(/\([^()]*\)/g, ' '); }
+  return /\bORDER\s+BY\b(?![\s\S]*\bOFFSET\b)/i.test(top) && !/^\s*SELECT\s+(?:DISTINCT\s+)?TOP\b/i.test(top) ? `${sql} OFFSET 0 ROWS` : sql;
 }
 
 /**
@@ -52,7 +62,7 @@ export function pageSql(kind, sql, { limit, offset }) {
       // error, and every supported Oracle has OFFSET/FETCH.
       return `SELECT * FROM (${inner}) _q OFFSET ${off} ROWS FETCH NEXT ${n} ROWS ONLY`;
     default:
-      return `SELECT * FROM (${inner}) AS _q LIMIT ${n} OFFSET ${off}`;
+      return `SELECT * FROM (${inner}) AS _q ${pageClause(kind, n, off)}`;
   }
 }
 
@@ -85,13 +95,20 @@ export function csvField(value, delimiter = ',') {
 }
 
 /** A SQL literal for an INSERT-statement export. */
-export function sqlLiteral(value) {
+export function sqlLiteral(value, kind) {
   if (value === null || value === undefined) return 'NULL';
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'NULL';
-  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (typeof value === 'boolean') return kind === 'mssql' ? String(+value) : value ? 'TRUE' : 'FALSE';
   if (value instanceof Date) return `'${value.toISOString()}'`;
-  const s = typeof value === 'object' ? JSON.stringify(value) : String(value);
-  return `'${s.replace(/'/g, "''")}'`;
+  if (['mysql', 'sqlite', 'snowflake'].includes(kind) && Buffer.isBuffer(value)) return `X'${value.toString('hex')}'`;
+  if (kind === 'mssql' && Buffer.isBuffer(value)) return `0x${value.toString('hex')}`;
+  if (kind === 'postgres' && Buffer.isBuffer(value)) return `'\\x${value.toString('hex')}'`;
+  if (kind === 'bigquery' && Buffer.isBuffer(value)) return `FROM_BASE64('${value.toString('base64')}')`;
+  let s = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (['mysql', 'snowflake', 'bigquery', 'databricks'].includes(kind)) s = s.replace(/\\/g, '\\\\');   // a backslash escapes there
+  // These two do not read '' as a quote, and BigQuery ends a string at the end of its line.
+  if (kind === 'bigquery' || kind === 'databricks') return `'${s.replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r')}'`;
+  return `${nPrefix(kind, s)}'${s.replace(/'/g, "''")}'`;
 }
 
 /**
@@ -101,7 +118,9 @@ export function sqlLiteral(value) {
  * pair of rows and a closing bracket, and none of that can be decided from one
  * page alone.
  */
-export function makeWriter(format, { fields = [], table = 'exported' } = {}) {
+export function makeWriter(format, { fields = [], table = 'exported', kind } = {}) {
+  const quote = ['mysql', 'bigquery', 'databricks'].includes(kind) ? '`' : '"';
+  const ident = (n) => kind === 'mssql' ? `[${String(n).replaceAll(']', ']]')}]` : quote + (kind === 'bigquery' ? String(n).replace(/[\\`]/g, '\\$&') : String(n).replaceAll(quote, quote + quote)) + quote;
   const cols = [...fields];
   let started = false;
   let headerDone = false;
@@ -144,9 +163,9 @@ export function makeWriter(format, { fields = [], table = 'exported' } = {}) {
         return rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
       }
       if (format === 'sql') {
-        const colList = cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(', ');
+        const colList = cols.map(ident).join(', ');
         return rows.map((r) =>
-          `INSERT INTO "${String(table).replace(/"/g, '""')}" (${colList}) VALUES (${cols.map((c) => sqlLiteral(r[c])).join(', ')});`,
+          `INSERT INTO ${ident(table)} (${colList}) VALUES (${cols.map((c) => sqlLiteral(r[c], kind)).join(', ')});`,
         ).join('\n') + '\n';
       }
       return prefix + rows.map((r) => cols.map((c) => csvField(r[c], delimiter)).join(delimiter)).join('\n') + '\n';

@@ -93,7 +93,7 @@ test('a plan creates every table, in dependency order', () => {
 
 test('types are converted for the target engine', () => {
   const plan = planTransfer([t('e', [], [{ name: 'at', type: 'timestamptz' }])], { targetEngine: 'mysql' });
-  assert.equal(plan.steps[0].definition.columns[0].type, 'DATETIME');
+  assert.equal(plan.steps[0].definition.columns[0].type, 'DATETIME(6)');
   assert.equal(plan.steps[0].definition.columns[0].sourceType, 'timestamptz');
 });
 

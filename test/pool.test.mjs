@@ -4,11 +4,12 @@ import { poolKey, acquirePool, poolCount, clearPools } from '../server/pool.js';
 
 afterEach(() => clearPools());
 
-test('poolKey is stable and excludes the password', () => {
-  const a = poolKey({ type: 'postgresql', host: 'h', port: 5432, database: 'd', username: 'u', password: 'secret' });
-  const b = poolKey({ type: 'postgresql', host: 'h', port: 5432, database: 'd', username: 'u', password: 'different' });
-  assert.equal(a, b);
-  assert.notEqual(a, poolKey({ type: 'postgresql', host: 'h2', port: 5432, database: 'd', username: 'u' }));
+test('poolKey is stable, changes with whatever a pool is opened with, and never shows the password', () => {
+  const conn = { type: 'postgresql', host: 'h', port: 5432, database: 'd', username: 'u', password: 'secret' };
+  const a = poolKey(conn);
+  assert.equal(a, poolKey({ ...conn }));
+  for (const other of [{ host: 'h2' }, { password: 'different' }, { ssl_mode: 'verify-full' }, { driver_props: '{"a":1}' }]) assert.notEqual(a, poolKey({ ...conn, ...other }));
+  assert.equal(a.includes('secret'), false);
 });
 
 test('acquirePool reuses one pool per key, distinct per key', async () => {
@@ -30,6 +31,14 @@ test('idle eviction closes and drops the pool', async () => {
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(poolCount(), 0);
   assert.deepEqual(evicted, { id: 1 });
+});
+
+test('two requests at once share one pool, and a failed one is not kept', async () => {
+  let made = 0;
+  const [a, b] = await Promise.all([1, 2].map(() => acquirePool('same', async () => ({ n: ++made }))));
+  assert.equal(a, b);
+  await assert.rejects(acquirePool('bad', async () => { throw new Error('no'); }), /no/);
+  assert.deepEqual(await acquirePool('bad', async () => ({ ok: 1 })), { ok: 1 });
 });
 
 test('clearPools closes everything', async () => {

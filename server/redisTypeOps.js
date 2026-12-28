@@ -28,6 +28,7 @@ export function readCommand(type, key) {
     case 'hash': return ['HGETALL', key];
     case 'zset': return ['ZRANGE', key, '0', '-1', 'WITHSCORES'];
     case 'stream': return ['XRANGE', key, '-', '+'];
+    case 'ReJSON-RL': return ['JSON.GET', key];
     default: throw new Error(`Cannot read a key of type "${type}".`);
   }
 }

@@ -22,6 +22,7 @@ import { toClipboardTsv } from '../utils/delimitedText';
 import { nextSort, sortPosition, sortDirection, frozenOffsets, frozenWidth } from '../utils/gridSort';
 import { childFilterFor, describeReference } from '../utils/references';
 import { ddlKind } from '../utils/objectDdl';
+import { CATALOG_BY_TYPE, NOT_SQL } from '../utils/engines';
 import styles from './DataModal.module.css';
 import { askText, askConfirm } from '../utils/dialogs';
 import { BULK_SCOPES, scopeRows, scopeCount, checkFilteredScope, describeBulkScope } from '../utils/bulkScope';
@@ -58,7 +59,7 @@ function saveFrozenCount(scope, n) {
 }
 
 /** Column types that make a "contains" (LIKE) filter more useful than exact match. */
-const TEXTISH = /char|text|uuid|json|date|time|enum|bytea|clob|xml|inet|cidr|name|bit/i;
+const TEXTISH = /char|text|string|symbol|uuid|json|date|time|enum|bytea|clob|xml|inet|cidr|name|bit/i;
 const opForType = (type) => (TEXTISH.test(String(type || '')) ? 'LIKE' : '=');
 
 /** Cache key for one FK lookup list. */
@@ -265,6 +266,8 @@ export default function DataModal({ table, engine, connectionId, database, multi
     return allColumns.filter((c) => c.isPk).map((c) => c.name);
   }, [table, allColumns]);
   const canEdit = pkCols.length > 0;
+  // Rows are shown but not changed here where the database is not asked in SQL.
+  const fixedRows = NOT_SQL.has(CATALOG_BY_TYPE[engine]?.kind);
 
   // "Copy as SQL" options. EVERY real column, not the visible layout: a column
   // hidden from the grid still exists, and an INSERT that omits a NOT NULL one
@@ -1129,9 +1132,9 @@ export default function DataModal({ table, engine, connectionId, database, multi
           <div className={styles.spacer} />
           {/* The draft row is the first tbody child, so jump to the top or it lands
               off-screen at any scroll depth (the buffer can be 200k rows tall). */}
-          <button className={`btn btn-primary ${styles.tool}`} disabled={inserting} onClick={() => { setInserting(true); setInsertDraft({}); scrollToTop(); }} title="Insert a new row">
+          {!fixedRows && <button className={`btn btn-primary ${styles.tool}`} disabled={inserting} onClick={() => { setInserting(true); setInsertDraft({}); scrollToTop(); }} title="Insert a new row">
             <Plus size={14} /> Add row
-          </button>
+          </button>}
           <div className={styles.popWrap}>
             <button
               className={`btn ${styles.tool}`}
@@ -1149,16 +1152,16 @@ export default function DataModal({ table, engine, connectionId, database, multi
                 </div>
                 <div className={styles.popList}>
                   {[
-                    ['CSV', exportCSV, 'Comma-separated, for spreadsheets'],
-                    ['JSON', exportJSON, 'One array of row objects'],
-                    ['Excel', exportExcel, `Opens in Excel / LibreOffice (first ${XLS_MAX.toLocaleString()} rows)`],
-                    ['XML', exportXML, 'One element per row, nulls marked xsi:nil'],
-                    ['Parquet', exportParquet, 'Columnar — DuckDB, Spark, pandas'],
-                    ['HTML', exportHtml, 'A standalone table, for mailing or a ticket'],
-                    ['SQL', exportInsertSql, 'INSERT statements, quoted for this engine'],
-                  ].map(([label, fn, hint]) => (
+                    ['csv', 'CSV', exportCSV, 'Comma-separated, for spreadsheets'],
+                    ['json', 'JSON', exportJSON, 'One array of row objects'],
+                    ['excel', 'Excel', exportExcel, `Opens in Excel / LibreOffice (first ${XLS_MAX.toLocaleString()} rows)`],
+                    ['xml', 'XML', exportXML, 'One element per row, nulls marked xsi:nil'],
+                    ['parquet', 'Parquet', exportParquet, 'Columnar — DuckDB, Spark, pandas'],
+                    ['html', 'HTML', exportHtml, 'A standalone table, for mailing or a ticket'],
+                    ['sql', 'SQL', exportInsertSql, 'INSERT statements, quoted for this engine'],
+                  ].map(([id, label, fn, hint]) => (
                     <button
-                      key={label}
+                      key={id}
                       className={styles.popApply}
                       onClick={() => { setShowExport(false); fn(); }}
                       title={hint}
@@ -1170,9 +1173,9 @@ export default function DataModal({ table, engine, connectionId, database, multi
               </div>
             )}
           </div>
-          <button className={`btn ${styles.tool}`} onClick={() => setShowImport(true)} title="Import rows from CSV/JSON into this table">
+          {!fixedRows && <button className={`btn ${styles.tool}`} onClick={() => setShowImport(true)} title="Import rows from CSV/JSON into this table">
             <Upload size={13} /> Import
-          </button>
+          </button>}
           <button className={`btn ${styles.tool}`} onClick={() => setShowTransfer(true)} title="Copy this table's rows to another database">
             <ArrowRightLeft size={13} /> Transfer
           </button>
@@ -1287,14 +1290,14 @@ export default function DataModal({ table, engine, connectionId, database, multi
           {/* Entry point for the wider scopes. The bulk bar's own "Set column"
               needs a selection to exist; "every row matching the filter" is the
               case where there is deliberately nothing selected. */}
-          <button
+          {!fixedRows && <button
             className={`btn ${styles.tool}`}
             onClick={() => setBulkSet({ col: allColumns[0]?.name || '', value: '', scope: selected.size ? 'selected' : 'filtered' })}
             disabled={!!bulkSet}
             title="Set one column across the selected rows, every loaded row, or every row matching the filter"
           >
             <Pencil size={13} /> Set column
-          </button>
+          </button>}
           {canEdit && (
             <button className={`btn ${styles.tool}`} onClick={() => setShowMock(true)} title="Generate mock/test data into this table">
               <Wand2 size={13} /> Generate

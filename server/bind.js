@@ -18,13 +18,28 @@
 export function makeBinder(kind) {
   const params = [];
   const bind = (value) => {
+    // A parameter has a type, and text cannot go into a binary column even when it is NULL.
+    if (kind === 'mssql' && value == null) return 'NULL';
     const i = params.length;
     params.push(value);
     switch (kind) {
+      case 'questdb':
       case 'postgres': return `$${i + 1}`;
       case 'mssql':    return `@p${i}`;
-      default:         return '?'; // mysql, sqlite, oracle
+      default:         return '?'; // mysql, sqlite, oracle, the warehouses
     }
   };
   return { params, bind };
 }
+
+/**
+ * Engines whose LIMIT is written into the statement. MySQL 8 refuses a bound
+ * number there, Snowflake's documentation asks for constants, and QuestDB's takes
+ * a range. (Limit and offset are always checked integers.)
+ */
+export const LITERAL_LIMIT = new Set(['questdb', 'mysql', 'snowflake', 'bigquery', 'databricks']);
+
+/** One page of a SELECT. QuestDB has no OFFSET: its LIMIT takes a range of rows. */
+export const pageClause = (kind, limit, offset) => (kind === 'questdb'
+  ? `LIMIT ${offset},${offset + limit}`
+  : `LIMIT ${limit} OFFSET ${offset}`);

@@ -8,7 +8,7 @@ import { confirmProduction } from '../utils/environment';
 import { useSchema } from '../contexts/SchemaContext';
 import { buildRelationalSchema, isSystemSchema, allTables } from '../utils/relationalModel';
 import { diffTableToDDL, createTableDDL, splitStatements } from '../utils/ddlGenerate';
-import { ENGINE_BY_TYPE, ENGINE_LABELS, CATALOG_BY_TYPE } from '../utils/engines';
+import { ENGINE_BY_TYPE, ENGINE_LABELS, CATALOG_BY_TYPE, NOT_SQL } from '../utils/engines';
 import { isUpdatable } from '../utils/updatableView.js';
 import Diagnostics from './Diagnostics';
 import { LiveInfoView, LiveCommandsView } from './LiveDbTabs';
@@ -53,7 +53,15 @@ const TYPES_BY_WIRE = {
   tds: ['nvarchar(255)', 'nvarchar(max)', 'int', 'bigint', 'smallint', 'bit', 'decimal(12,2)',
     'date', 'datetime2', 'uniqueidentifier', 'float', 'varbinary(max)'],
   file: ['TEXT', 'INTEGER', 'REAL', 'BLOB', 'NUMERIC'],
+  questdb: ['TIMESTAMP', 'TIMESTAMP_NS', 'SYMBOL', 'VARCHAR', 'DOUBLE', 'FLOAT', 'LONG', 'INT', 'SHORT', 'BYTE',
+    'BOOLEAN', 'DATE', 'CHAR', 'UUID', 'IPv4', 'LONG256', 'DECIMAL(18,3)', 'BINARY', 'DOUBLE[]'],
   oracle: ['VARCHAR2(255)', 'NUMBER', 'NUMBER(12,2)', 'DATE', 'TIMESTAMP', 'CLOB', 'BLOB', 'CHAR(1)'],
+};
+
+/** What a time-series table says about itself, in the order it is read. */
+const TIME_LABELS = {
+  kind: 'Kind', timeColumn: 'Time column', tags: 'Tags', partition: 'One partition per', chunks: 'Chunks',
+  dedupKeys: 'Duplicates replaced by', compression: 'Compressed', retention: 'Kept for', refresh: 'Refreshed', source: 'Computed from',
 };
 
 /** DROP COLUMN / DROP TABLE / DROP CONSTRAINT — flagged red and named in the confirm. */
@@ -239,6 +247,9 @@ export default function LiveTableEditor() {
   // in the catalogue has its own name and the same kind, and matching names
   // here has already caused a real bug.
   const engineKind = CATALOG_BY_TYPE[connType]?.kind || '';
+  // Its columns come from the data, or change in a language this tab does not write.
+  const noDdl = NOT_SQL.has(engineKind);
+  const locked = isView || noDdl;
 
   // Every table in the model, system schemas included: a view's base table can
   // sit outside the schemas the picker shows, and failing to find it would read
@@ -309,10 +320,10 @@ export default function LiveTableEditor() {
     label: e.label,
     schema: e.table?.schema || defaultSchema,
     isNew: !!e.isNew,
-    isView: !!e.table && e.table.kind !== 'table',
+    isView: noDdl || (!!e.table && e.table.kind !== 'table'),
     draft: edits[e.id] || (e.table ? toDraft(e.table) : null),
     original: e.table || null,
-  })).filter((t) => t.draft), [entries, edits, defaultSchema]);
+  })).filter((t) => t.draft), [entries, edits, defaultSchema, noDdl]);
 
   const patchEdits = useCallback((fn) => setEditState((prev) => {
     const base = prev?.key === connKey ? prev.map : {};
@@ -372,7 +383,8 @@ export default function LiveTableEditor() {
         isNew: true,
         name: 'new_table',
         schema: defaultSchema,
-        columns: [{ name: 'id', type: typeOptions[0] || 'integer', nullable: false, default: '', isPk: true, dropped: false }],
+        // A QuestDB table starts with its time; a key of the time alone would let one row replace another.
+        columns: [{ name: engineKind === 'questdb' ? 'timestamp' : 'id', type: typeOptions[0] || 'integer', nullable: false, default: '', isPk: engineKind !== 'questdb', dropped: false }],
       },
     }));
     setSelState({ key: connKey, id });
@@ -386,7 +398,7 @@ export default function LiveTableEditor() {
 
   // ── DDL ───────────────────────────────────────────────────────────────────
   const ddl = useMemo(() => {
-    if (!draft || isView) return [];
+    if (!draft || locked) return [];
     const cols = draft.columns.filter((c) => !c.dropped);
     // Every statement is schema-qualified when we know the schema: the picker
     // lists tables from every schema, and an unqualified ALTER/DROP would be
@@ -405,10 +417,10 @@ export default function LiveTableEditor() {
     const before = {
       schema: originalTable.schema,
       name: originalTable.name,
-      columns: originalTable.columns.map((c) => ({ name: c.name, type: colType(c), nullable: c.nullable !== false })),
+      columns: originalTable.columns.map((c) => ({ ...c, type: colType(c), nullable: c.nullable !== false })),
     };
     return diffTableToDDL(before, { name: draft.name, columns: cols }, dialect);
-  }, [draft, originalTable, dialect, isNewDraft, isView, defaultSchema]);
+  }, [draft, originalTable, dialect, isNewDraft, locked, defaultSchema]);
 
   const statements = useMemo(() => splitStatements(ddl.join('\n')), [ddl]);
   const destructive = useMemo(() => statements.filter(isDestructive), [statements]);
@@ -750,9 +762,11 @@ export default function LiveTableEditor() {
                   {totals.schemas.length > 4 && <span className={styles.footMore}>+{totals.schemas.length - 4}</span>}
                 </div>
               )}
-              <button type="button" className={styles.newBtn} onClick={newTable}>
-                <Plus size={13} /> New table
-              </button>
+              {!noDdl && (
+                <button type="button" className={styles.newBtn} onClick={newTable}>
+                  <Plus size={13} /> New table
+                </button>
+              )}
             </div>
           </aside>
 
@@ -765,7 +779,7 @@ export default function LiveTableEditor() {
                   <input
                     className={styles.tableName}
                     value={draft.name}
-                    disabled={isView}
+                    disabled={locked}
                     onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
                   />
                   {isView && (
@@ -779,7 +793,7 @@ export default function LiveTableEditor() {
                       <TableProperties size={13} /> Browse data
                     </button>
                   )}
-                  {!isView && <button type="button" className="btn btn-ghost" onClick={addColumn}><Plus size={13} /> Add column</button>}
+                  {!locked && <button type="button" className="btn btn-ghost" onClick={addColumn}><Plus size={13} /> Add column</button>}
                   {pending[selectedId] > 0 && (
                     <button type="button" className="btn btn-ghost" onClick={discardTable}><Undo2 size={13} /> Discard changes</button>
                   )}
@@ -789,13 +803,22 @@ export default function LiveTableEditor() {
                     grid that refuses an edit without saying why is the bug this
                     replaces, and a tooltip is just a quieter silence. */}
                 {viewEdit && (
-                  <div className={styles.notice}>
+                  <div className={`${styles.notice} ${styles.noticeInset}`}>
                     {viewEdit.updatable ? <CircleCheck size={12} /> : <Ban size={12} />}
                     {viewEdit.updatable
                       ? `Browse data can edit this view's rows. ${viewEdit.reason}`
                       : viewEdit.reason}
                   </div>
                 )}
+
+                {originalTable?.timeSeries && (
+                  <dl className={styles.timeFacts}>
+                    {Object.keys(TIME_LABELS).filter((k) => originalTable.timeSeries[k]?.toString()).map((k) => (
+                      <div key={k}><dt>{TIME_LABELS[k]}</dt><dd>{[originalTable.timeSeries[k]].flat().join(', ')}</dd></div>
+                    ))}
+                  </dl>
+                )}
+                {noDdl && <div className={`${styles.notice} ${styles.noticeInset}`}><Ban size={12} /> The columns come from the data. They cannot be changed here.</div>}
 
                 <datalist id="lte-types">
                   {typeOptions.map((t) => <option key={t} value={t} />)}
@@ -828,7 +851,7 @@ export default function LiveTableEditor() {
                               <input
                                 className={styles.cell}
                                 value={c.name}
-                                disabled={isView || c.dropped}
+                                disabled={locked || c.dropped}
                                 onChange={(e) => setCol(i, 'name', e.target.value)}
                               />
                             </td>
@@ -837,7 +860,7 @@ export default function LiveTableEditor() {
                                 className={`${styles.cell} ${styles.mono}`}
                                 list="lte-types"
                                 value={c.type}
-                                disabled={isView || c.dropped}
+                                disabled={locked || c.dropped}
                                 onChange={(e) => setCol(i, 'type', e.target.value)}
                               />
                             </td>
@@ -846,7 +869,7 @@ export default function LiveTableEditor() {
                                 type="checkbox"
                                 className={styles.check}
                                 checked={c.nullable !== false}
-                                disabled={isView || c.dropped}
+                                disabled={locked || c.dropped}
                                 title="Nullable"
                                 onChange={(e) => setCol(i, 'nullable', e.target.checked)}
                               />
@@ -859,7 +882,7 @@ export default function LiveTableEditor() {
                               <input
                                 className={`${styles.cell} ${styles.mono}`}
                                 value={c.default || ''}
-                                readOnly={isView || existing}
+                                readOnly={locked || existing}
                                 disabled={c.dropped}
                                 title={existing ? 'Change a DEFAULT with a dedicated migration' : 'DEFAULT for the new column'}
                                 onChange={(e) => setCol(i, 'default', e.target.value)}
@@ -870,7 +893,7 @@ export default function LiveTableEditor() {
                                 type="checkbox"
                                 className={styles.check}
                                 checked={!!c.isPk}
-                                disabled={isView || c.dropped || existing}
+                                disabled={locked || c.dropped || existing}
                                 title={existing ? 'Primary key — change it with a dedicated migration' : 'Primary key'}
                                 onChange={(e) => setCol(i, 'isPk', e.target.checked)}
                               />
@@ -879,7 +902,7 @@ export default function LiveTableEditor() {
                               {fk ? <span className={styles.fk}><KeyRound size={11} /> {fk}</span> : <span className={styles.dash}>—</span>}
                             </td>
                             <td className={styles.tdAct}>
-                              {!isView && (
+                              {!locked && (
                                 <button
                                   type="button"
                                   className={styles.dropBtn}
@@ -897,7 +920,7 @@ export default function LiveTableEditor() {
                   </table>
                 </div>
 
-                <div className={styles.ddlPane}>
+                {!noDdl && <div className={styles.ddlPane}>
                   <div className={styles.ddlHead}>
                     <span className={styles.ddlTitle}>DDL preview <span className={styles.dim}>({dialect})</span></span>
                     <button type="button" className="btn btn-ghost" onClick={copyDdl} disabled={!ddl.length}>
@@ -960,7 +983,7 @@ export default function LiveTableEditor() {
                       )}
                     </div>
                   )}
-                </div>
+                </div>}
               </>
             )}
           </section>

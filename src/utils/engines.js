@@ -7,7 +7,7 @@
 // compatibility hint; `fileBased` engines use a filepath instead of host/port.
 // Extension included: the server imports this graph under plain Node ESM,
 // which does not resolve extensionless paths the way Vite does.
-import { CATALOG, CATALOG_BY_TYPE, GROUP_ORDER, SUPPORT_NOTE } from './engineCatalog.js';
+import { CATALOG, CATALOG_BY_TYPE, GROUP_ORDER, SUPPORT_NOTE, NOT_SQL } from './engineCatalog.js';
 
 export const ENGINES = CATALOG.map((e) => ({
   type: e.type,
@@ -36,7 +36,7 @@ export const ENGINE_GROUPS = GROUP_ORDER.map((label) => ({
   types: CATALOG.filter((e) => e.group === label).map((e) => e.type),
 }));
 
-export { SUPPORT_NOTE, CATALOG_BY_TYPE };
+export { SUPPORT_NOTE, CATALOG_BY_TYPE, NOT_SQL };
 
 /** How many engines connect with no extra install — the honest headline number. */
 export const NATIVE_COUNT = CATALOG.filter((e) => e.support === 'native').length;
@@ -57,6 +57,7 @@ const CHIP_OVERRIDE = {
   'intersystems-cache': 'CACHE', 'fabric-lakehouse': 'FABRC', 'salesforce-datacloud': 'SFDC',
   'opendistro-es': 'ODES', 'spark-hive': 'SPARK', 'fujitsu-postgres': 'FEPG',
   documentdb: 'DOCDB', clickhouse: 'CLICK',
+  prometheus: 'PROM', victoriametrics: 'VM', opentsdb: 'OTSDB', influxdb: 'INFLX',
 };
 
 // A leading vendor word carries no information once the chip is five letters:

@@ -149,14 +149,16 @@ async function main() {
     rng: seeded(99), cellFor: (c, ctx) => (c.name === 'ref' ? refGen.generate(seeded(99 + ctx.index)) : cellFor(c, ctx)),
     nullFkPct: 0.25,
   });
-  const names1 = plan.tables.customers.rows.map((r) => r.name).join();
-  const names2 = plan2.tables.customers.rows.map((r) => r.name).join();
+  // Which customer an order got: the planner's own choice. The names above come
+  // from this script and are numbered, so they are the same for every seed.
+  const names1 = plan.tables.orders.rows.map((r) => r.customer_id).join();
+  const names2 = plan2.tables.orders.rows.map((r) => r.customer_id).join();
   // Was `names1 !== names2 || true`, which is constant: it printed PASS even
   // when both seeds produced identical data. A check that cannot fail is
   // worse than no check, because it reads as evidence.
   names1 !== names2
     ? ok('a different seed produces a different dataset')
-    : bad('seed independence', 'both seeds produced identical customer names');
+    : bad('seed independence', 'both seeds gave every order the same customer');
   // The important half: it is still valid. Insert customers and orders again.
   let ok2 = true;
   for (const name of ['customers', 'employees', 'orders', 'items']) {

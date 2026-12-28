@@ -18,10 +18,11 @@
  *   ON DUPLICATE KEY UPDATE           MySQL — fires on ANY unique index, which
  *                                     is NOT the same thing and is called out
  *                                     to the caller rather than glossed over
- *   MERGE                             SQL Server, Oracle — a different
- *                                     statement shape; not built here, and
- *                                     reported as unsupported instead of
- *                                     silently inserting duplicates
+ *   UPDATE, then INSERT if none       SQL Server — one pair per row, with the
+ *                                     key range locked in between
+ *   MERGE                             Oracle — a different statement shape; not
+ *                                     built here, and reported as unsupported
+ *                                     instead of silently inserting duplicates
  */
 
 import { makeBinder } from './bind.js';
@@ -40,7 +41,7 @@ function q(kind, name) {
 
 /** Can this engine do insert-or-update in one statement? */
 export function supportsUpsert(kind) {
-  return ['postgres', 'sqlite', 'duckdb', 'mysql'].includes(kind);
+  return ['postgres', 'sqlite', 'duckdb', 'mysql', 'mssql'].includes(kind);
 }
 
 /**
@@ -133,6 +134,50 @@ export function conflictTail(kind, { mode, keyColumns = [], columns = [] }) {
   return ` ON CONFLICT (${keys}) DO UPDATE SET ${sets}`;
 }
 
+/** SQL Server takes a value for its own numbering only between these two. */
+export const withNumbers = (from, sql) => `SET IDENTITY_INSERT ${from} ON; ${sql}; SET IDENTITY_INSERT ${from} OFF`;
+
+/**
+ * Rows for SQL Server. In one VALUES list a column has one type, taken from its
+ * numbers, and texts beside them are refused: a row of other types starts a new list.
+ * The rows already there are left (`skip`) or updated (`upsert`), a statement each.
+ */
+const typeName = (v) => (v == null ? null : typeof v === 'object' ? v.constructor.name : typeof v);
+export function buildMssqlInserts({ from, columns, rows, keyColumns, nullEmpty = false, put, mode, cap, numbered }) {
+  const setCols = mode === 'upsert' ? updatableColumns(columns, keyColumns) : [];
+  const at = new Map(columns.map((c, i) => [String(c).toLowerCase(), i]));
+  const perRow = mode === 'insert' ? columns.length : columns.length * 2 + keyColumns.length;
+  const size = Math.max(1, Math.floor(cap / perRow));
+  const out = [];
+  for (let i = 0; i < rows.length; i += size) {
+    const { params, bind } = makeBinder('mssql');
+    const batch = rows.slice(i, i + size);
+    let types = [], length = 0;
+    const list = `INSERT INTO ${from} (${columns.map((c) => q('mssql', c)).join(', ')}) VALUES `;
+    const sql = batch.map((row) => {
+      const value = (col) => {
+        const v = (Array.isArray(row) ? row[at.get(String(col).toLowerCase())] : row[col]) ?? null;
+        return nullEmpty && v === '' ? null : v;
+      };
+      const tuple = () => `(${columns.map((c) => put(c, value(c), bind)).join(', ')})`;
+      if (mode === 'insert') {
+        const own = columns.map((c) => typeName(value(c)));
+        const fits = length > 0 && length < 1000 && own.every((t, k) => !t || !types[k] || t === types[k]);
+        types = fits ? own.map((t, k) => t || types[k]) : own;
+        length = fits ? length + 1 : 1;
+        return `${fits ? ', ' : `;\n${list}`}${tuple()}`;
+      }
+      const where = () => keyColumns.map((c) => `${q('mssql', c)} = ${put(c, value(c), bind)}`).join(' AND ');
+      const there = mode === 'insert' ? '' : setCols.length
+        ? `UPDATE ${from} WITH (UPDLOCK, SERIALIZABLE) SET ${setCols.map((c) => `${q('mssql', c)} = ${put(c, value(c), bind)}`).join(', ')} WHERE ${where()}; IF @@ROWCOUNT = 0 `
+        : `IF NOT EXISTS (SELECT 1 FROM ${from} WITH (UPDLOCK, SERIALIZABLE) WHERE ${where()}) `;
+      return `;\n${there}${list}${tuple()}`;
+    }).join('').slice(2);
+    out.push({ sql: `SET XACT_ABORT ON; BEGIN TRANSACTION;\n${numbered ? withNumbers(from, sql) : sql};\nCOMMIT`, params, count: batch.length });
+  }
+  return out;
+}
+
 /**
  * Build UPDATE statements — one per row, because each row sets different values
  * for a different key.
@@ -142,7 +187,7 @@ export function conflictTail(kind, { mode, keyColumns = [], columns = [] }) {
  * exactly what the mode means.
  */
 export function buildUpdateStatements(kind, {
-  from, columns, rows, keyColumns, nullEmpty = false,
+  from, columns, rows, keyColumns, nullEmpty = false, put = (_col, v, bind) => bind(v),
 }) {
   const setCols = updatableColumns(columns, keyColumns);
   if (!setCols.length) throw new Error('Every imported column is a key column, so there is nothing to update.');
@@ -158,7 +203,7 @@ export function buildUpdateStatements(kind, {
 
   return rows.map((row) => {
     const { params, bind } = makeBinder(kind);
-    const sets = setCols.map((c) => `${q(kind, c)} = ${bind(valueOf(row, c))}`).join(', ');
+    const sets = setCols.map((c) => `${q(kind, c)} = ${put(c, valueOf(row, c), bind)}`).join(', ');
     // A NULL key would need IS NULL, and a NULL key identifies nothing useful
     // anyway, so such a row is refused rather than silently updating nothing.
     const where = keyColumns.map((c) => {
