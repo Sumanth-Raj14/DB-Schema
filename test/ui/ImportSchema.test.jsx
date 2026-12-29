@@ -52,6 +52,7 @@ describe('Import schema', () => {
     await act(async () => { fireEvent.click(button('Import')); });
     expect(api.introspectSchema).toHaveBeenCalledWith('1', 'shop');
     await waitFor(() => expect(ctx.activeModal).toBe(null));
+    expect([ctx.activeTab, ctx.editorLane]).toEqual(['diagram', 'plc']); // where the new tables are
     expect(imported('orders').map((r) => [r.key, r.pk, r.fk, r.desc])).toEqual([
       ['_id', true, '', 'Imported from Shop (objectid)'], ['buyer', false, 'buyers._id', 'Imported from Shop (objectid)'],
     ]);

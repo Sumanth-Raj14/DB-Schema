@@ -3,6 +3,7 @@ import { Pencil } from 'lucide-react';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './Diagram.module.css';
 import html2canvas from 'html2canvas';
+import { placeInColumns } from '../utils/erdArrange';
 
 /* ================================================================ */
 /*  Constants                                                        */
@@ -136,22 +137,8 @@ export default function Diagram() {
   const measurementIds = measurements.map((m) => m.id).join('|');
   useEffect(() => {
     setPositions((prev) => {
-      const newPos = { ...prev };
-      let changed = false;
-      let idx = 0;
-      measurements.forEach((m) => {
-        if (!newPos[m.id]) {
-          const fieldCount = (fieldsBySub[m.id] || []).length;
-          const boxH = HDR_H + SUB_H + Math.min(fieldCount, 40) * ROW_H + 30;
-          newPos[m.id] = {
-            x: GRID_START_X + (idx % GRID_COLS) * GRID_GAP_X,
-            y: GRID_START_Y + Math.floor(idx / GRID_COLS) * (boxH + GRID_GAP_Y),
-          };
-          changed = true;
-        }
-        idx++;
-      });
-      return changed ? newPos : prev;
+      const boxes = measurements.map((m) => ({ id: m.id, h: HDR_H + SUB_H + Math.min((fieldsBySub[m.id] || []).length, 40) * ROW_H + 30 }));
+      return placeInColumns(boxes, prev, { cols: GRID_COLS, x: GRID_START_X, y: GRID_START_Y, stepX: GRID_GAP_X, gapY: GRID_GAP_Y });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measurementIds]);
@@ -478,8 +465,8 @@ export default function Diagram() {
     const GAP_X = 360;
     const GAP_Y = 50;
 
-    byLevel.forEach((list, lvl) => {
-       if (!list) return;
+    // Links in a circle, or from a table to itself, leave empty levels between.
+    byLevel.filter(Boolean).forEach((list, lvl) => {
        let curY = START_Y;
        list.forEach(id => {
          newPos[id] = { x: START_X + (lvl * GAP_X), y: curY };

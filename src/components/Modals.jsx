@@ -30,7 +30,8 @@ export default function Modals() {
     config, setConfig,
     activeModal, setActiveModal,
     SWATCHES, toast,
-    addMeasurement, updateMeasurement, deleteMeasurement, duplicateMeasurement
+    addMeasurement, updateMeasurement, deleteMeasurement, duplicateMeasurement,
+    setActiveTab, setEditorLane,
   } = useSchema();
 
   const close = () => setActiveModal(null);
@@ -57,7 +58,7 @@ export default function Modals() {
       {activeModal === 'validator'        && <ValidatorModal {...shared} />}
       {activeModal === 'testdata'         && <TestDataModal {...shared} />}
       {activeModal === 'diff'             && <DiffModal {...shared} />}
-      {(activeModal === 'reveng' || activeModal === 'sqlImport') && <RevEngModal {...shared} />}
+      {(activeModal === 'reveng' || activeModal === 'sqlImport') && <RevEngModal {...shared} showDesigner={() => { setEditorLane('plc'); setActiveTab('diagram'); }} />}
       {activeModal === 'lp'              && <LineProtocolModal {...shared} />}
       {activeModal === 'newMeasurement'   && <MeasurementModal {...shared} mode="new" />}
       {activeModal === 'editMeasurement'  && <MeasurementModal {...shared} mode="edit" />}
@@ -472,7 +473,7 @@ const IMPORT_READER = {
   dbml: fromDBML, prisma: fromPrisma, jsonschema: fromJSONSchema, mermaid: fromMermaid, graphql: fromGraphQL, protobuf: fromProtobuf, avro: fromAvro, quickdbd: fromQuickDBD,
 };
 
-function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWATCHES, toast }) {
+function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWATCHES, toast, showDesigner }) {
   const [fmt, setFmt] = useState('conn');
   const [text, setText] = useState('');
   const [name, setName] = useState('documents');
@@ -514,6 +515,7 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
       ? `Imported ${next.added} column(s) from ${from}. ${next.already} already there, left as they are.`
       : `Imported ${next.tables} table(s) from ${from}, ${next.added} column(s)`, 'success');
     close();
+    showDesigner(); // the tables are there, not among those of the open database
   };
 
   const importText = () => {

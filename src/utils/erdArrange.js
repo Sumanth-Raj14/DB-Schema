@@ -212,3 +212,22 @@ export function createLayoutHistory(limit = 50) {
     get depth() { return past.length; },
   };
 }
+
+/**
+ * A place for every box that has none: below the last box of the shortest
+ * column. Boxes that have one stay. Returns `positions` itself if all have.
+ */
+export function placeInColumns(boxes, positions, { cols, x, y, stepX, gapY }) {
+  const missing = boxes.filter((b) => !positions[b.id]);
+  if (!missing.length) return positions;
+  const next = { ...positions };
+  const bottoms = Array.from({ length: cols }, (_, c) => Math.max(y - gapY, ...boxes
+    .filter((b) => positions[b.id] && Math.abs(positions[b.id].x - (x + c * stepX)) < stepX)
+    .map((b) => positions[b.id].y + b.h)));
+  for (const b of missing) {
+    const c = bottoms.indexOf(Math.min(...bottoms));
+    next[b.id] = { x: x + c * stepX, y: bottoms[c] + gapY };
+    bottoms[c] += gapY + b.h;
+  }
+  return next;
+}

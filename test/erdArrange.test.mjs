@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  alignNodes, distributeNodes, gridArrange, alignmentGuides, createLayoutHistory, ALIGN_MODES,
+  alignNodes, distributeNodes, gridArrange, alignmentGuides, createLayoutHistory, ALIGN_MODES, placeInColumns,
 } from '../src/utils/erdArrange.js';
 
 const P = {
@@ -149,4 +149,21 @@ test('layout history is bounded', () => {
   const h = createLayoutHistory(5);
   for (let i = 0; i < 20; i++) h.push({ i });
   assert.equal(h.depth, 5);
+});
+
+test('new boxes go below what is there, whatever the heights, and nothing placed moves', () => {
+  const grid = { cols: 3, x: 60, y: 80, stepX: 340, gapY: 50 };
+  const heights = { a: 200, b: 900, c: 400, d: 150, e: 150, f: 700, g: 100 };
+  const boxes = Object.entries(heights).map(([id, h]) => ({ id, h }));
+  const before = placeInColumns(boxes.slice(0, 4), {}, grid);
+  assert.deepEqual([before.a, before.b, before.c], [{ x: 60, y: 80 }, { x: 400, y: 80 }, { x: 740, y: 80 }]);
+  assert.deepEqual(before.d, { x: 60, y: 330 }, 'below the shortest column');
+  const after = placeInColumns(boxes, before, grid);
+  for (const id of 'abcd') assert.equal(after[id], before[id]);
+  for (const p of boxes) for (const q of boxes) {
+    if (p.id >= q.id || after[p.id].x !== after[q.id].x) continue;
+    const [up, low] = after[p.id].y < after[q.id].y ? [p, q] : [q, p];
+    assert.ok(after[up.id].y + up.h < after[low.id].y, `${up.id} runs into ${low.id}`);
+  }
+  assert.equal(placeInColumns(boxes, after, grid), after, 'nothing to place, nothing changed');
 });
