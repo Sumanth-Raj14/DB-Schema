@@ -1123,6 +1123,8 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // nodes collapse to filled "map" cards (see the node render below). Above the
   // threshold the full DataGrip-style cards return. Keeps 100+ tables browsable.
   const showDetail = zoom >= DETAIL_ZOOM;
+  // Dashes and colour fades on hundreds of curves cost ten times what moving a table does.
+  const calm = !showDetail && edgeGeom.length > MANY_EDGES;
 
   // ── ERD image export ──────────────────────────────────────────────────────
   const fileBase = `${model.database || 'schema'}_${schemaName}`.replace(/[^\w.-]+/g, '_');
@@ -1677,7 +1679,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         <div ref={canvasRef} className={styles.canvas} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, width: bounds.w, height: bounds.h }}>
           {/* Lines stay visible however far the diagram is zoomed out. Many of them
               together are a tangle: thinner and fainter, until a table picks out its own. */}
-          <svg className={styles.edges} width={bounds.w} height={bounds.h}
+          <svg className={`${styles.edges} ${calm ? styles.edgesCalm : ''}`} width={bounds.w} height={bounds.h}
             style={{ '--edge-w': Math.max(1.5, (edgeGeom.length > MANY_EDGES ? 0.7 : 1.1) / zoom).toFixed(1), '--edge-mix': edgeGeom.length > MANY_EDGES ? '38%' : undefined }}>
             {/* Schema clusters: a labelled box behind each schema's tables, so
                 a cross-schema diagram reads as "these belong to public, those to
@@ -1829,7 +1831,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         })()}
 
         <Minimap bounds={bounds} positions={positionsEff} pan={pan} zoom={zoom} vpSize={vpSize} onJump={jumpTo} />
-        <Legend />
+        <Legend dashes={!calm} />
       </div>
 
       {/* Right-click menu. The diagram was click-and-drag only, so every
@@ -2161,14 +2163,14 @@ function LegendLine({ className }) {
   );
 }
 
-function Legend() {
+function Legend({ dashes }) {
   return (
     <div className={styles.legend}>
       <span><KeyRound size={11} className={styles.iconPk} /> PK</span>
       <span><Link2 size={11} className={styles.iconFk} /> FK</span>
       <span><Hash size={11} className={styles.iconUq} /> Unique</span>
       <span className={styles.legendDot}>• not null</span>
-      <span className={styles.legendDot}><LegendLine className={styles.edgeDash} /> optional</span>
+      {dashes && <span className={styles.legendDot}><LegendLine className={styles.edgeDash} /> optional</span>}
       <span className={styles.legendDot}><LegendLine className={styles.edgeDots} /> virtual</span>
     </div>
   );

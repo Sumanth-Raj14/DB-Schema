@@ -132,9 +132,19 @@ async function main() {
     await sleep(300);
   });
 
+  // Dashes and fades on hundreds of curves made dragging a table stutter: 13 frames a second instead of 130.
+  const dashes = () => page.evaluate(() => { const all = [...document.querySelectorAll('[class*="_edgeDash_"]')].filter((p) => p.closest('[class*="_edges_"]')); return [all.length, all.filter((p) => getComputedStyle(p).strokeDasharray !== 'none').length, getComputedStyle(document.querySelector('[class*="_edge_"]')).transitionDuration]; });
+  await check('zoomed out over many tables the lines are plain, close up they are dashed', async () => {
+    const [lines, dashed, fade] = await dashes();
+    assert.ok(lines > 40, `${lines} optional lines in view`);
+    assert.deepEqual([dashed, fade], [0, '0s']);
+  });
+
   await check('every line of the diagram ends at the row of its column', async () => {
     await press('1:1');
     await sleep(700);
+    const [lines, dashed] = await dashes();
+    assert.ok(lines > 0 && dashed === lines, `${dashed} of ${lines} optional lines are dashed close up`);
     const ends = await page.evaluate(() => [...document.querySelectorAll('[class*="_edge_"]')].flatMap((g) => {
       const m = /^(.+)\.(\S+) → (.+)\.(\S+)$/.exec(g.querySelector('title')?.textContent || '');
       const line = g.querySelector('path');

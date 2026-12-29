@@ -162,6 +162,9 @@
 }
 .edgeDash { stroke-dasharray: calc(var(--edge-w, 1.5) * 4) calc(var(--edge-w, 1.5) * 3.4); }
 .edgeDots { stroke-dasharray: calc(var(--edge-w, 1.5) * 2) calc(var(--edge-w, 1.5) * 3.4); }
+/* Zoomed out over many lines: solid, and lit up at once. */
+.edgesCalm .edge { transition: none; }
+.edgesCalm .edge:not(.edgeHot) .edgeDash { stroke-dasharray: none; }
 .edgeHollow { fill: var(--bg-main); }
 .edgeSolid { fill: currentColor; }
 .edgeText { fill: currentColor; stroke: none; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
