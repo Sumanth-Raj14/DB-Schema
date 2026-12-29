@@ -30,7 +30,7 @@ const NOT_SQL_FORMS = {
 };
 
 /** Engines whose translations were run on a real server and compared. */
-const RAN = new Set(['postgresql', 'mysql', 'mssql', 'sqlite', 'duckdb', 'mongodb', 'elasticsearch', 'opensearch', 'neo4j', 'influxdb', 'cassandra', 'prometheus', 'victoriametrics', 'redis', 'graphite']);
+const RAN = new Set(['postgresql', 'mysql', 'mssql', 'sqlite', 'duckdb', 'mongodb', 'elasticsearch', 'opensearch', 'neo4j', 'influxdb', 'cassandra', 'prometheus', 'victoriametrics', 'redis', 'graphite', 'opentsdb']);
 
 /**
  * @returns {{dialect?: string, form?: string, type?: string, language?: string, ran: boolean} | undefined}
