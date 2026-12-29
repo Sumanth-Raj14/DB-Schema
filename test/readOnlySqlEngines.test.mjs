@@ -119,6 +119,24 @@ test("Oracle q-quoting is refused: neither reading knows where q'[ … ]' ends",
   assert.equal(ok("SELECT q'[it's]' FROM dual", 'oracle'), false);
   assert.equal(ok("SELECT nq'{x}' FROM dual"), false);
   assert.equal(ok("SELECT * FROM t WHERE seq = 'a'", 'oracle'), true, 'a name ending in q is not q-quoting');
+  for (const kind of ['oracle', 'postgres', 'mysql', undefined]) {
+    assert.equal(ok("SELECT q'[a]' || 'b' FROM dual", kind), false);
+    assert.equal(ok("SELECT 'Q', Nq'!a!' FROM dual", kind), false, 'one after a harmless text');
+    assert.equal(ok("SELECT 'a\\', q'[b]' FROM dual", kind), false, 'one after a text the readings disagree on');
+  }
+});
+
+test('TRUNCATE() cuts off decimals; TRUNCATE empties a table', () => {
+  for (const sql of ['SELECT TRUNCATE(speed, 0) FROM t', 'SELECT truncate (a / b, 2) AS x FROM t']) assert.equal(ok(sql, 'mysql'), true, sql);
+  for (const sql of ['TRUNCATE TABLE t', 'TRUNCATE t', 'SELECT 1 TRUNCATE TABLE t', 'WITH a AS (SELECT 1) TRUNCATE t', 'TRUNCATE(t)']) for (const kind of ['mysql', 'mssql', 'postgres', undefined]) assert.equal(ok(sql, kind), false, sql);
+});
+
+test('a text that ends in q is not q-quoting', () => {
+  for (const kind of ['oracle', 'postgres', 'duckdb', 'mysql', undefined]) {
+    assert.equal(ok("SELECT to_char(d, 'YYYY-\"Q\"Q') FROM t", kind), true, String(kind));
+    assert.equal(ok("SELECT 'Q', 'FAQ q' FROM t -- q'", kind), true, String(kind));
+  }
+  assert.equal(ok("SELECT 'Q'; DROP TABLE t"), false);
 });
 
 /* ── the server's driver layer checks with the connection's own engine ──── */

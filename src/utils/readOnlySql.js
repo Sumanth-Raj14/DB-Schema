@@ -37,7 +37,8 @@ const READ_VERBS = new Set(['SELECT', 'WITH', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLA
  * string function, and MySQL's REPLACE INTO runs on an engine with a native
  * read-only session anyway.
  */
-const EMBEDDED_WRITES = /\b(INSERT|UPDATE|DELETE|MERGE|UPSERT|TRUNCATE|DROP|ALTER|CREATE|GRANT|REVOKE|COPY|CALL|EXEC|EXECUTE|INTO)\b/i;
+// TRUNCATE( is MySQL's rounding function: the statement names a table, which no engine puts in brackets.
+const EMBEDDED_WRITES = /\b(INSERT|UPDATE|DELETE|MERGE|UPSERT|TRUNCATE(?!\s*\()|DROP|ALTER|CREATE|GRANT|REVOKE|COPY|CALL|EXEC|EXECUTE|INTO)\b/i;
 
 /**
  * Functions that change something even when called from a SELECT: sequence
@@ -94,9 +95,12 @@ const UNREADABLE = [
   [/\/\*M?!/, 'MySQL executable comments (/*! … */) cannot be checked here while the server is read-only.'],
   // U&"\0073etval" is setval: unicode escapes hide a name from the list above.
   [/\bU&["']/i, 'Unicode-escaped text (U&"…") cannot be checked here while the server is read-only.'],
-  // Oracle's q'[ … ]' ends at its own delimiter, which neither reading knows.
-  [/\b[nN]?[qQ]'/, "Oracle q-quoted text (q'[…]') cannot be checked here while the server is read-only."],
 ];
+// Oracle's q'[ … ]' ends at its own delimiter, which neither reading knows. But
+// 'YYYY-"Q"Q' only ends in a q. Up to the first q'[ the engine reads the text as
+// one of the two readings does, so it is one where either has the q as code.
+const Q_QUOTE = /\b[nN]?[qQ]'/g;
+const qQuoted = (src, readings) => [...src.matchAll(Q_QUOTE)].some((m) => readings.some((masked) => /[nNqQ]/.test(masked[m.index])));
 
 const AMBIGUOUS = 'This text reads differently depending on whether the engine treats a backslash inside quotes as an escape, '
   + 'brackets as quoted names, # as a comment, or nests block comments — so it cannot be checked safely while the server is read-only. '
@@ -291,10 +295,13 @@ export function readOnlyStatement(sql, { kind } = {}) {
   for (const [pattern, reason] of UNREADABLE) {
     if (pattern.test(src)) return { ok: false, reason };
   }
+  const strict = maskLiteralsStrict(src, lexingFor(kind));
+  if (qQuoted(src, [maskLiterals(src), strict.masked])) {
+    return { ok: false, reason: "Oracle q-quoted text (q'[…]') cannot be checked here while the server is read-only." };
+  }
   if (openUnderStandardReading(src)) {
     return { ok: false, reason: 'A quote, identifier or comment is never closed, so where the statement ends cannot be checked while the server is read-only.' };
   }
-  const strict = maskLiteralsStrict(src, lexingFor(kind));
   if (strict.unterminated) {
     return { ok: false, reason: `A quote, [bracket] or comment is never closed under one reading of this text. ${AMBIGUOUS}` };
   }
