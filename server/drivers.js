@@ -296,7 +296,12 @@ async function mysqlConfig(conn, timeout) {
 }
 
 async function mysqlConnect(conn, timeout = 10000) {
-  return mysqlConnectPrefer(await lazyLoadMysql(), await mysqlConfig(conn, timeout), allowsPlaintextFallback(conn));
+  const c = await mysqlConnectPrefer(await lazyLoadMysql(), await mysqlConfig(conn, timeout), allowsPlaintextFallback(conn));
+  // mysql2 asks for utf8mb4_unicode_ci whatever the database sorts by, and then text made
+  // by a query (JSON_TABLE, CAST … AS CHAR) cannot be compared with a column: "Illegal mix
+  // of collations". The database's own order, as the mysql client has it.
+  try { await c.query("SET collation_connection = IF(@@character_set_database = 'utf8mb4', @@collation_database, @@collation_connection)"); } catch { /* a server that only speaks the protocol */ }
+  return c;
 }
 
 /**

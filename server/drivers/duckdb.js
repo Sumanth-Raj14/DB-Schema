@@ -3,12 +3,12 @@
 // Like SQLite it is a file (or :memory:), so there is no host/port; unlike
 // SQLite it speaks a PostgreSQL-flavoured dialect and has a real catalog.
 //
-// One process may only hold ONE instance per database file, so instances come
-// from DuckDB's own instance cache — opening the same file twice otherwise
-// fails with "Could not set lock on file". Connections are cheap and are
-// opened and closed per call.
+// One process may only hold ONE instance per database file, so queries that run
+// at the same time share it — opening the same file twice fails with "Could not
+// set lock on file". Connections are cheap and are opened and closed per call.
 
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 let api = null;
 async function lazyLoadDuckdb() {
@@ -21,17 +21,42 @@ export function duckdbFile(conn) {
   return String(conn.filepath || conn.database || '').trim() || ':memory:';
 }
 
+// Files in use, with how many connections each has. The library's own cache lets
+// go of a file when its memory happens to be cleaned up; a query that opened it at
+// that moment failed with "already attached".
+const inUse = new Map();
+
 async function open(conn) {
   const { DuckDBInstance } = await lazyLoadDuckdb();
   const file = duckdbFile(conn);
-  // fromCache keeps one instance per path for this process — see the file lock note.
-  const instance = await DuckDBInstance.fromCache(file);
-  return instance.connect();
+  if (file === ':memory:') return (await DuckDBInstance.create(file)).connect();
+  const key = resolve(file);
+  let held = inUse.get(key);
+  if (!held) { held = { users: 0, instance: DuckDBInstance.create(file) }; inUse.set(key, held); }
+  held.users++;
+  try {
+    held.db = await held.instance;
+    const c = await held.db.connect();
+    lets.set(c, () => release(key, held));
+    return c;
+  } catch (err) {
+    release(key, held);
+    throw err;
+  }
+}
+/** What to do when a connection closes. */
+const lets = new WeakMap();
+function release(key, held) {
+  if (--held.users) return;
+  // Closed before anything else can run, so the next query finds the file free.
+  inUse.delete(key);
+  held.db?.closeSync();
 }
 
 async function close(c) {
   if (!c) return;
   try { c.closeSync(); } catch { /* already gone */ }
+  lets.get(c)?.();
 }
 
 /**
