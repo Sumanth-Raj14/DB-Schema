@@ -372,8 +372,9 @@ const CHECKS = {
     await metrics(t, c, M, ['time', 'site', 'value'], [2.5, 1.5, 0.5]);
     const page = await c.rows(M, { schema: 'metrics', filters: [{ col: 'site', op: '=', value: 'a' }] });
     t.ok('grid filters by a tag', page.rows?.length === 2 && page.rows.every((r) => r.site === 'a'), page);
-    const sum = await c.query(`start=1h-ago&m=sum:1h-avg:${M}{site=a}`);
-    t.ok('runs an aggregation', sum.rows?.length >= 1 && sum.rows.some((r) => r.value === 2 || r.value === 1.5), sum);
+    // Not by the hour: just after a full hour the samples would be in two of them.
+    const sum = await c.query(`start=1h-ago&m=sum:0all-avg:${M}{site=a}`);
+    t.ok('runs an aggregation', sum.rows?.length === 1 && sum.rows[0].value === 1.5, sum);
   },
 };
 
