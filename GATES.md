@@ -617,13 +617,19 @@ has been put right since; one of the two for Prometheus was only the comparison
 rounding a last decimal. Redis, Graphite and OpenTSDB had no such exam. Without
 the column types it is worse: 41 of the 60 queries to MongoDB, and 50 to 52 of
 the 58 from it, were right without a warning, and 2 or 3 of the 58 wrong without
-one. InfluxQL written for InfluxDB 3 is the exception to the rule: 7 of 114 gave
-other rows there, as version 3 answers some of it differently. A note says so.
+one. InfluxDB 3 is the exception to the rule, as it reads some InfluxQL in another
+way: 22 of 153 queries from it and 54 of 168 into it gave other rows or an error,
+14 and 5 of them with nothing but the note that comes with every InfluxQL query.
+It takes SQL itself, so there PostgreSQL is the language to choose.
 
 Between two engines without SQL, and with fewer columns known (L23), the first
 runs found nine mistakes of the translator without a warning, all put right
 since. Queries nobody had seen were not tried there, so expect the two steps,
-into SQL and out of it, to add up their errors.
+into SQL and out of it, to add up their errors. And not every pair is of use. No
+translation with the right rows was seen from Prometheus, Graphite or OpenTSDB to
+InfluxDB, Cassandra or Redis, from Graphite or OpenTSDB to Elasticsearch or
+Neo4j, from Redis to InfluxDB or any of the three metric databases, or from
+Graphite to OpenTSDB: nearly all of it is refused, or comes with a warning.
 
 - [x] L12: PostgreSQL, MySQL, SQL Server, SQLite and DuckDB queries give the same rows in MongoDB, are refused by name, or carry a warning
   CHECK: npx cross-env WAY=to MIN=780 QUIET=1 node scripts/verify-translate-other.mjs mongodb
@@ -681,7 +687,7 @@ addresses, PROMETHEUS_BIN_DIR and VICTORIA_BIN programs that are started for it.
 - [x] L23: Between any two of MongoDB, Elasticsearch, Neo4j, InfluxDB, Cassandra, Redis and Prometheus, and with no column known or those the app finds, no known query gives other rows without a warning
   CHECK: npx cross-env MIN=6000 node scripts/verify-translate-pairs.mjs
   EXPECT: /5[6-9] pairs[\s\S]*^PAIRS OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=e8fd91598f317543004819e74066fbca76ed6a93e03adcb2b2212148184e931e; exit=0; EXPECT=matched; output-sha256=af37dd4afadc1fc341150e9b7bb6b5edadae1a36706381129ab69f5c9515db07; output-bytes=14938; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=e8fd91598f317543004819e74066fbca76ed6a93e03adcb2b2212148184e931e; exit=0; EXPECT=matched; output-sha256=22662994f3ac3d3354baf5c757cad7498324fb7e7f858858fd922dee6a7ac8c1; output-bytes=14937; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L21: A text of 90,000 characters, or nested 30,000 deep, is translated or refused in seconds, whatever language it is in
   CHECK: node --test test/translateLong.test.mjs
