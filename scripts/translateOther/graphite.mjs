@@ -27,7 +27,8 @@ export async function start({ sleep }) {
   const conn = { type: 'graphite', host: url.hostname, port: Number(url.port) || 80 };
   const lines = Object.entries(ROWS).flatMap(([t, rows]) => rows.map(([time, v]) => `${t} ${v} ${Date.parse(`${time.replace(' ', 'T')}Z`) / 1000}\n`)).join('');
   await new Promise((done, fail) => { const s = connect(Number(carbon.port), carbon.hostname).on('error', fail); s.end(lines, done); });
-  for (const [t, rows] of Object.entries(ROWS)) for (let i = 0; ; i++) { const r = await executeQuery(conn, `target=${t}&${span}`); if (r.rows?.length === rows.length) break; if (i > 120) throw new Error(`${t} has ${r.rows?.length ?? r.error} of ${rows.length} samples`); await sleep(500); }
+  // Graphite keeps an answer for a minute, the empty one as well.
+  for (const [t, rows] of Object.entries(ROWS)) for (let i = 0; ; i++) { const r = await executeQuery(conn, `target=${t}&${span}&noCache=1`); if (r.rows?.length === rows.length) break; if (i > 240) throw new Error(`${t} has ${r.rows?.length ?? r.error} of ${rows.length} samples`); await sleep(500); }
   return [conn];
 }
 export const flat = ({ series: _, ...row }) => row;

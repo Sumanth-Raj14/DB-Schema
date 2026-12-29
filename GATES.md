@@ -618,12 +618,17 @@ rounding a last decimal. Redis, Graphite and OpenTSDB had no such exam. Without
 the column types it is worse: 41 of the 60 queries to MongoDB, and 50 to 52 of
 the 58 from it, were right without a warning, and 2 or 3 of the 58 wrong without
 one. InfluxQL written for InfluxDB 3 is the exception to the rule: 7 of 114 gave
-other rows without a warning there, as version 3 answers some of it differently.
+other rows there, as version 3 answers some of it differently. A note says so.
+
+Between two engines without SQL, and with fewer columns known (L23), the first
+runs found nine mistakes of the translator without a warning, all put right
+since. Queries nobody had seen were not tried there, so expect the two steps,
+into SQL and out of it, to add up their errors.
 
 - [x] L12: PostgreSQL, MySQL, SQL Server, SQLite and DuckDB queries give the same rows in MongoDB, are refused by name, or carry a warning
   CHECK: npx cross-env WAY=to MIN=780 QUIET=1 node scripts/verify-translate-other.mjs mongodb
   EXPECT: /mssql to mongodb[\s\S]*^OTHER OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=ae9d1e642a7bba317326c7f96c5c48e7b2ed1d8e73ac6ee6ed826e3b7f020629; exit=0; EXPECT=matched; output-sha256=91ea86b79bc38c12723ff1d4d072c976cd62cd009bff94a9a967e8521d6c520e; output-bytes=1230; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ae9d1e642a7bba317326c7f96c5c48e7b2ed1d8e73ac6ee6ed826e3b7f020629; exit=0; EXPECT=matched; output-sha256=30688bd16cb66f11a73afde0411be52a5ac9823cb57a5685f4e7ad81d229f1a4; output-bytes=1302; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L13: MongoDB queries give the same rows in those five databases, are refused by name, or carry a warning
   CHECK: npx cross-env WAY=from MIN=740 QUIET=1 node scripts/verify-translate-other.mjs mongodb
@@ -646,7 +651,7 @@ addresses, PROMETHEUS_BIN_DIR and VICTORIA_BIN programs that are started for it.
 - [x] L16: SQL to InfluxDB (InfluxQL, on InfluxDB 1.8) and back gives the same rows, is refused by name, or carries a warning
   CHECK: npx cross-env MIN=820 QUIET=1 node scripts/verify-translate-other.mjs influxdb
   EXPECT: /postgresql to influxdb[\s\S]*influxdb to mssql[\s\S]*^OTHER OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=92c431493640049af52d011920ebfdbb9abe01198ef49d2160036b3a346877ae; exit=0; EXPECT=matched; output-sha256=b5ca8f3ce1ee5595895df6327589b0615226d58781a1e09c25e6c6d1ff3a64b6; output-bytes=2226; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=92c431493640049af52d011920ebfdbb9abe01198ef49d2160036b3a346877ae; exit=0; EXPECT=matched; output-sha256=16ec13666a790ba79e29650ce4d18801493734fd9b86c990028d34608c4ce655; output-bytes=2154; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L17: SQL to Cassandra and back gives the same rows, is refused by name, or carries a warning
   CHECK: npx cross-env MIN=535 QUIET=1 node scripts/verify-translate-other.mjs cassandra
@@ -656,12 +661,12 @@ addresses, PROMETHEUS_BIN_DIR and VICTORIA_BIN programs that are started for it.
 - [x] L18: SQL to Prometheus and back gives the same rows, is refused by name, or carries a warning
   CHECK: npx cross-env MIN=585 QUIET=1 node scripts/verify-translate-other.mjs prometheus
   EXPECT: /postgresql to prometheus[\s\S]*prometheus to mssql[\s\S]*^OTHER OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=8e2db94641438cd13b38367cd0e64e6621f7375c2323faf6dbe96dd5c6b4c626; exit=0; EXPECT=matched; output-sha256=08fccf08bf3e25b66400050876346cf57d02094053169643af8c4bf83de4a302; output-bytes=1326; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=8e2db94641438cd13b38367cd0e64e6621f7375c2323faf6dbe96dd5c6b4c626; exit=0; EXPECT=matched; output-sha256=c825440f5698a87226fc354158eecebe49e6b7c6b8d32d35eb3814154d2a12ec; output-bytes=1326; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L19: SQL to VictoriaMetrics and back gives the same rows, is refused by name, or carries a warning
   CHECK: npx cross-env MIN=560 QUIET=1 node scripts/verify-translate-other.mjs victoriametrics
   EXPECT: /postgresql to victoriametrics[\s\S]*victoriametrics to mssql[\s\S]*^OTHER OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=ba7c10f61957621cc889ec4fe6c8cc98fc1c379bc7461a2037323d8b6078157f; exit=0; EXPECT=matched; output-sha256=97f618244b5bc42cf0493e66ecf7605eb778430489f31fa5cb29dc6cbed22b20; output-bytes=1358; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ba7c10f61957621cc889ec4fe6c8cc98fc1c379bc7461a2037323d8b6078157f; exit=0; EXPECT=matched; output-sha256=96e05e0fb2dd64b3b0f7c8629fe933332d0fe38eaa0178727921669dde31cb75; output-bytes=1356; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L20: SQL to Redis and back gives the same rows, is refused by name, or carries a warning
   CHECK: npx cross-env MIN=180 QUIET=1 node scripts/verify-translate-other.mjs redis
@@ -673,10 +678,15 @@ addresses, PROMETHEUS_BIN_DIR and VICTORIA_BIN programs that are started for it.
   EXPECT: CI LIVE OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=34de39631af0672074357958acd659ac1860c905ffac5d75150ca8942041ff0e; exit=0; EXPECT=matched; output-sha256=8edabe25b487532a1a58883b1ebc9cd2a1fe21505e7bf3d3b86ec0df76d4f9ea; output-bytes=5082; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
+- [x] L23: Between any two of MongoDB, Elasticsearch, Neo4j, InfluxDB, Cassandra, Redis and Prometheus, and with no column known or those the app finds, no known query gives other rows without a warning
+  CHECK: npx cross-env MIN=6000 node scripts/verify-translate-pairs.mjs
+  EXPECT: /5[6-9] pairs[\s\S]*^PAIRS OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=e8fd91598f317543004819e74066fbca76ed6a93e03adcb2b2212148184e931e; exit=0; EXPECT=matched; output-sha256=af37dd4afadc1fc341150e9b7bb6b5edadae1a36706381129ab69f5c9515db07; output-bytes=14938; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
 - [x] L21: A text of 90,000 characters, or nested 30,000 deep, is translated or refused in seconds, whatever language it is in
   CHECK: node --test test/translateLong.test.mjs
   EXPECT: /^\W*pass 1\s[\s\S]*^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=6fc52e1116e951d8efcbff299d778117f40f4c1f6c07a947ba728e7ea7bfb45b; exit=0; EXPECT=matched; output-sha256=a8b1ae9c02dfe9b18a9c44e5de4fc072ce66a9e7c0c8ba5a0b203832cb0a0067; output-bytes=213; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=6fc52e1116e951d8efcbff299d778117f40f4c1f6c07a947ba728e7ea7bfb45b; exit=0; EXPECT=matched; output-sha256=a8042dd6c885c4a05f9337ab8dd824a29dfbfbfd2ca582aecc7345b530d4609f; output-bytes=213; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Only on a Mac
 
