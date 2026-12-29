@@ -245,7 +245,8 @@ function judge(maskedStatements) {
   const masked = maskedStatements[0].trim();
   // MariaDB's EXPLAIN ANALYZE is ANALYZE SELECT …: it runs that read and times it.
   // ANALYZE TABLE writes statistics, and stays refused.
-  const verb = (masked.replace(/^ANALYZE\s+(?=(?:SELECT|WITH)\b)/i, '').match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
+  // A query may stand in brackets: (SELECT …) UNION ALL (SELECT …).
+  const verb = (masked.replace(/^[(\s]+/, '').replace(/^ANALYZE\s+(?=(?:SELECT|WITH)\b)/i, '').match(/^[A-Za-z]+/) || [''])[0].toUpperCase();
   // PRAGMA is not a read verb in general, but the named diagnostics are reads
   // and refusing them meant "check this database for corruption" needed the
   // server put into write mode, which is the opposite of what it should need.

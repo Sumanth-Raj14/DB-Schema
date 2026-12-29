@@ -17,6 +17,13 @@ const TSQL_BACKSLASH = [
   "SELECT 'C:\\Temp\\' AS dir",
 ];
 
+test('a query in brackets is judged by the word inside them', () => {
+  for (const kind of ['mssql', 'mysql', 'duckdb', undefined]) {
+    for (const sql of ['(SELECT 1) UNION ALL (SELECT 2)', ' ( (SELECT 1) )', '(WITH a AS (SELECT 1) SELECT * FROM a)']) assert.equal(ok(sql, kind), true, sql);
+    for (const sql of ['(DELETE FROM t)', '(SELECT 1); DELETE FROM t', '(SELECT 1) DELETE FROM t', '(WITH a AS (DELETE FROM t RETURNING *) SELECT * FROM a)', '(SELECT * INTO b FROM t)', '((', '(PRAGMA user_version = 3)', '(DROP TABLE t)']) assert.equal(ok(sql, kind), false, sql);
+  }
+});
+
 test('SQL Server and SQLite read backslash literals as the plain characters they are', () => {
   for (const sql of TSQL_BACKSLASH) {
     assert.equal(ok(sql, 'mssql'), true, sql);

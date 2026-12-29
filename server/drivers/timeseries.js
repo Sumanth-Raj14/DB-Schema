@@ -208,6 +208,8 @@ export function influxLanguage(text, major) {
   if (/^\s*INSERT\s/i.test(bare)) return 'line';
   if (/\|>|^\s*import\s+(?:\w+\s+)?""|^\s*(?:\w+\s*=\s*)?(?:from|buckets)\s*\(/m.test(bare)) return 'flux';
   if (major < 3) return 'influxql';
+  // Version 3 takes SQL too. A length of time without quotes and these functions are only in InfluxQL; a comment settles the rest.
+  if (/^\s*\/\*\s*InfluxQL\s*\*\//i.test(bare) || /\b\d+(?:ns|ms|[uµsmhdw])\b|\b(?:first|last|top|bottom|spread|percentile|integral|elapsed|(?:non_negative_)?(?:derivative|difference)|moving_average|cumulative_sum)\s*\(/i.test(bare)) return 'influxql';
   return /^\s*SHOW\s+(?:MEASUREMENTS|FIELD|TAG|SERIES|DATABASES|RETENTION)|\btime\s*\(|\bfill\s*\(|=~|!~|\bS(?:LIMIT|OFFSET)\b/i.test(bare) ? 'influxql' : 'sql';
 }
 

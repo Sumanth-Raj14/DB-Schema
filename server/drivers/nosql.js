@@ -699,7 +699,8 @@ const browseCassandra = (conn, req) => withCassandra(conn, async (client, { type
    closest thing to foreign keys — so unlike the others, Neo4j can actually
    populate the ERD with edges. */
 
-const cypherId = (n) => `\`${String(n).replace(/`/g, '``')}\``;
+// Neo4j reads \uXXXX inside a quoted name too, so a backslash is written that way itself.
+const cypherId = (n) => `\`${String(n).replace(/\\/g, '\\u005c').replace(/`/g, '``')}\``;
 
 async function withNeo(conn, fn, { readOnly = true } = {}) {
   const neo4j = await load('neo4j');

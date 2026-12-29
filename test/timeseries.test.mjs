@@ -36,6 +36,7 @@ test('T6 the language of an InfluxDB text is recognised', () => {
   const cases = [
     ['SELECT * FROM cpu', 1, 'influxql'], ['SELECT * FROM cpu', 3, 'sql'], ['SHOW MEASUREMENTS', 3, 'influxql'],
     ['SELECT mean(v) FROM cpu GROUP BY time(1m)', 3, 'influxql'], ['SHOW TABLES', 3, 'sql'],
+    ['SELECT v FROM cpu WHERE time > now() - 1h', 3, 'influxql'], ["SELECT v FROM cpu WHERE time > now() - INTERVAL '1h'", 3, 'sql'], ['/* InfluxQL */ SELECT max(v) FROM cpu', 3, 'influxql'], ['SELECT last(v) FROM cpu', 3, 'influxql'], ['SELECT first_value(v) OVER () FROM cpu1h', 3, 'sql'],
     ['from(bucket: "a") |> range(start: 0)', 2, 'flux'], ['import "math"\nmath.pi', 2, 'flux'], ['buckets()', 2, 'flux'],
     ['data = from(bucket: "a")\ndata |> count()', 2, 'flux'],
     ['INSERT cpu value=1', 1, 'line'], ["SELECT * FROM cpu WHERE note = 'a |> b'", 1, 'influxql'],
