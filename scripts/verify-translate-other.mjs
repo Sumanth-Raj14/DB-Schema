@@ -104,6 +104,8 @@ const show = (results, title, score) => {
   for (const [k, n] of Object.entries(score)) console.log(`  ${k.padEnd(26)}${n}`);
   right += score.right + score['right, with a warning'];
 };
+/** What is said with every query, by any of the languages on the way: it excuses nothing. */
+const always = (await Promise.all([engine, ...(process.env.VIA ?? '').split(','), ...(process.env.TO ?? '').split(',')].filter(Boolean).map((name) => import(`./translateOther/${name}.mjs`)))).map((m) => m.always).filter(Boolean);
 /** `judge(case)` gives { t: the translation, bad: what is wrong with its rows } or nothing when the case itself does not run. */
 async function compare(title, all, judge) {
   const score = { right: 0, 'right, with a warning': 0, refused: 0, 'wrong, with a warning': 0, 'other rows, with a hint': 0, 'WRONG WITHOUT A WARNING': 0 }, results = [];
@@ -113,7 +115,7 @@ async function compare(title, all, judge) {
       // Both sides look at their own clock, so a sample can leave the time range in between.
       let done = await judge(c); if (done?.bad && /now|ago|\[\d|CURRENT_TIMESTAMP/i.test(c.sql)) { await sleep(1500); done = await judge(c); }
       if (!done) { left++; return; }
-      const { t, bad } = done; if (other.always) for (const k of ['notes', 'hints']) t[k] = t[k].filter((h) => !other.always.test(h));
+      const { t, bad } = done; for (const k of ['notes', 'hints']) t[k] = t[k].filter((h) => !always.some((re) => re.test(h)));
       // A hint tells of other rows. It is no excuse for a query that does not even run.
       const verdict = !t.success ? 'refused' : bad ? (t.notes.length ? 'wrong, with a warning' : t.hints.length && /: other rows /.test(bad) ? 'other rows, with a hint' : 'WRONG WITHOUT A WARNING') : t.notes.length ? 'right, with a warning' : 'right';
       score[verdict]++;

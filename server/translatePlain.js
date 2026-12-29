@@ -72,7 +72,8 @@ export function plain(sql, given = {}, say = () => {}) {
     if (required) tables.get(at).filled.add(c);
   }
   // The writers take 08:00+02:00 for 06:00 UTC, which is right for a column with a time zone.
-  if (!(given.columns ?? []).some(([, type]) => /tz|with time zone|offset/i.test(type))) for (const [, at] of sql.matchAll(/'(\d{4}-\d\d-\d\d[ T]\d\d:[\d:.]+[+-](?!00)\d\d(?::?\d\d)?)'/g)) say(`The time zone in '${at}' counts here; in SQL a TIMESTAMP without time zone ignores it.`);
+  const times = (given.columns ?? []).filter(([, type]) => family(type) === 'timestamp');
+  if (!times.length || !times.every(([, type]) => /tz|with time zone|offset/i.test(type))) for (const [, at] of sql.matchAll(/'(\d{4}-\d\d-\d\d[ T]\d\d:[\d:.]+[+-](?!00)\d\d(?::?\d\d)?)'/g)) say(`The time zone in '${at}' counts here; in SQL a TIMESTAMP without time zone ignores it.`);
   const ctx = { tables, say, next: 0, ctes: new Map() };
   const k = kind(trees[0]);
   if (!['select', 'union', 'intersect', 'except', 'subquery', 'paren', 'values'].includes(k)) no(`${said(k)} (only queries that read are translated)`);

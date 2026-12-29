@@ -521,7 +521,7 @@ class Select {
 }
 
 /** InfluxDB 3 takes SQL too, so a query that could be either says which it is. */
-export const toInflux = (q, say) => { const made = write(new Select(q, say).build()); return { text: influxLanguage(made, 3) === 'influxql' ? made : `/* InfluxQL */ ${made}` }; };
+export const toInflux = (q, say) => { say.hint('This is what InfluxDB 1 and 2 answer. InfluxDB 3 reads some InfluxQL in another way; it takes SQL too.'); const made = write(new Select(q, say).build()); return { text: influxLanguage(made, 3) === 'influxql' ? made : `/* InfluxQL */ ${made}` }; };
 
 const plainly = (v) => v.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 /** LIKE's pattern as a regular expression. */

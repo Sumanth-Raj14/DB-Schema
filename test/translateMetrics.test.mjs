@@ -75,6 +75,7 @@ test('what is only true for some of the data is said', () => {
   const offset = "SELECT * FROM speed WHERE time > '2026-03-01T08:00:00+02:00'", target = (language, given) => translateAny(offset, pg, { language }, given).notes.join();
   for (const language of ['mongodb', 'elasticsearch', 'cypher', 'cql', 'influxql']) assert.match(target(language, { columns }), /time zone in '2026-03-01T08:00:00\+02:00' counts/);
   assert.doesNotMatch(target('mongodb', { columns: [['time', 'timestamp with time zone', 'speed']] }), /time zone in/);
+  assert.match(target('mongodb', { columns: [['time', 'timestamp without time zone', 'speed'], ['at', 'timestamp with time zone', 'faults']] }), /time zone in/, 'a column of another table does not decide');
 });
 
 test('Redis finds a row by its key and nothing else', () => {
