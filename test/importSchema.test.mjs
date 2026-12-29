@@ -123,3 +123,28 @@ test('an imported link is valid SQL and a line in the diagram text, in either fo
   assert.deepEqual(next.measurements.map((m) => m.id), ['b', 'a']); // b is created first
   assert.match(toMermaidERD(next.measurements, next.rows), /\bb\b \|\|--o\{ \ba\b/);
 });
+
+test('a table script from SQL Server Management Studio keeps its column types', () => {
+  const { tables: [t] } = parseSqlDump('CREATE TABLE [dbo].[Emp]([Id] [int] IDENTITY(1,1) NOT NULL, [Name] [nvarchar](50) NULL, [Pay] [decimal](10, 2) NULL, [Kind] [dbo].[EmpKind] NULL, CONSTRAINT [PK_Emp] PRIMARY KEY CLUSTERED ([Id] ASC)) ON [PRIMARY]\nGO');
+  assert.deepEqual(t.columns.map((c) => c.type.replace(/\s/g, '')), ['int', 'nvarchar(50)', 'decimal(10,2)', 'EmpKind']);
+  assert.deepEqual(t.primaryKey, ['Id']);
+});
+
+test('a whole SQL Server script: GO between the statements, keys added afterwards', () => {
+  const { tables } = parseSqlDump(`USE [Plant]
+GO
+SET ANSI_NULLS ON
+GO
+CREATE TABLE [dbo].[Dept]([Id] [int] NOT NULL)
+GO
+CREATE TABLE [dbo].[Emp]([Id] [int] NOT NULL, [DeptId] [int] NULL)
+CREATE TABLE [old].[Emp]([Id] [bigint] NOT NULL)
+GO
+ALTER TABLE [dbo].[Emp]  WITH CHECK ADD  CONSTRAINT [FK_Emp_Dept] FOREIGN KEY([DeptId])
+REFERENCES [dbo].[Dept] ([Id])
+GO
+ALTER TABLE [dbo].[Emp] CHECK CONSTRAINT [FK_Emp_Dept]
+GO`);
+  assert.deepEqual(tables.map((t) => `${t.schema}.${t.name} ${t.columns.map((c) => c.type)} ${t.foreignKeys.map((f) => f.refTable)}`), ['dbo.Dept int ', 'dbo.Emp int,int Dept', 'old.Emp bigint ']);
+  assert.equal(mergeImport(EMPTY, flattenRelational(buildRelationalSchema({ tables })), ['#111']).tables, 3);
+});

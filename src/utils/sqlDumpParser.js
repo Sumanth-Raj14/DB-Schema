@@ -320,6 +320,9 @@ function parseColumn(toks, table) {
 
   // Type: base word + optional (args) + continuation words (DOUBLE PRECISION …) + array [].
   let type = '', baseType = '';
+  // SQL Server writes its scripts as [Id] [int], or [Id] [dbo].[MyType].
+  while (toks[i]?.t === 'bracket' && toks[i].v[0] === '[' && toks[i + 1]?.v === '.') i += 2;
+  if (toks[i]?.t === 'bracket' && toks[i].v[0] === '[') toks[i] = { t: 'word', v: unquote(toks[i].v) };
   if (toks[i] && toks[i].t === 'word') {
     baseType = toks[i].v; type = toks[i].v; i++;
     let argsDone = false;
@@ -436,14 +439,21 @@ function parseCreateTable(stmt) {
 }
 
 // Apply `ALTER TABLE … ADD [CONSTRAINT …] FOREIGN KEY/PRIMARY KEY/UNIQUE/CHECK …`.
-function applyAlterTable(stmt, tables, byName) {
+/** Two schemas may each have a table of this name. */
+function findTable(tables, name, schema) {
+  const same = tables.filter((t) => t.name.toLowerCase() === name.toLowerCase());
+  return same.find((t) => (t.schema || '').toLowerCase() === (schema || '').toLowerCase()) ?? same.find((t) => !t.schema || !schema);
+}
+
+function applyAlterTable(stmt, tables) {
   const m = stmt.match(/^\s*alter\s+table\s+(?:only\s+)?(?:if\s+exists\s+)?/i);
   if (!m) return;
-  const { name, next } = parseQualifiedName(stmt, m[0].length);
+  const { name, schema, next } = parseQualifiedName(stmt, m[0].length);
   if (!name) return;
-  let table = byName.get(name.toLowerCase());
+  let table = findTable(tables, name, schema);
 
-  splitTopLevel(stmt.slice(next), ',').forEach((clause) => {
+  // SQL Server: ALTER TABLE t WITH CHECK ADD CONSTRAINT …
+  splitTopLevel(stmt.slice(next).replace(/^\s*with\s+(no)?check(?=\s+add\b)/i, ''), ',').forEach((clause) => {
     const toks = tokenize(clause);
     let i = 0;
     if (!(toks[i] && toks[i].t === 'word' && /^add$/i.test(toks[i].v))) return;   // only ADD clauses
@@ -453,8 +463,8 @@ function applyAlterTable(stmt, tables, byName) {
     const kw = toks[i] && toks[i].t === 'word' ? toks[i].v.toUpperCase() : null;
     if (kw !== 'FOREIGN' && kw !== 'PRIMARY' && kw !== 'UNIQUE' && kw !== 'CHECK') return;
     if (!table) {
-      table = { name, schema: null, columns: [], primaryKey: [], foreignKeys: [], uniques: [], checks: [] };
-      tables.push(table); byName.set(name.toLowerCase(), table);
+      table = { name, schema: schema || null, columns: [], primaryKey: [], foreignKeys: [], uniques: [], checks: [] };
+      tables.push(table);
     }
     parseTableConstraint(toks, i, kw, table, clause.trim());
     if (kw !== 'FOREIGN') finalizeTable(table);
@@ -469,17 +479,18 @@ function applyAlterTable(stmt, tables, byName) {
  * @returns {{ tables: Array }}
  */
 export function parseSqlDump(sql) {
-  const clean = stripComments(String(sql || ''));
+  // GO (SQL Server) and / (Oracle) on a line of their own end a statement too,
+  // and SQL Server lets the semicolon between two of them go.
+  const clean = stripComments(String(sql || '')).replace(/^[ \t]*(GO([ \t]+\d+)?|\/)[ \t]*\r?$/gim, ';').replace(/^(?=[ \t]*(create|alter)[ \t]+(\w+[ \t]+){0,2}table\b)/gim, ';');
   const statements = splitTopLevel(clean, ';').map((s) => s.trim()).filter(Boolean);
 
   const tables = [];
-  const byName = new Map();
   for (const stmt of statements) {
     if (CREATE_HEAD.test(stmt)) {
       const t = parseCreateTable(stmt);
       if (t) {
         // Merge if a stub was created earlier by an ALTER; otherwise append.
-        const existing = byName.get(t.name.toLowerCase());
+        const existing = findTable(tables, t.name, t.schema);
         if (existing) {
           existing.columns = t.columns;
           existing.primaryKey = t.primaryKey.length ? t.primaryKey : existing.primaryKey;
@@ -490,11 +501,10 @@ export function parseSqlDump(sql) {
           finalizeTable(existing);
         } else {
           tables.push(t);
-          byName.set(t.name.toLowerCase(), t);
         }
       }
     } else if (/^\s*alter\s+table\b/i.test(stmt)) {
-      applyAlterTable(stmt, tables, byName);
+      applyAlterTable(stmt, tables);
     }
   }
   return { tables };
