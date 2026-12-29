@@ -132,6 +132,24 @@ async function main() {
     await sleep(300);
   });
 
+  await check('every line of the diagram ends at the row of its column', async () => {
+    await press('1:1');
+    await sleep(700);
+    const ends = await page.evaluate(() => [...document.querySelectorAll('[class*="_edge_"]')].flatMap((g) => {
+      const m = /^(.+)\.(\S+) → (.+)\.(\S+)$/.exec(g.querySelector('title')?.textContent || '');
+      const line = g.querySelector('path');
+      if (!m) return [];
+      return [[m[1], m[2], 0], [m[3], m[4], line.getTotalLength()]].flatMap(([table, column, along]) => {
+        const row = document.querySelector(`[data-table="${table}"][data-col="${column}"]`)?.getBoundingClientRect();
+        if (!row) return [];
+        const end = line.getPointAtLength(along).matrixTransform(line.getScreenCTM());
+        return [{ table, column, dx: Math.min(Math.abs(end.x - row.left), Math.abs(end.x - row.right)), dy: Math.abs(end.y - (row.top + row.bottom) / 2) }];
+      });
+    }));
+    assert.ok(ends.length > 10, `only ${ends.length} line ends in view`);
+    assert.deepEqual(ends.filter((e) => e.dx > 2 || e.dy > 2), []);
+  });
+
   await check('coming back to the tab, it is as it was, with what changed meanwhile', async () => {
     await press('1:1');
     await sleep(200);

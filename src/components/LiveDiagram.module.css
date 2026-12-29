@@ -147,27 +147,30 @@
   pointer-events: none;
   color: var(--text-dim);
 }
-.edge { color: var(--accent-blue); transition: opacity .15s var(--ease); }
-.edgeLine {
+/* A line and its two markers are one thing: same colour, weight and strength.
+   Fainter is a mix with the background, not opacity: a layer per line made every
+   step of a drag a third slower. */
+.edge {
+  --edge-c: var(--accent-blue);
+  color: color-mix(in srgb, var(--edge-c) 82%, var(--bg-main));
   fill: none;
-  stroke: var(--accent-blue);
-  stroke-width: 1.6;
-  opacity: .7;
-  transition: opacity .15s var(--ease), stroke-width .1s var(--ease);
+  stroke: currentColor;
+  stroke-width: var(--edge-w, 1.5);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: color .15s var(--ease);
 }
-/* Wide transparent hit target so an edge can be hovered to emphasize it. */
-.edgeHit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
-.edgeDim { opacity: .1; }
-.edgeHot .edgeLine { opacity: 1; stroke-width: 2.2; }
-.edge:hover .edgeLine { opacity: 1; stroke-width: 2.2; }
-
-/* Virtual / logical FK: muted + dashed — signals "declared, not enforced". Uses
-   a neutral dim token (never a second filled accent); the crow's-foot markers
-   pick it up through currentColor on the parent .edge color. */
-.edgeVirtual { color: var(--text-dim); }
-.edgeVirtual .edgeLine { stroke: var(--text-dim); opacity: .55; }
-.edgeVirtual.edgeHot .edgeLine,
-.edgeVirtual:hover .edgeLine { opacity: .95; stroke-width: 2; }
+.edgeDash { stroke-dasharray: calc(var(--edge-w, 1.5) * 4) calc(var(--edge-w, 1.5) * 3.4); }
+.edgeDots { stroke-dasharray: calc(var(--edge-w, 1.5) * 2) calc(var(--edge-w, 1.5) * 3.4); }
+.edgeHollow { fill: var(--bg-main); }
+.edgeSolid { fill: currentColor; }
+.edgeText { fill: currentColor; stroke: none; font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
+/* Virtual / logical FK: muted + dashed, "declared, not enforced". */
+.edgeVirtual { --edge-c: var(--text-dim); }
+.edgeDim { color: color-mix(in srgb, var(--edge-c) 14%, var(--bg-main)); }
+.edgeHot, .edge:hover { color: var(--edge-c); stroke-width: calc(var(--edge-w, 1.5) * 1.4); }
+/* Wide transparent hit target so a thin line can be hovered. */
+.edgeHit { stroke: transparent; stroke-width: 12; pointer-events: stroke; }
 .edgeVirtual .edgeHit { cursor: pointer; }
 
 /* ── Table node ── */
@@ -190,7 +193,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 10px;
+  height: 31px; /* with the card's border and .nodeBody's padding: HEADER_H in erdLayout.js */
+  padding: 0 10px;
   background: linear-gradient(var(--bg-raised), var(--bg-surface));
   border-bottom: 1px solid var(--border-color);
   color: var(--accent-blue);
@@ -380,7 +384,6 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
-  backdrop-filter: blur(4px);
 }
 .miniNode { fill: var(--text-dim); opacity: .45; }
 .miniView { fill: color-mix(in srgb, var(--accent-primary) 12%, transparent); stroke: var(--accent-primary); stroke-width: 1.5; }
@@ -400,7 +403,6 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(4px);
 }
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .legendDot { color: var(--text-dim); }
@@ -720,7 +722,6 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
-  backdrop-filter: blur(4px);
   z-index: 9;
 }
 .colorSwatch {

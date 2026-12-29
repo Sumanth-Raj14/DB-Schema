@@ -23,28 +23,33 @@ export const NOTATION_IDS = NOTATIONS.map((n) => n.id);
  *
  * @param {object} spec
  *   - many: true when this end is the "many" side
- *   - optional: true when the relationship is nullable on this end
+ *   - optional: true when there may be none at this end, false when there must
+ *     be one, null when the database does not say (the child end: no foreign
+ *     key demands that a parent has children)
  *   - identifying: true when the FK is part of the child's primary key
  * @param {string} notation
  * @param {object} geo  { x, y, dx, dy } — the endpoint and the unit vector
  *                      pointing back along the line, so markers face outward.
+ *                      k scales the marker down where there is little room.
  * @returns {{ paths: string[], circles: object[], labels: object[] }}
  */
 export function endpointMarker(spec, notation, geo) {
   const { many = false, optional = false, identifying = false } = spec || {};
-  const { x, y, dx, dy } = geo;
+  const { x, y, dx, dy, k = 1 } = geo;
   // Perpendicular, for drawing bars across the line.
   const px = -dy;
   const py = dx;
 
   const out = { paths: [], circles: [], labels: [] };
-  const at = (d, off = 0) => ({ x: x + dx * d + px * off, y: y + dy * d + py * off });
+  const r = (v) => Math.round(v * 100) / 100;
+  const at = (d, off = 0) => ({ x: r(x + (dx * d + px * off) * k), y: r(y + (dy * d + py * off) * k) });
+  const bar = (d, half) => { const a = at(d, half), b = at(d, -half); out.paths.push(`M ${a.x} ${a.y} L ${b.x} ${b.y}`); };
 
   switch (notation) {
     case 'idef1x': {
       // A filled circle at the child (many) end; nothing at the parent end.
       // Optional relationships get a diamond at the parent instead.
-      if (many) out.circles.push({ ...at(6), r: 4.5, fill: true });
+      if (many) out.circles.push({ ...at(6), r: 4.5 * k, fill: true });
       else if (optional) {
         const a = at(0), b = at(7, 5), c = at(14), d = at(7, -5);
         out.paths.push(`M ${a.x} ${a.y} L ${b.x} ${b.y} L ${c.x} ${c.y} L ${d.x} ${d.y} Z`);
@@ -58,7 +63,7 @@ export function endpointMarker(spec, notation, geo) {
     case 'uml': {
       // No shape — UML writes the multiplicity as text next to the line.
       const p = at(12, -8);
-      out.labels.push({ x: p.x, y: p.y, text: many ? (optional ? '0..*' : '1..*') : (optional ? '0..1' : '1') });
+      out.labels.push({ x: p.x, y: p.y, text: many ? (optional === false ? '1..*' : optional ? '0..*' : '*') : (optional === false ? '1' : '0..1') });
       break;
     }
 
@@ -71,27 +76,15 @@ export function endpointMarker(spec, notation, geo) {
     case 'crowsfoot':
     default: {
       if (many) {
-        // Three prongs fanning back from the endpoint.
-        const tip = at(0);
-        const base = at(11);
-        const up = at(11, 5.5);
-        const dn = at(11, -5.5);
-        out.paths.push(`M ${tip.x} ${tip.y} L ${up.x} ${up.y}`);
-        out.paths.push(`M ${tip.x} ${tip.y} L ${dn.x} ${dn.y}`);
-        out.paths.push(`M ${tip.x} ${tip.y} L ${base.x} ${base.y}`);
-      } else {
-        // A bar across the line = exactly one.
-        const a = at(9, 5);
-        const b = at(9, -5);
-        out.paths.push(`M ${a.x} ${a.y} L ${b.x} ${b.y}`);
-      }
-      // A hollow circle further back = zero allowed.
-      if (optional) out.circles.push({ ...at(17), r: 4, fill: false });
-      else {
-        const a = at(16, 5);
-        const b = at(16, -5);
-        out.paths.push(`M ${a.x} ${a.y} L ${b.x} ${b.y}`);
-      }
+        // Three toes on the card, joined where the line arrives.
+        const heel = at(11);
+        for (const toe of [at(0, 6), at(0), at(0, -6)]) out.paths.push(`M ${heel.x} ${heel.y} L ${toe.x} ${toe.y}`);
+      } else bar(7, 5.5); // a bar across the line = at most one
+      // Further back: a hollow circle = may be none, a second bar = at least one.
+      // Left out where the marker is squeezed: two marks 3 px apart are a blot.
+      if (k < 0.7) break;
+      if (optional) out.circles.push({ ...at(many ? 15 : 14.5), r: 3.5 * k, fill: false });
+      else if (optional === false) bar(many ? 15 : 12, 5.5);
       break;
     }
   }

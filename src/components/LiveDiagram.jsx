@@ -1,10 +1,9 @@
 import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { KeyRound, Link2, Hash, Table2, Eye, ZoomIn, ZoomOut, Maximize2, Search, Wand2, Grid3x3, Lock, LockOpen, ChevronRight, ChevronDown, Download, Image as ImageIcon, Code, Plus, Trash2, ArrowRight, X, StickyNote, Layers, Undo2, Redo2, AlignLeft, AlignCenterHorizontal, AlignRight, AlignStartVertical, AlignCenterVertical, AlignEndVertical, LayoutGrid, Printer, GitCompare } from 'lucide-react';
-import html2canvas from 'html2canvas';
 import { computeRelationships, firstSchema } from '../utils/relationalModel';
 import { places } from '../utils/schemaCache';
 import { schemaToSQL } from '../utils/ddlGenerate';
-import { layoutSchema, edgePath, nodeId, visibleNodeIds, visibleColumns } from '../utils/erdLayout';
+import { layoutSchema, edgePath, rowOffset, nodeId, visibleNodeIds, visibleColumns, HEADER_H, ROW_H, MAX_VISIBLE_ROWS } from '../utils/erdLayout';
 import { layoutMultiSchema } from '../utils/multiSchemaLayout';
 import { alignNodes, distributeNodes, gridArrange, alignmentGuides, createLayoutHistory } from '../utils/erdArrange';
 import { NOTATIONS, endpointMarker, dashesNonIdentifying, notationHint } from '../utils/erdNotation';
@@ -104,32 +103,10 @@ function densestCenter(positions) {
   return n ? { x: sx / n, y: sy / n } : pts[0];
 }
 
-/** Which edge of `box` the anchor point sits on — fallback when edgePath omits
- *  sSide/tSide, so crow's-foot markers orient correctly regardless. */
-function sideOfAnchor(pt, box) {
-  const dl = Math.abs(pt.x - box.x), dr = Math.abs(pt.x - (box.x + box.w));
-  const dt = Math.abs(pt.y - box.y), db = Math.abs(pt.y - (box.y + box.h));
-  const m = Math.min(dl, dr, dt, db);
-  return m === dl ? 'left' : m === dr ? 'right' : m === dt ? 'top' : 'bottom';
-}
-
-/** Self-referential FK (e.g. manager_id → id): a small loop off the top-right
- *  corner, since a normal box-to-same-box connector degenerates to nothing. */
-function selfLoop(box) {
-  const L = 26;
-  const ex = box.x + box.w, ey = box.y + Math.min(box.h * 0.35, 40);
-  const tx = box.x + box.w - Math.min(box.w * 0.3, 64), ty = box.y;
-  const d = `M ${ex} ${ey} L ${ex + L} ${ey} L ${ex + L} ${ty - L} L ${tx} ${ty - L} L ${tx} ${ty}`;
-  return { d, s: { x: ex, y: ey }, t: { x: tx, y: ty }, sSide: 'right', tSide: 'top' };
-}
-
 /* ── ERD image export helpers ──────────────────────────────────────────────
-   The diagram exports to PNG (html2canvas over the live canvas) and to a clean,
-   self-contained SVG built here from the same node positions + edge geometry the
-   component renders — independent of DOM culling, so the whole diagram exports. */
-const SVG_HEADER_H = 34; // mirrors erdLayout's card header height
-const SVG_ROW_H = 22;    // mirrors erdLayout's per-column row height
-const SVG_MAX_ROWS = 18; // matches the on-screen "+N more columns" cutoff
+   The diagram exports as a clean, self-contained SVG built here from the same
+   node positions + edge geometry the component renders — independent of DOM
+   culling, so the whole diagram exports. The PNG is that SVG, rasterised. */
 const n1 = (v) => Math.round(v * 10) / 10; // 0.1px precision → compact path data
 const svgEsc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -159,24 +136,17 @@ function resolveErdPalette() {
   };
 }
 
-/** String crow's-foot marker mirroring the on-screen <crowFoot> component. */
-function crowFootSvg(pt, side, type, color) {
-  const OUT = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
-  const [ox, oy] = OUT[side] || [1, 0];
-  const px = -oy, py = ox;
-  if (type === 'one') {
-    const cx = pt.x + ox * 8, cy = pt.y + oy * 8, L = 8;
-    return `<line x1="${n1(cx - px * L)}" y1="${n1(cy - py * L)}" x2="${n1(cx + px * L)}" y2="${n1(cy + py * L)}" stroke="${color}" stroke-width="1.7"/>`;
-  }
-  const bx = pt.x + ox * 13, by = pt.y + oy * 13, spread = 8;
-  return `<g stroke="${color}" stroke-width="1.5" fill="none">` +
-    `<line x1="${n1(bx)}" y1="${n1(by)}" x2="${n1(pt.x)}" y2="${n1(pt.y)}"/>` +
-    `<line x1="${n1(bx)}" y1="${n1(by)}" x2="${n1(pt.x + px * spread)}" y2="${n1(pt.y + py * spread)}"/>` +
-    `<line x1="${n1(bx)}" y1="${n1(by)}" x2="${n1(pt.x - px * spread)}" y2="${n1(pt.y - py * spread)}"/></g>`;
+/** The two end markers of one line, in the notation on screen, as SVG text. */
+function markersSvg(g, notation, color, bg) {
+  return g.ends(notation).map((m) =>
+    m.paths.map((d) => `<path d="${d}" fill="${d.endsWith('Z') ? bg : 'none'}"/>`).join('') +
+    m.circles.map((c) => `<circle cx="${c.x}" cy="${c.y}" r="${c.r}" fill="${c.fill ? color : bg}"/>`).join('') +
+    m.labels.map((l) => `<text x="${l.x}" y="${l.y}" font-size="12" font-weight="600" fill="${color}" stroke="none" text-anchor="middle" dominant-baseline="middle">${svgEsc(l.text)}</text>`).join(''),
+  ).join('');
 }
 
 /** Serialize the current diagram (positions + edges) to a clean standalone SVG. */
-function buildErdSvg(tables, positions, edgeGeom, pal, colors = {}, notes = []) {
+function buildErdSvg(tables, positions, edgeGeom, pal, { colors = {}, notes = [], notation, displayMode }) {
   let minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
   for (const id in positions) {
     const p = positions[id];
@@ -188,18 +158,17 @@ function buildErdSvg(tables, positions, edgeGeom, pal, colors = {}, notes = []) 
     maxX = Math.max(maxX, nt.x + nt.w); maxY = Math.max(maxY, nt.y + nt.h);
   }
   if (!Number.isFinite(minX)) { minX = 0; minY = 0; maxX = 100; maxY = 100; }
-  const PAD = 40;
+  const PAD = 80; // a loop reaches this far beside its table
   const W = (maxX - minX) + PAD * 2;
   const H = (maxY - minY) + PAD * 2;
   const ox = PAD - minX, oy = PAD - minY; // shift content to a positive origin + margin
 
-  const edgeSvg = edgeGeom.map(({ e, d, s, t, sSide, tSide }) => {
+  const edgeSvg = edgeGeom.map((g) => {
     // Virtual (logical) FKs export muted + dashed, mirroring the on-screen style.
-    const stroke = e.virtual ? pal.dim : pal.blue;
-    const dash = e.virtual ? ' stroke-dasharray="5 5"' : e.optional ? ' stroke-dasharray="6 4"' : '';
-    return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="1.6" opacity="${e.virtual ? '0.6' : '0.75'}"${dash}/>` +
-      crowFootSvg(t, tSide, 'one', stroke) +
-      crowFootSvg(s, sSide, e.kind === 'one-to-one' ? 'one' : 'many', stroke);
+    const stroke = g.e.virtual ? pal.dim : pal.blue;
+    const dash = dashOf(g.e, notation);
+    return `<g fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` +
+      `<path d="${g.mid}"${dash ? ` stroke-dasharray="${dash}"` : ''}/><path d="${g.stubs}"/>${markersSvg(g, notation, stroke, pal.bg)}</g>`;
   }).join('\n');
 
   const nodeSvg = tables.map((tbl) => {
@@ -208,27 +177,28 @@ function buildErdSvg(tables, positions, edgeGeom, pal, colors = {}, notes = []) 
     if (!p) return '';
     const isView = tbl.kind !== 'table';
     const accent = pal.tints[colors[id]] || (isView ? pal.purple : pal.blue);
-    const cols = tbl.columns.slice(0, SVG_MAX_ROWS);
-    const hidden = tbl.columns.length - cols.length;
+    const all = visibleColumns(tbl, displayMode);
+    const cols = all.slice(0, MAX_VISIBLE_ROWS);
+    const hidden = all.length - cols.length;
     const rowsSvg = cols.map((c, i) => {
       const mark = c.isPk ? 'PK' : c.isFk ? 'FK' : c.isUnique ? 'UQ' : '';
       const markColor = c.isPk ? pal.orange : c.isFk ? pal.red : pal.purple;
-      const y = p.y + SVG_HEADER_H + i * SVG_ROW_H + SVG_ROW_H * 0.68;
+      const y = p.y + HEADER_H + i * ROW_H + ROW_H * 0.68;
       return (mark ? `<text x="${n1(p.x + 9)}" y="${n1(y)}" font-size="9" font-weight="700" fill="${markColor}">${mark}</text>` : '') +
         `<text x="${n1(p.x + 30)}" y="${n1(y)}" font-size="11.5" fill="${pal.text}">${svgEsc(c.name)}</text>` +
         `<text x="${n1(p.x + p.w - 9)}" y="${n1(y)}" font-size="10" fill="${pal.dim}" text-anchor="end">${svgEsc(c.type || '')}</text>`;
     }).join('');
     const moreSvg = hidden > 0
-      ? `<text x="${n1(p.x + 9)}" y="${n1(p.y + SVG_HEADER_H + cols.length * SVG_ROW_H + 13)}" font-size="10" font-style="italic" fill="${pal.dim}">+${hidden} more columns</text>`
+      ? `<text x="${n1(p.x + 9)}" y="${n1(p.y + HEADER_H + cols.length * ROW_H + 13)}" font-size="10" font-style="italic" fill="${pal.dim}">+${hidden} more columns</text>`
       : '';
     const hx = p.x, hy = p.y, hw = p.w;
-    const headerPath = `M ${n1(hx)} ${n1(hy + SVG_HEADER_H)} L ${n1(hx)} ${n1(hy + 8)} Q ${n1(hx)} ${n1(hy)} ${n1(hx + 8)} ${n1(hy)} ` +
-      `L ${n1(hx + hw - 8)} ${n1(hy)} Q ${n1(hx + hw)} ${n1(hy)} ${n1(hx + hw)} ${n1(hy + 8)} L ${n1(hx + hw)} ${n1(hy + SVG_HEADER_H)} Z`;
+    const headerPath = `M ${n1(hx)} ${n1(hy + HEADER_H)} L ${n1(hx)} ${n1(hy + 8)} Q ${n1(hx)} ${n1(hy)} ${n1(hx + 8)} ${n1(hy)} ` +
+      `L ${n1(hx + hw - 8)} ${n1(hy)} Q ${n1(hx + hw)} ${n1(hy)} ${n1(hx + hw)} ${n1(hy + 8)} L ${n1(hx + hw)} ${n1(hy + HEADER_H)} Z`;
     return `<g>
       <rect x="${n1(p.x)}" y="${n1(p.y)}" width="${n1(p.w)}" height="${n1(p.h)}" rx="8" fill="${pal.panel}" stroke="${pal.border}" stroke-width="1"/>
       <path d="${headerPath}" fill="${pal.raised}"/>
-      <rect x="${n1(p.x)}" y="${n1(p.y)}" width="4" height="${n1(SVG_HEADER_H)}" fill="${accent}"/>
-      <line x1="${n1(p.x)}" y1="${n1(p.y + SVG_HEADER_H)}" x2="${n1(p.x + p.w)}" y2="${n1(p.y + SVG_HEADER_H)}" stroke="${pal.border}" stroke-width="1"/>
+      <rect x="${n1(p.x)}" y="${n1(p.y)}" width="4" height="${n1(HEADER_H)}" fill="${accent}"/>
+      <line x1="${n1(p.x)}" y1="${n1(p.y + HEADER_H)}" x2="${n1(p.x + p.w)}" y2="${n1(p.y + HEADER_H)}" stroke="${pal.border}" stroke-width="1"/>
       <text x="${n1(p.x + 12)}" y="${n1(p.y + 22)}" font-size="12.5" font-weight="700" fill="${pal.text}">${svgEsc(tbl.name)}</text>
       <text x="${n1(p.x + p.w - 9)}" y="${n1(p.y + 21)}" font-size="8.5" font-weight="700" fill="${accent}" text-anchor="end">${isView ? 'VIEW' : 'TABLE'}</text>
       ${rowsSvg}
@@ -264,6 +234,26 @@ function buildErdSvg(tables, positions, edgeGeom, pal, colors = {}, notes = []) 
     ${noteSvg}
   </g>
 </svg>`;
+}
+
+/** The SVG as a PNG at twice its size, or less where a browser's canvas would refuse. */
+async function svgToPng(svg) {
+  const url = URL.createObjectURL(svg);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(2, 8000 / Math.max(img.width, img.height, 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
+    if (!png) throw new Error('the diagram is too big for one picture');
+    return png;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /** Trigger a client-side download of a Blob under `filename`. */
@@ -313,7 +303,6 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const [creating, setCreating] = useState(false); // "New table" (CREATE TABLE) modal
   const [relDrag, setRelDrag] = useState(null);  // { fromTable, fromColumn, from:{x,y}, mx, my } while drag-linking a new virtual FK
   const [exportOpen, setExportOpen] = useState(false); // Export Image dropdown
-  const [exporting, setExporting] = useState(false);   // full-diagram render pass for PNG capture
 
   const ns = model.schemas.find((s) => s.name === schemaName) || model.schemas[0];
   const tables = useMemo(() => (ns ? [...ns.tables, ...ns.views] : []), [ns]);
@@ -327,12 +316,15 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const activeViewRef = useRef(activeView); activeViewRef.current = activeView;
   const [editingNote, setEditingNote] = useState(null); // note id whose text is being edited
   const noteDragRef = useRef(null); // { id, ox, oy, sx, sy } while a note header drags
+  const dragRef = useRef(null);     // { items, name, sx, sy, moved } while tables drag
+  const [drops, setDrops] = useState(0); // counts finished drags: that is when positions are saved
+  const dragging = () => !!(dragRef.current || noteDragRef.current);
   const [viewsOpen, setViewsOpen] = useState(false); // Views dropdown
   const viewsRef = useRef(null);
 
   // Reload meta when the visible schema changes; persist on every mutation.
   useEffect(() => { setMeta(loadMeta(metaStoreKey)); setActiveView(null); }, [metaStoreKey]);
-  useEffect(() => { saveMeta(metaStoreKey, meta); }, [metaStoreKey, meta]);
+  useEffect(() => { if (!dragging()) saveMeta(metaStoreKey, meta); }, [metaStoreKey, meta, drops]);
 
   // Route a notes/colors mutation into the active view when one is selected,
   // else into the base store — edits made inside a view stay in that view.
@@ -463,7 +455,6 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const [overrides, setOverrides] = useState(() => loadPositions(layoutKey));
   const [gridSnap, setGridSnap] = useState(false);
   const [locked, setLocked] = useState(false);
-  const dragRef = useRef(null);
 
   // Layout undo. Dragging used to be destructive — there was no way back to an
   // arrangement you liked except rebuilding it by hand. The stack holds whole
@@ -487,7 +478,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // Reload saved positions when the visible schema changes.
   useEffect(() => { setOverrides(loadPositions(layoutKey)); }, [layoutKey]);
   // Persist whenever the user's manual positions change.
-  useEffect(() => { savePositions(layoutKey, overrides); }, [layoutKey, overrides]);
+  useEffect(() => { if (!dragging()) savePositions(layoutKey, overrides); }, [layoutKey, overrides, drops]);
 
   // Node-drag position writes go into the active view's overrides when a view is
   // selected (so views keep their own arrangement), else into the base store.
@@ -618,6 +609,18 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     return () => ro.disconnect();
   }, []);
 
+  // A jump of the view (zoom, fit, minimap) glides; a drag must stay under the
+  // pointer, so it never does.
+  const glideTimer = useRef(0);
+  const glide = useCallback((ms = 180) => {
+    const el = canvasRef.current;
+    if (!el) return;
+    clearTimeout(glideTimer.current);
+    el.style.transition = ms ? `transform ${ms}ms var(--ease)` : '';
+    if (ms) glideTimer.current = setTimeout(() => { el.style.transition = ''; }, ms + 40);
+  }, []);
+  useEffect(() => () => clearTimeout(glideTimer.current), []);
+
   // True fit-all (the "Fit" button). Reads the latest effective positions from a
   // ref so it works right after auto-arrange clears overrides. Never below a
   // readable floor: a 100+ table schema shouldn't frame at ~4% (a dot-cloud); if
@@ -630,9 +633,10 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     ps.forEach((p) => { w = Math.max(w, p.x + p.w); h = Math.max(h, p.y + p.h); });
     w += 80; h += 80;
     const z = Math.max(MIN_ZOOM, Math.min(vp.clientWidth / w, vp.clientHeight / h, 1.4) * 0.92);
+    glide(260);
     setZoom(z);
     setPan({ x: (vp.clientWidth - w * z) / 2, y: (vp.clientHeight - h * z) / 2 });
-  }, []);
+  }, [glide]);
 
   // Smart default framing: open at a readable zoom (~0.30) centered on the
   // densest cluster instead of fitting all 135 tables into an unreadable field.
@@ -702,9 +706,10 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     if (!p || !vpSize.w) return; // positions not ready yet — retry when positionsEff updates
     focusNonceRef.current = focusRequest.nonce; // mark handled: center exactly once
     setSelected(new Set([focusRequest.name]));
+    glide(260);
     setPan({ x: vpSize.w / 2 - (p.x + p.w / 2) * zoomRef.current, y: vpSize.h / 2 - (p.y + p.h / 2) * zoomRef.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zoom read via ref; centering gated by nonce, not pan/zoom
-  }, [focusRequest, positionsEff, vpSize.w, schemaName, schemaNames]);
+  }, [focusRequest, positionsEff, vpSize.w, schemaName, schemaNames, glide]);
 
   // Set an absolute zoom, keeping the viewport center fixed (used by the slider
   // and the 1:1 button so content stays put rather than scaling from top-left).
@@ -715,9 +720,10 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     const prev = zoomRef.current, p = panRef.current;
     const next = clamp(value, MIN_ZOOM, MAX_ZOOM);
     const scale = next / prev;
+    glide(120);
     setZoom(next);
     setPan({ x: cx - scale * (cx - p.x), y: cy - scale * (cy - p.y) });
-  }, []);
+  }, [glide]);
 
   // Zoom toward the viewport center by a relative factor (the ± buttons).
   const zoomBy = useCallback((factor) => {
@@ -727,16 +733,18 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     const prev = zoomRef.current, p = panRef.current;
     const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev * factor));
     const scale = next / prev;
+    glide();
     setZoom(next);
     setPan({ x: cx - scale * (cx - p.x), y: cy - scale * (cy - p.y) });
-  }, []);
+  }, [glide]);
 
   // Center the viewport on a world-space point (minimap click-to-jump).
   const jumpTo = useCallback((wx, wy) => {
     const vp = viewportRef.current;
     if (!vp) return;
+    glide(260);
     setPan({ x: vp.clientWidth / 2 - wx * zoom, y: vp.clientHeight / 2 - wy * zoom });
-  }, [zoom]);
+  }, [zoom, glide]);
 
   /* ---- the canvas is a drop target for tables dragged out of the tree ---- */
   const [dropActive, setDropActive] = useState(false);
@@ -815,6 +823,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const onWheel = useCallback((e) => {
     if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 50 && e.shiftKey === false) {
       // plain scroll → pan vertically/horizontally
+      glide(0);
       setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
       return;
     }
@@ -822,11 +831,15 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     const rect = viewportRef.current.getBoundingClientRect();
     const mx = e.clientX - rect.left, my = e.clientY - rect.top;
     const prev = zoomRef.current, p = panRef.current;
-    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev * (e.deltaY < 0 ? 1.12 : 0.89)));
+    // By how far the wheel turned, so a touchpad's many small steps add up to a
+    // smooth zoom instead of a full notch each. A pinch arrives as ctrl + tiny steps.
+    const dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1) * (e.ctrlKey && Math.abs(e.deltaY) < 50 ? 6 : 1);
+    const next = clamp(prev * clamp(Math.exp(-dy * 0.0012), 0.8, 1.25), MIN_ZOOM, MAX_ZOOM);
     const scale = next / prev;
+    glide(120);
     setZoom(next);
     setPan({ x: mx - scale * (mx - p.x), y: my - scale * (my - p.y) });
-  }, []);
+  }, [glide]);
 
   // Wheel listener must be non-passive to allow preventDefault on zoom.
   useEffect(() => {
@@ -908,6 +921,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       setLasso({ x0: x, y0: y, x1: x, y1: y });
       return;
     }
+    glide(0);
     panState.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
     setIsPanning(true);
     setSelected(new Set());
@@ -977,7 +991,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       }
       return;
     }
-    if (noteDragRef.current) { noteDragRef.current = null; return; }
+    if (noteDragRef.current) { noteDragRef.current = null; setDrops((n) => n + 1); return; }
     const d = dragRef.current;
     if (d) {
       setGuides([]);
@@ -986,6 +1000,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       if (!d.moved) { historyRef.current.undo(overridesEffRef.current); syncHist(); setSelected(new Set([d.name])); }
       else syncHist();
       dragRef.current = null;
+      setDrops((n) => n + 1);
       return;
     }
     if (lasso) {
@@ -1019,14 +1034,6 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     },
     [search]
   );
-  /** True when the query matched this column specifically — used to mark the row. */
-  const colMatches = useCallback(
-    (colName) => {
-      const q = search.trim().toLowerCase();
-      return !!q && String(colName).toLowerCase().includes(q);
-    },
-    [search]
-  );
   const matchCount = useMemo(
     () => (search.trim() ? shownTables.reduce((n, t) => n + (matches(t.name, t) ? 1 : 0), 0) : 0),
     [search, shownTables, matches]
@@ -1039,7 +1046,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     const view = { x: -pan.x / zoom, y: -pan.y / zoom, w: vpSize.w / zoom, h: vpSize.h / zoom };
     return visibleNodeIds(positionsEff, view);
   }, [positionsEff, pan, zoom, vpSize]);
-  const isVisible = (id, name) => exporting || !visibleIds || visibleIds.has(id) || selected.has(name);
+  const isVisible = (id, name) => !visibleIds || visibleIds.has(id) || selected.has(name);
 
   // Highlight: edges touching a hovered or selected node drive edge emphasis;
   // the hovered node + its FK-neighbors stay lit while the rest dim.
@@ -1067,75 +1074,71 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // memoizing here avoids recomputing every orthogonal path on those frequent
   // renders. Culling + hot/dim classes are applied cheaply in the render below.
   const edgeGeom = useMemo(() => {
-    const out = [];
-    for (const e of edges) {
+    const byId = new Map(shownTables.map((t) => [nodeId(t.schema, t.name), t]));
+    const sides = new Map(); // table → the sides its lines leave from
+    const route = (e, side) => {
       const fromId = nodeId(e.fromSchema, e.fromTable);
       const toId = nodeId(e.toSchema, e.toTable);
-      const from = positionsEff[fromId];
-      const to = positionsEff[toId];
-      if (!from || !to) continue;
-      const ep = fromId === toId ? selfLoop(from) : edgePath(from, to);
-      out.push({
-        e, fromId, toId, d: ep.d,
-        s: ep.s, t: ep.t,
-        sSide: ep.sSide || sideOfAnchor(ep.s, from),
-        tSide: ep.tSide || sideOfAnchor(ep.t, to),
+      const from = positionsEff[fromId], to = positionsEff[toId];
+      const ft = byId.get(fromId), tt = byId.get(toId);
+      if (!from || !to || !ft || !tt) return null;
+      const g = edgePath(from, to, {
+        sy: rowOffset(ft, e.fromColumns?.[0], displayMode), ty: rowOffset(tt, e.toColumns?.[0], displayMode), side,
       });
+      const pk = ft.primaryKey || [];
+      const many = e.kind !== 'one-to-one';
+      const dirOf = (at) => (at === 'right' ? 1 : -1);
+      return {
+        ...g, fromId, toId,
+        e: { ...e, identifying: !!e.fromColumns?.length && e.fromColumns.every((c) => pk.includes(c)) },
+        // The child end says nothing about how few there may be: no foreign key
+        // demands that a parent has children.
+        ends: (notation) => [
+          endpointMarker({ many: false, optional: !!e.optional }, notation, { ...g.t, dx: dirOf(g.tSide), dy: 0, k: g.k }),
+          endpointMarker({ many, optional: null }, notation, { ...g.s, dx: dirOf(g.sSide), dy: 0, k: g.k }),
+        ],
+      };
+    };
+    const own = (e) => e.fromTable === e.toTable && e.fromSchema === e.toSchema;
+    const out = new Map();
+    for (const e of edges) {
+      if (own(e)) continue;
+      const g = route(e);
+      if (!g) continue;
+      out.set(e.id, g);
+      for (const [id, at] of [[g.fromId, g.sSide], [g.toId, g.tSide]]) sides.set(id, (sides.get(id) || new Set()).add(at));
     }
-    return out;
-  }, [edges, positionsEff]);
+    // A table that refers to itself loops on the side its other lines leave free.
+    for (const e of edges) {
+      if (!own(e)) continue;
+      const used = sides.get(nodeId(e.fromSchema, e.fromTable));
+      const g = route(e, used?.has('right') && !used.has('left') ? 'left' : 'right');
+      if (g) out.set(e.id, g);
+    }
+    return edges.map((e) => out.get(e.id)).filter(Boolean);
+  }, [edges, positionsEff, shownTables, displayMode]);
 
   // Level-of-detail: at a low zoom the full column lists are unreadable noise, so
   // nodes collapse to filled "map" cards (see the node render below). Above the
   // threshold the full DataGrip-style cards return. Keeps 100+ tables browsable.
-  // During an image-export pass we force full-detail cards so the capture is rich.
-  const showDetail = zoom >= DETAIL_ZOOM || exporting;
+  const showDetail = zoom >= DETAIL_ZOOM;
 
   // ── ERD image export ──────────────────────────────────────────────────────
   const fileBase = `${model.database || 'schema'}_${schemaName}`.replace(/[^\w.-]+/g, '_');
 
-  // PNG via html2canvas. The `exporting` flag first re-renders the whole diagram
-  // at 1:1 (culling off, full-detail cards, transform neutralized) so the capture
-  // is complete regardless of the current pan/zoom, then restores the live view.
-  const exportPng = useCallback(async () => {
-    setExportOpen(false);
-    setExporting(true);
-    // Let React paint the full-diagram / identity-transform pass before capturing.
-    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-    await new Promise((res) => setTimeout(res, 60));
-    const el = canvasRef.current;
-    try {
-      if (!el) throw new Error('canvas not ready');
-      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-main').trim() || '#0d1117';
-      const w = el.offsetWidth || bounds.w, h = el.offsetHeight || bounds.h;
-      // Cap the raster so very large schemas don't blow past browser canvas limits.
-      const scale = Math.max(0.5, Math.min(2, 8000 / Math.max(w, h, 1)));
-      const canvas = await html2canvas(el, { backgroundColor: bg, scale, logging: false, useCORS: true });
-      canvas.toBlob((blob) => {
-        if (blob) downloadErdBlob(blob, `${fileBase}.png`);
-        toast && toast('Diagram exported as PNG', 'success');
-      }, 'image/png');
-    } catch (err) {
-      console.error('PNG export failed', err);
-      toast && toast('PNG export failed', 'error');
-    } finally {
-      setExporting(false);
-    }
-  }, [bounds.w, bounds.h, fileBase, toast]);
-
-  // SVG built directly from node positions + edge geometry — independent of DOM
-  // culling, so the whole diagram exports as a clean, self-contained vector file.
-  const exportSvg = useCallback(() => {
+  // Built from node positions + edge geometry, not from what is on screen, so the
+  // whole diagram exports whatever the current pan and zoom.
+  const exportAs = async (kind) => {
     setExportOpen(false);
     try {
-      const svg = buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), colorsShown, notesEff);
-      downloadErdBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${fileBase}.svg`);
-      toast && toast('Diagram exported as SVG', 'success');
+      const svg = new Blob([buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode })], { type: 'image/svg+xml;charset=utf-8' });
+      downloadErdBlob(kind === 'PNG' ? await svgToPng(svg) : svg, `${fileBase}.${kind.toLowerCase()}`);
+      toast && toast(kind === 'PNG' ? 'Diagram exported as PNG' : 'Diagram exported as SVG', 'success');
     } catch (err) {
-      console.error('SVG export failed', err);
-      toast && toast('SVG export failed', 'error');
+      console.error(`${kind} export failed`, err);
+      toast && toast(kind === 'PNG' ? 'PNG export failed' : 'SVG export failed', 'error');
     }
-  }, [shownTables, positionsEff, edgeGeom, colorsShown, notesEff, fileBase, toast]);
+  };
 
   /* ---- DDL from the diagram ----------------------------------------------
      The reverse direction already existed (edit a table, preview the migration).
@@ -1166,7 +1169,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
      vector PDF rather than a screenshot. */
   const printDiagram = useCallback(() => {
     try {
-      const svg = buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), colorsShown, notesEff);
+      const svg = buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode });
       const w = window.open('', '_blank');
       if (!w) { toast && toast('The print window was blocked — allow pop-ups for this site', 'error'); return; }
       w.document.write(`<!DOCTYPE html><html><head><title>${fileBase}</title><style>
@@ -1188,7 +1191,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       console.error('print failed', err);
       toast && toast('Could not build the printable diagram', 'error');
     }
-  }, [shownTables, positionsEff, edgeGeom, colorsShown, notesEff, fileBase, toast]);
+  }, [shownTables, positionsEff, edgeGeom, colorsShown, notesEff, notation, displayMode, fileBase, toast]);
 
   // Columns available for a given table name — feeds the popover's column pickers
   // straight from the tables the diagram already has.
@@ -1223,6 +1226,14 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       toast && toast((res && res.error) || 'Could not remove relationship', 'error');
     }
   }, [reloadVfks, toast]);
+
+  // What a card or a line can ask for. One object that never changes, so handing
+  // it down does not redraw them.
+  const act = useRef({});
+  act.current = {
+    hover, startNodeDrag, startRelDrag, edit: setEditing, unlink: deleteRelationship,
+    menu: (e, t) => { if (!selected.has(t.name)) setSelected(new Set([t.name])); setCtxMenu({ x: e.clientX, y: e.clientY, table: t }); },
+  };
 
   /* ---- sticky notes ---- */
   const addNote = useCallback(() => {
@@ -1627,17 +1638,16 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
           <button
             className={`${styles.tBtn} ${exportOpen ? styles.tBtnOn : ''}`}
             onClick={() => setExportOpen((o) => !o)}
-            disabled={exporting}
             title="Export the diagram as an image"
           >
-            <Download size={15} /> {exporting ? 'Exporting…' : 'Export'}
+            <Download size={15} /> Export
           </button>
           {exportOpen && (
             <div className={styles.exportMenu} role="menu">
-              <button className={styles.exportItem} onClick={exportPng} role="menuitem">
+              <button className={styles.exportItem} onClick={() => exportAs('PNG')} role="menuitem">
                 <ImageIcon size={14} /> PNG image
               </button>
-              <button className={styles.exportItem} onClick={exportSvg} role="menuitem">
+              <button className={styles.exportItem} onClick={() => exportAs('SVG')} role="menuitem">
                 <Code size={14} /> SVG vector
               </button>
             </div>
@@ -1663,8 +1673,9 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         {/* Without the affordance a drag over a canvas gives no sign it will be
             accepted, and people drop into the void. */}
         {dropActive && <div style={DROP_HINT_STYLE}>Drop to add to the diagram</div>}
-        <div ref={canvasRef} className={styles.canvas} style={{ transform: exporting ? 'translate(0px, 0px) scale(1)' : `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, width: bounds.w, height: bounds.h }}>
-          <svg className={styles.edges} width={bounds.w} height={bounds.h}>
+        <div ref={canvasRef} className={styles.canvas} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, width: bounds.w, height: bounds.h }}>
+          {/* Lines keep about one screen pixel however far the diagram is zoomed out. */}
+          <svg className={styles.edges} width={bounds.w} height={bounds.h} style={{ '--edge-w': Math.max(1.5, 1.1 / zoom).toFixed(1) }}>
             {/* Schema clusters: a labelled box behind each schema's tables, so
                 a cross-schema diagram reads as "these belong to public, those to
                 audit" rather than one undifferentiated field of cards. Only
@@ -1687,34 +1698,12 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
                 y1={g.axis === 'y' ? g.at : 0} y2={g.axis === 'y' ? g.at : bounds.h}
                 stroke="var(--accent, #b5bc38)" strokeWidth="1" strokeDasharray="4 4" opacity="0.9" />
             ))}
-            {edgeGeom.map(({ e, fromId, toId, d, s, t, sSide, tSide }) => {
+            {edgeGeom.map((g) => {
               // Cull edges with neither endpoint on screen.
-              if (visibleIds && !visibleIds.has(fromId) && !visibleIds.has(toId)) return null;
-              const hot = activeEdges && activeEdges.has(e.id);
-              const dim = activeEdges && !activeEdges.has(e.id);
-              const virtual = e.virtual;
+              if (visibleIds && !visibleIds.has(g.fromId) && !visibleIds.has(g.toId)) return null;
               return (
-                <g key={e.id} className={`${styles.edge} ${virtual ? styles.edgeVirtual : ''} ${hot ? styles.edgeHot : ''} ${dim ? styles.edgeDim : ''}`}>
-                  <path
-                    d={d}
-                    className={styles.edgeHit}
-                    style={virtual ? { cursor: 'pointer' } : undefined}
-                    onPointerDown={virtual ? (ev) => ev.stopPropagation() : undefined}
-                    onClick={virtual ? (ev) => { ev.stopPropagation(); deleteRelationship(e.vfkId); } : undefined}
-                  >
-                    {virtual && <title>Virtual relationship — click to remove</title>}
-                  </path>
-                  <path d={d} className={styles.edgeLine}
-                    strokeDasharray={
-                      virtual ? '5 5'
-                        // IDEF1X draws non-identifying relationships dashed; the
-                        // other notations use dashes to mean "optional".
-                        : dashesNonIdentifying(notation) ? (e.identifying ? undefined : '6 4')
-                          : e.optional ? '6 4' : undefined
-                    } />
-                  <EndMarker pt={t} side={tSide} many={false} optional={e.optional} notation={notation} />
-                  <EndMarker pt={s} side={sSide} many={e.kind !== 'one-to-one'} optional={e.optional} notation={notation} />
-                </g>
+                <Edge key={g.e.id} g={g} notation={notation} act={act} detail={showDetail}
+                  hot={!!activeEdges?.has(g.e.id)} dim={!!activeEdges && !activeEdges.has(g.e.id)} />
               );
             })}
             {relDrag && (
@@ -1730,111 +1719,13 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             const p = positionsEff[id];
             if (!p) return null;
             if (!isVisible(id, t.name)) return null; // viewport culling
-            const dim = (neighborNames && !neighborNames.has(t.name) && !selected.has(t.name)) || (search.trim() && !matches(t.name, t));
-            const isView = t.kind !== 'table';
-            // User color tag: override the kind-accent custom property on this node
-            // only, tinting the header/accent bar in both LOD modes.
-            const tintVar = TINTS[colorsShown[id]];
-            const tintStyle = tintVar ? { [isView ? '--accent-purple' : '--accent-blue']: tintVar } : null;
-            const nodeProps = {
-              className: `${styles.node} ${showDetail ? '' : styles.nodeCompact} ${dim ? styles.nodeDim : ''} ${selected.has(t.name) ? styles.nodeSelected : ''} ${matches(t.name, t) ? styles.nodeMatch : ''} ${locked ? '' : styles.nodeDraggable}`,
-              onMouseEnter: () => hover(t.name),
-              onMouseLeave: () => hover(null),
-              onPointerDown: (e) => startNodeDrag(e, t.name, id),
-              onDoubleClick: (e) => { e.stopPropagation(); setEditing(t); },
-              onContextMenu: (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (!selected.has(t.name)) setSelected(new Set([t.name]));
-                setCtxMenu({ x: e.clientX, y: e.clientY, table: t });
-              },
-              title: 'Double-click to edit (generates migration SQL) · right-click for more',
-            };
-
-            // ── Zoomed-out FILLED mini-card (Level of Detail) ──
-            // A colored kind accent bar + the counter-scaled table name + a compact
-            // stat line, vertically centered so a tile never looks bare. The font
-            // counter-scales against zoom so names stay ~readable; at extreme
-            // zoom-out the stat line drops away (name only). Full footprint kept so
-            // the grid never reflows across the LOD threshold.
-            if (!showDetail) {
-              const screenH = p.h * zoom, screenW = p.w * zoom;
-              // Show the stat line whenever the tile has room — thresholds tuned so
-              // the ~30% default framing already reads as filled cards, not bare
-              // name-only tiles. Below this the tile is too small for a second line.
-              const showStats = screenH >= 28 && screenW >= 58;
-              const nameCap = p.h * (showStats ? 0.4 : 0.62);
-              const nameFs = Math.min(Math.max(13 / zoom, 12), nameCap, 88);
-              const statsFs = Math.min(Math.max(10 / zoom, 9), p.h * 0.22, nameFs * 0.72);
-              const barW = clamp(4 / zoom, 6, 36);
-              const pad = Math.min(nameFs * 0.5, 18);
-              const fkCount = (t.foreignKeys || []).length;
-              const hasPk = (t.primaryKey || []).length > 0;
-              return (
-                <div key={id} {...nodeProps} style={{ left: p.x, top: p.y, width: p.w, height: p.h, ...tintStyle }}>
-                  <div className={`${styles.compactAccent} ${isView ? styles.compactAccentView : ''}`} style={{ width: barW }} />
-                  <div className={styles.compactMain} style={{ padding: `0 ${pad}px`, gap: statsFs * 0.35 }}>
-                    <div className={styles.compactName} style={{ fontSize: nameFs }}>{t.name}</div>
-                    {showStats && !pending && (
-                      <div className={styles.compactStats} style={{ fontSize: statsFs }}>
-                        {t.columns.length}c
-                        {fkCount > 0 && ` · ${fkCount} FK`}
-                        {hasPk && ' · PK'}
-                        {t.rowCount != null && ` · ${formatCount(t.rowCount)}`}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            }
-
-            // ── Zoomed-in DataGrip-style detail card ──
-            const shownCols = visibleColumns(t, displayMode);
-            const visible = shownCols.slice(0, 18);
-            const hiddenCount = shownCols.length - visible.length;
+            const matched = matches(t.name, t);
             return (
-              <div key={id} {...nodeProps} style={{ left: p.x, top: p.y, width: p.w, ...tintStyle }}>
-                <div className={`${styles.nodeHeader} ${isView ? styles.nodeHeaderView : ''}`}>
-                  {isView ? <Eye size={13} /> : <Table2 size={13} />}
-                  <span className={styles.nodeTitle}>{t.name}</span>
-                  <span className={`${styles.typeBadge} ${isView ? styles.typeBadgeView : ''}`}>{isView ? 'VIEW' : 'TABLE'}</span>
-                  {t.rowCount != null && <span className={styles.rowCount}>{formatCount(t.rowCount)}</span>}
-                </div>
-                <div className={styles.nodeBody}>
-                  {visible.map((c) => (
-                    <div
-                      key={c.name}
-                      className={`${styles.col} ${colMatches(c.name) ? styles.colMatch : ''}`}
-                      data-table={t.name}
-                      data-col={c.name}
-                    >
-                      <span className={styles.colIcons}>
-                        {c.isPk ? <KeyRound size={11} className={styles.iconPk} />
-                          : c.isFk ? <Link2 size={11} className={styles.iconFk} />
-                          : c.isUnique ? <Hash size={11} className={styles.iconUq} />
-                          : <span className={styles.iconBlank} />}
-                      </span>
-                      <span className={`${styles.colName} ${c.isPk ? styles.colNamePk : ''}`}>{c.name}</span>
-                      {c.isAutoIncrement
-                        ? <span className={styles.colFlag} title="auto-increment">AI</span>
-                        : c.default != null && String(c.default) !== ''
-                          ? <span className={styles.colFlag} title={`default: ${c.default}`}>=</span>
-                          : null}
-                      {showTypes && <span className={styles.colType}>{c.type}</span>}
-                      <span className={styles.colNull} title={c.nullable ? 'nullable' : 'NOT NULL'}>{c.nullable ? '' : '•'}</span>
-                      {!locked && (
-                        <span
-                          className={styles.fkHandle}
-                          title="Drag to another table's column to create a relationship"
-                          onPointerDown={(e) => startRelDrag(e, t.name, c.name)}
-                        />
-                      )}
-                    </div>
-                  ))}
-                  {hiddenCount > 0 && <div className={styles.colMore}>+{hiddenCount} more columns</div>}
-                </div>
-                <KeysFooter table={t} />
-              </div>
+              <TableCard key={id} t={t} id={id} x={p.x} y={p.y} w={p.w} h={p.h} act={act}
+                zoom={showDetail ? 1 : zoom} showDetail={showDetail} displayMode={displayMode} showTypes={showTypes}
+                dim={!!(neighborNames && !neighborNames.has(t.name) && !selected.has(t.name)) || !!(search.trim() && !matched)}
+                isSelected={selected.has(t.name)} matched={matched} query={search.trim().toLowerCase()}
+                tint={colorsShown[id]} locked={locked} pending={pending} />
             );
           })}
 
@@ -2016,57 +1907,149 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   );
 }
 
-const SIDE_OUT = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+/** Dashes say "optional", or "virtual"; IDEF1X uses them for "non-identifying". */
+function dashOf(e, notation) {
+  if (e.virtual) return '4 5';
+  return (dashesNonIdentifying(notation) ? !e.identifying : e.optional) ? '6 5' : undefined;
+}
 
 /**
- * Crow's-foot / single-bar cardinality marker at anchor `pt`, oriented by the box
- * `side` the anchor sits on (per the edgePath contract's sSide/tSide). "many"
- * fans three prongs into the child edge; "one" is a perpendicular bar at the
- * parent edge.
+ * One relationship. Redrawn only when its own line, state or notation changes:
+ * dragging one table must not redraw every line of the diagram.
  */
-/**
- * Endpoint marker in whichever notation is selected. Crow's foot keeps the
- * original hand-tuned geometry (it is the default and it looks right); the
- * other three come from erdNotation.js, which is unit-tested.
- */
-function EndMarker({ pt, side, many, optional, notation }) {
-  if (!notation || notation === 'crowsfoot') return crowFoot(pt, side, many ? 'many' : 'one');
-  const [ox, oy] = SIDE_OUT[side] || [1, 0];
-  const m = endpointMarker({ many, optional }, notation, { x: pt.x, y: pt.y, dx: ox, dy: oy });
+const Edge = React.memo(function Edge({ g, notation, detail, hot, dim, act }) {
+  const { e } = g;
+  const dash = e.virtual ? styles.edgeDots : dashOf(e, notation) ? styles.edgeDash : undefined;
+  const unlink = e.virtual ? (ev) => { ev.stopPropagation(); act.current.unlink(e.vfkId); } : undefined;
   return (
-    <g stroke="currentColor" strokeWidth={1.5} fill="none">
-      {m.paths.map((d, i) => (
-        <path key={`p${i}`} d={d} fill={d.trim().endsWith('Z') ? 'var(--bg-primary, #fff)' : 'none'} />
-      ))}
-      {m.circles.map((c, i) => (
-        <circle key={`c${i}`} cx={c.x} cy={c.y} r={c.r} fill={c.fill ? 'currentColor' : 'var(--bg-primary, #fff)'} />
-      ))}
-      {m.labels.map((l, i) => (
-        <text key={`l${i}`} x={l.x} y={l.y} fontSize="10" fill="currentColor" stroke="none"
-          textAnchor="middle" dominantBaseline="middle">{l.text}</text>
+    <g className={`${styles.edge} ${e.virtual ? styles.edgeVirtual : ''} ${hot ? styles.edgeHot : ''} ${dim ? styles.edgeDim : ''}`}>
+      <path d={g.d} className={styles.edgeHit}
+        onPointerDown={e.virtual ? (ev) => ev.stopPropagation() : undefined} onClick={unlink}>
+        <title>{e.virtual ? 'Virtual relationship — click to remove'
+          : `${e.fromTable}.${(e.fromColumns || []).join(', ')} → ${e.toTable}.${(e.toColumns || []).join(', ')}`}</title>
+      </path>
+      {/* Zoomed out to name tiles, a marker is a smudge: the line alone. */}
+      <path d={detail ? g.mid : g.d} className={dash} />
+      {detail && <path d={g.stubs} />}
+      {detail && g.ends(notation).map((m, i) => (
+        <React.Fragment key={i}>
+          {m.paths.map((d) => <path key={d} d={d} className={d.endsWith('Z') ? styles.edgeHollow : undefined} />)}
+          {m.circles.map((c) => <circle key={c.x} cx={c.x} cy={c.y} r={c.r} className={c.fill ? styles.edgeSolid : styles.edgeHollow} />)}
+          {m.labels.map((l) => <text key={l.text} x={l.x} y={l.y} className={styles.edgeText}>{l.text}</text>)}
+        </React.Fragment>
       ))}
     </g>
   );
-}
+}, (a, b) => a.g.d === b.g.d && a.g.e.id === b.g.e.id && a.g.e.optional === b.g.e.optional && a.g.e.kind === b.g.e.kind
+  && a.g.e.identifying === b.g.e.identifying && a.notation === b.notation && a.detail === b.detail && a.hot === b.hot && a.dim === b.dim);
 
-function crowFoot(pt, side, type) {
-  const [ox, oy] = SIDE_OUT[side] || [1, 0]; // outward normal (away from the box)
-  const px = -oy, py = ox;                    // perpendicular to the connector
-  if (type === 'one') {
-    const cx = pt.x + ox * 8, cy = pt.y + oy * 8;
-    const L = 8;
-    return <line x1={cx - px * L} y1={cy - py * L} x2={cx + px * L} y2={cy + py * L} stroke="currentColor" strokeWidth={1.7} />;
+/** One table. Takes its place as plain numbers, so only the table that moves is redrawn. */
+const TableCard = React.memo(function TableCard({ t, id, x, y, w, h, zoom, showDetail, displayMode, showTypes, dim, isSelected, matched, query, tint, locked, pending, act }) {
+  const isView = t.kind !== 'table';
+  // User color tag: override the kind-accent custom property on this node
+  // only, tinting the header/accent bar in both LOD modes.
+  const tintVar = TINTS[tint];
+  const tintStyle = tintVar ? { [isView ? '--accent-purple' : '--accent-blue']: tintVar } : null;
+  const nodeProps = {
+    className: `${styles.node} ${showDetail ? '' : styles.nodeCompact} ${dim ? styles.nodeDim : ''} ${isSelected ? styles.nodeSelected : ''} ${matched ? styles.nodeMatch : ''} ${locked ? '' : styles.nodeDraggable}`,
+    onMouseEnter: () => act.current.hover(t.name),
+    onMouseLeave: () => act.current.hover(null),
+    onPointerDown: (e) => act.current.startNodeDrag(e, t.name, id),
+    onDoubleClick: (e) => { e.stopPropagation(); act.current.edit(t); },
+    onContextMenu: (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      act.current.menu(e, t);
+    },
+    title: 'Double-click to edit (generates migration SQL) · right-click for more',
+  };
+
+  // ── Zoomed-out FILLED mini-card (Level of Detail) ──
+  // A colored kind accent bar + the counter-scaled table name + a compact
+  // stat line, vertically centered so a tile never looks bare. The font
+  // counter-scales against zoom so names stay ~readable; at extreme
+  // zoom-out the stat line drops away (name only). Full footprint kept so
+  // the grid never reflows across the LOD threshold.
+  if (!showDetail) {
+    const screenH = h * zoom, screenW = w * zoom;
+    // Show the stat line whenever the tile has room — thresholds tuned so
+    // the ~30% default framing already reads as filled cards, not bare
+    // name-only tiles. Below this the tile is too small for a second line.
+    const showStats = screenH >= 28 && screenW >= 58;
+    const nameCap = h * (showStats ? 0.4 : 0.62);
+    const nameFs = Math.min(Math.max(13 / zoom, 12), nameCap, 88);
+    const statsFs = Math.min(Math.max(10 / zoom, 9), h * 0.22, nameFs * 0.72);
+    const barW = clamp(4 / zoom, 6, 36);
+    const pad = Math.min(nameFs * 0.5, 18);
+    const fkCount = (t.foreignKeys || []).length;
+    const hasPk = (t.primaryKey || []).length > 0;
+    return (
+      <div {...nodeProps} style={{ left: x, top: y, width: w, height: h, ...tintStyle }}>
+        <div className={`${styles.compactAccent} ${isView ? styles.compactAccentView : ''}`} style={{ width: barW }} />
+        <div className={styles.compactMain} style={{ padding: `0 ${pad}px`, gap: statsFs * 0.35 }}>
+          <div className={styles.compactName} style={{ fontSize: nameFs }}>{t.name}</div>
+          {showStats && !pending && (
+            <div className={styles.compactStats} style={{ fontSize: statsFs }}>
+              {t.columns.length}c
+              {fkCount > 0 && ` · ${fkCount} FK`}
+              {hasPk && ' · PK'}
+              {t.rowCount != null && ` · ${formatCount(t.rowCount)}`}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
-  const bx = pt.x + ox * 13, by = pt.y + oy * 13; // apex out along the connector
-  const spread = 8;
+
+  // ── Zoomed-in DataGrip-style detail card ──
+  const shownCols = visibleColumns(t, displayMode);
+  const visible = shownCols.slice(0, MAX_VISIBLE_ROWS);
+  const hiddenCount = shownCols.length - visible.length;
   return (
-    <g stroke="currentColor" strokeWidth={1.5} fill="none">
-      <line x1={bx} y1={by} x2={pt.x} y2={pt.y} />
-      <line x1={bx} y1={by} x2={pt.x + px * spread} y2={pt.y + py * spread} />
-      <line x1={bx} y1={by} x2={pt.x - px * spread} y2={pt.y - py * spread} />
-    </g>
+    <div {...nodeProps} style={{ left: x, top: y, width: w, ...tintStyle }}>
+      <div className={`${styles.nodeHeader} ${isView ? styles.nodeHeaderView : ''}`}>
+        {isView ? <Eye size={13} /> : <Table2 size={13} />}
+        <span className={styles.nodeTitle}>{t.name}</span>
+        <span className={`${styles.typeBadge} ${isView ? styles.typeBadgeView : ''}`}>{isView ? 'VIEW' : 'TABLE'}</span>
+        {t.rowCount != null && <span className={styles.rowCount}>{formatCount(t.rowCount)}</span>}
+      </div>
+      <div className={styles.nodeBody}>
+        {visible.map((c) => (
+          <div
+            key={c.name}
+            className={`${styles.col} ${query && String(c.name).toLowerCase().includes(query) ? styles.colMatch : ''}`}
+            data-table={t.name}
+            data-col={c.name}
+          >
+            <span className={styles.colIcons}>
+              {c.isPk ? <KeyRound size={11} className={styles.iconPk} />
+                : c.isFk ? <Link2 size={11} className={styles.iconFk} />
+                : c.isUnique ? <Hash size={11} className={styles.iconUq} />
+                : <span className={styles.iconBlank} />}
+            </span>
+            <span className={`${styles.colName} ${c.isPk ? styles.colNamePk : ''}`}>{c.name}</span>
+            {c.isAutoIncrement
+              ? <span className={styles.colFlag} title="auto-increment">AI</span>
+              : c.default != null && String(c.default) !== ''
+                ? <span className={styles.colFlag} title={`default: ${c.default}`}>=</span>
+                : null}
+            {showTypes && <span className={styles.colType}>{c.type}</span>}
+            <span className={styles.colNull} title={c.nullable ? 'nullable' : 'NOT NULL'}>{c.nullable ? '' : '•'}</span>
+            {!locked && (
+              <span
+                className={styles.fkHandle}
+                title="Drag to another table's column to create a relationship"
+                onPointerDown={(e) => act.current.startRelDrag(e, t.name, c.name)}
+              />
+            )}
+          </div>
+        ))}
+        {hiddenCount > 0 && <div className={styles.colMore}>+{hiddenCount} more columns</div>}
+      </div>
+      <KeysFooter table={t} />
+    </div>
   );
-}
+});
 
 /** Collapsible "Keys & Indexes" footer for a detail card. */
 function KeysFooter({ table }) {

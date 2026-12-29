@@ -23,10 +23,12 @@
  * driven only by the seeded PRNG below, so re-renders don't make it jump.
  */
 
-const HEADER_H = 34;
-const ROW_H = 22;
+// Shared with the card's CSS (.nodeHeader, .nodeBody, .col): lines end on rows,
+// so a change on one side only would point them between two columns.
+export const HEADER_H = 34;
+export const ROW_H = 22;
 const NODE_W = 232;
-const MAX_VISIBLE_ROWS = 18; // tall tables get a "+N more" footer instead of growing unbounded
+export const MAX_VISIBLE_ROWS = 18; // tall tables get a "+N more" footer instead of growing unbounded
 
 /** Deterministic PRNG (mulberry32) so layouts are stable across renders. */
 function mulberry32(seed) {
@@ -74,6 +76,16 @@ export function visibleColumns(table, mode = 'all') {
   if (mode === 'entity') return [];
   if (mode === 'keys') return cols.filter((c) => c.isPk || c.isFk || c.isUnique);
   return cols;
+}
+
+/**
+ * How far below the card's top a column's row is centred. The "+N more" row
+ * stands for a column the card cuts off, the header for one it does not show.
+ */
+export function rowOffset(table, column, mode = 'all') {
+  const want = String(column ?? '').toLowerCase();
+  const i = visibleColumns(table, mode).findIndex((c) => String(c.name).toLowerCase() === want);
+  return i < 0 ? HEADER_H / 2 : HEADER_H + (Math.min(i, MAX_VISIBLE_ROWS) + 0.5) * ROW_H;
 }
 
 /**
@@ -220,12 +232,11 @@ function shelfPack(boxes, gutter, targetW, soloFlag) {
  * into n.lx/n.ly. No force pass — a hairball helps no one at 100+ tables.
  */
 function gridComponent(nodes, gutter, rowAspect) {
-  const cardGutter = Math.round(gutter * 0.75);
   const sorted = [...nodes].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const area = nodes.reduce((s, n) => s + (n.w + cardGutter) * (n.h + cardGutter), 0);
+  const area = nodes.reduce((s, n) => s + (n.w + gutter) * (n.h + gutter), 0);
   const widest = nodes.reduce((m, n) => Math.max(m, n.w), 0);
   const targetW = Math.max(widest, Math.sqrt(area) * rowAspect);
-  shelfPack(sorted, cardGutter, targetW, null);
+  shelfPack(sorted, gutter, targetW, null);
   for (const n of nodes) { n.lx = n.px; n.ly = n.py; }
 }
 
@@ -320,8 +331,10 @@ function resolveOverlaps(nodes, passes) {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i], b = nodes[j];
-        const ox = (a.w + b.w) / 2 + 28 - Math.abs(a.x - b.x);
-        const oy = (a.h + b.h) / 2 + 24 - Math.abs(a.y - b.y);
+        // Beside each other: room for a marker at both ends and a curve between.
+        // Below each other: the "Keys & Indexes" strip is not part of h.
+        const ox = (a.w + b.w) / 2 + 72 - Math.abs(a.x - b.x);
+        const oy = (a.h + b.h) / 2 + 56 - Math.abs(a.y - b.y);
         if (ox > 0 && oy > 0) {
           moved = true;
           if (ox < oy) { const s = (a.x < b.x ? -1 : 1) * ox / 2; a.x += s; b.x -= s; }
@@ -333,85 +346,67 @@ function resolveOverlaps(nodes, passes) {
   }
 }
 
-const EDGE_ANCHOR_PAD = 12; // keep anchors this far inside a box corner
-const EDGE_ELBOW_R = 10;    // corner rounding radius for the Manhattan path
+const STUB = 20; // straight piece at each end: the marker sits on it
 
 /**
- * Compute an orthogonal (Manhattan) connector between two laid-out node boxes,
- * anchored on their facing edges with rounded elbows. Pure, deterministic and
- * cheap — a clean one/two-elbow route through the midpoint, no obstacle
- * avoidance.
+ * The line between two cards: out of the side of one row, a smooth curve, into
+ * the side of another. Always left or right, never top or bottom, so it can be
+ * followed to the exact column.
  *
- * The facing edges are chosen from the boxes' relative position: when the
- * horizontal separation dominates the connector leaves the right/left edges
- * (H-V-H); otherwise it leaves the bottom/top edges (V-H-V).
+ * Beside each other, the cards are joined by their facing sides; in a narrow gap
+ * the ends shrink (`k`) so the two markers cannot run into each other. Above
+ * each other, or for a table that refers to itself, the line leaves and comes
+ * back on the same side in a loop.
  *
- * @param {{x:number,y:number,w:number,h:number}} from  source box
- * @param {{x:number,y:number,w:number,h:number}} to    target box
- * @returns {{
- *   d: string,                                    // SVG path (starts with 'M')
- *   s: {x:number, y:number},                      // start anchor on `from`
- *   t: {x:number, y:number},                      // end anchor on `to`
- *   sSide: 'left'|'right'|'top'|'bottom',         // edge of `from` s sits on
- *   tSide: 'left'|'right'|'top'|'bottom',         // edge of `to` t sits on
- * }}
+ * ponytail: no obstacle avoidance, a line may pass behind a third card.
+ *
+ * @param {{x,y,w,h}} from
+ * @param {{x,y,w,h}} to
+ * @param {{ sy?: number, ty?: number, side?: 'left'|'right' }} [opts]
+ *   sy/ty: rowOffset() of each end; side: which side a loop should use
+ * @returns {{ d: string, mid: string, stubs: string,
+ *   s: {x,y}, t: {x,y}, sSide: 'left'|'right', tSide: 'left'|'right', k: number }}
+ *   d is the whole line; mid is the part between the markers (the part that may
+ *   be dashed) and stubs the two ends.
  */
-export function edgePath(from, to) {
-  const a = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
-  const b = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
-  const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+export function edgePath(from, to, { sy = HEADER_H / 2, ty = HEADER_H / 2, side } = {}) {
+  let y1 = from.y + sy, y2 = to.y + ty;
+  const right = { s: from.x + from.w, t: to.x + to.w }, left = { s: from.x, t: to.x };
+  const gapRight = left.t - right.s, gapLeft = left.s - right.t;
+  const gap = Math.max(gapRight, gapLeft);
 
-  let sx, sy, tx, ty, sSide, tSide, pts;
-  if (horizontal) {
-    const rightward = a.x < b.x;
-    sSide = rightward ? 'right' : 'left';
-    tSide = rightward ? 'left' : 'right';
-    sx = rightward ? from.x + from.w : from.x;
-    tx = rightward ? to.x : to.x + to.w;
-    // Anchor each end level with the *other* box centre, clamped inside the edge.
-    sy = clamp(b.y, from.y + EDGE_ANCHOR_PAD, from.y + from.h - EDGE_ANCHOR_PAD);
-    ty = clamp(a.y, to.y + EDGE_ANCHOR_PAD, to.y + to.h - EDGE_ANCHOR_PAD);
-    const mx = (sx + tx) / 2; // H-V-H: turn at the horizontal midpoint
-    pts = [{ x: sx, y: sy }, { x: mx, y: sy }, { x: mx, y: ty }, { x: tx, y: ty }];
-  } else {
-    const downward = a.y < b.y;
-    sSide = downward ? 'bottom' : 'top';
-    tSide = downward ? 'top' : 'bottom';
-    sy = downward ? from.y + from.h : from.y;
-    ty = downward ? to.y : to.y + to.h;
-    sx = clamp(b.x, from.x + EDGE_ANCHOR_PAD, from.x + from.w - EDGE_ANCHOR_PAD);
-    tx = clamp(a.x, to.x + EDGE_ANCHOR_PAD, to.x + to.w - EDGE_ANCHOR_PAD);
-    const my = (sy + ty) / 2; // V-H-V: turn at the vertical midpoint
-    pts = [{ x: sx, y: sy }, { x: sx, y: my }, { x: tx, y: my }, { x: tx, y: ty }];
+  if (gap >= 6) {
+    const dir = gapRight > gapLeft ? 1 : -1;
+    const x1 = dir > 0 ? right.s : left.s, x2 = dir > 0 ? left.t : right.t;
+    const k = clamp(gap / (STUB * 2 + 8), 0.3, 1);
+    const a = x1 + dir * STUB * k, b = x2 - dir * STUB * k;
+    const run = Math.abs(b - a);
+    // The handles may reach past the middle: in a narrow gap that rounds the turn.
+    const h = dir * Math.max(run / 2, Math.min(Math.abs(y2 - y1) / 3, run / 2 + 24));
+    return line(x1, y1, a, x2, y2, b, k, dir, -dir, `C ${p(a + h, y1)} ${p(b - h, y2)} ${p(b, y2)}`);
   }
 
-  return { d: roundedPath(pts, EDGE_ELBOW_R), s: { x: sx, y: sy }, t: { x: tx, y: ty }, sSide, tSide };
+  const dir = side ? (side === 'left' ? -1 : 1)
+    : Math.abs(left.s - left.t) < Math.abs(right.s - right.t) ? -1 : 1;
+  const x1 = dir > 0 ? right.s : left.s, x2 = dir > 0 ? right.t : left.t;
+  if (Math.abs(y2 - y1) < 14) { y1 -= 7; y2 += 7; } // both ends on one row: open the loop
+  const out = dir > 0 ? Math.max(x1, x2) + STUB : Math.min(x1, x2) - STUB;
+  const bend = out + dir * clamp(Math.abs(y2 - y1) * 0.35, 22, 70);
+  return line(x1, y1, x1 + dir * STUB, x2, y2, x2 + dir * STUB, 1, dir, dir,
+    `L ${p(out, y1)} C ${p(bend, y1)} ${p(bend, y2)} ${p(out, y2)} L ${p(x2 + dir * STUB, y2)}`);
 }
 
-/**
- * Build SVG path data for a polyline with rounded corners. Collinear or
- * zero-length segments collapse to straight `L`s, so a degenerate (straight)
- * route still yields a valid path. Coordinates are rounded to keep `d` compact
- * and the output byte-stable for a given input (determinism).
- */
-function roundedPath(pts, radius) {
-  if (!pts.length) return '';
-  if (pts.length === 1) return `M ${r1(pts[0].x)} ${r1(pts[0].y)}`;
-  let d = `M ${r1(pts[0].x)} ${r1(pts[0].y)}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
-    const l1 = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
-    const l2 = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
-    const rad = Math.min(radius, l1 / 2, l2 / 2);
-    const bx = p1.x - ((p1.x - p0.x) / l1) * rad, by = p1.y - ((p1.y - p0.y) / l1) * rad;
-    const ax = p1.x + ((p2.x - p1.x) / l2) * rad, ay = p1.y + ((p2.y - p1.y) / l2) * rad;
-    d += ` L ${r1(bx)} ${r1(by)} Q ${r1(p1.x)} ${r1(p1.y)} ${r1(ax)} ${r1(ay)}`;
-  }
-  const last = pts[pts.length - 1];
-  d += ` L ${r1(last.x)} ${r1(last.y)}`;
-  return d;
+function line(x1, y1, a, x2, y2, b, k, sDir, tDir, curve) {
+  return {
+    d: `M ${p(x1, y1)} L ${p(a, y1)} ${curve} L ${p(x2, y2)}`,
+    mid: `M ${p(a, y1)} ${curve}`,
+    stubs: `M ${p(x1, y1)} L ${p(a, y1)} M ${p(x2, y2)} L ${p(b, y2)}`,
+    s: { x: x1, y: y1 }, t: { x: x2, y: y2 },
+    sSide: sDir > 0 ? 'right' : 'left', tSide: tDir > 0 ? 'right' : 'left', k,
+  };
 }
 
+const p = (x, y) => `${r1(x)} ${r1(y)}`;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const r1 = (v) => Math.round(v * 10) / 10; // 0.1px precision → compact, stable path data
 
