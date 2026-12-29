@@ -19,7 +19,7 @@
  *     value is expected, only inside quotes or as the collection name. So a
  *     template stays machine-checkable: strip the brackets and it parses.
  *
- * A few commands (getIndexes, stats, explain, bulkWrite, findOneAndUpdate) are
+ * A few commands (getIndexes, stats, bulkWrite, findOneAndUpdate) are
  * valid shell but are not yet in the runner's op whitelist. They stay in the
  * list because the editor is also where people compose a command to paste into
  * mongosh, and dropping them would make the Basic group useless.

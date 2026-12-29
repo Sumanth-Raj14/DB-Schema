@@ -52,6 +52,30 @@ export function toPlain(v, depth = 0) {
 }
 
 /**
+ * What people paste from the MongoDB shell, as JSON: keys without quotes, 'single'
+ * quotes, /patterns/i, trailing commas, comments, ISODate("…"), ObjectId("…") and
+ * the numbers with a type. Read word by word, never run.
+ */
+export function shellToJson(text) {
+  const WORD = { true: 'true', false: 'false', null: 'null', undefined: 'null' };
+  const TYPED = { ISODate: '$date', Date: '$date', ObjectId: '$oid', NumberLong: '$numberLong', NumberInt: '$numberInt', NumberDecimal: '$numberDecimal', Long: '$numberLong', Int32: '$numberInt', Double: '$numberDouble', Decimal128: '$numberDecimal', UUID: '$uuid' };
+  const date = (v) => { const t = new Date(/^\d{4}-\d\d-\d\d[T ][\d:.]+$/.test(v) ? `${v.replace(' ', 'T')}Z` : v); return Number.isNaN(+t) ? v : t.toISOString(); };
+  let out = '';
+  const re = /\s+|\/\/[^\n]*|\/\*[^]*?\*\/|"(?:[^"\\]|\\[^])*"|'(?:[^'\\]|\\[^])*'|(?:new\s+)?(\w+)\s*\(\s*(?:"([^"\\]*)"|'([^'\\]*)'|(-?[\d.]+))\s*\)|\/((?:[^/\\\n]|\\.)+)\/([imsxu]*)|[A-Za-z_$][\w$.]*|-?[\d.]+(?:[eE][+-]?\d+)?|,(?=\s*[}\]])|[^]/y;
+  for (let m; re.lastIndex < text.length && (m = re.exec(text));) {
+    const [t, type, a, b, n, pattern, flags] = m;
+    if (/^\s|^\/[/*]/.test(t)) out += /^\s/.test(t) ? ' ' : '';
+    else if (type) { if (!TYPED[type]) throw new Error(`${type}(…) is not something a query can hold here`); const v = a ?? b ?? n; out += JSON.stringify({ [TYPED[type]]: TYPED[type] === '$date' ? date(v) : v }); }
+    else if (t[0] === "'") out += JSON.stringify(t.slice(1, -1).replace(/\\(['"])/g, '$1').replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\'));
+    // A pattern is a value of its own, except behind $regex, where it is the text of one.
+    else if (pattern) out += /"\$regex"\s*:\s*$/.test(out) ? `${JSON.stringify(pattern)}${flags ? `,"$options":${JSON.stringify(flags)}` : ''}` : JSON.stringify({ $regex: pattern, ...(flags ? { $options: flags } : {}) });
+    else if (/^[A-Za-z_$]/.test(t)) out += /^\s*:/.test(text.slice(re.lastIndex)) ? JSON.stringify(t) : WORD[t] ?? t;
+    else if (t !== ',' || !/^\s*[}\]]/.test(text.slice(re.lastIndex))) out += t;
+  }
+  return out;
+}
+
+/**
  * Parse `db.<collection>.<op>(<json>)` plus optional `.limit(n)`, `.sort({...})`,
  * `.skip(n)` and `.project({...})` chained after it.
  *
@@ -59,13 +83,17 @@ export function toPlain(v, depth = 0) {
  * form, so the caller can fall back to parsing it as a command document.
  */
 export function parseShorthand(text) {
-  const s = String(text || '').trim().replace(/;\s*$/, '');
+  // db.getCollection("a") and db["a"] are other ways to write db.a
+  const s = String(text || '').trim().replace(/;\s*$/, '').replace(/^db\s*(?:\.\s*getCollection\s*\(\s*(["'])([\w.$-]+)\1\s*\)|\[\s*(["'])([\w.$-]+)\3\s*\])/, (m, q, a, r, b) => `db.${a ?? b}`);
   if (!s.startsWith('db.')) return null;
 
-  const dot = s.indexOf('.', 3);
-  if (dot < 0) return null;
+  // db.aggregate([{"$documents": …}]) reads no collection.
+  const bare = /^db\.aggregate\s*\(/.test(s);
+  // A collection may have dots in its name: what is called is behind the last one.
+  const dot = bare ? 2 : s.lastIndexOf('.', s.indexOf('('));
+  if (dot < 2) return null;
   const collection = s.slice(3, dot);
-  if (!collection || /[^\w.$-]/.test(collection)) return null;
+  if (!bare && (!collection || /[^\w.$-]/.test(collection))) return null;
 
   const open = s.indexOf('(', dot);
   if (open < 0) return null;
@@ -108,29 +136,45 @@ export function parseShorthand(text) {
     args.push(argText.slice(start).trim());
   }
 
-  const cmd = { op, collection };
+  const cmd = { op, ...(bare ? {} : { collection }) };
   const json = (txt, label) => {
     if (!txt) return undefined;
-    try { return JSON.parse(txt); } catch (e) {
-      throw new Error(`${label} is not valid JSON — MongoDB queries here use JSON, so keys need double quotes: ${e.message}`);
+    try { return JSON.parse(txt); } catch { /* as in the shell, then */ }
+    try { return JSON.parse(shellToJson(txt)); } catch (e) {
+      throw new Error(`${label} is not valid JSON: ${e.message}`);
     }
   };
   if (op === 'aggregate') cmd.pipeline = json(args[0], 'The pipeline') || [];
-  else if (op === 'distinct') { cmd.key = args[0] ? JSON.parse(args[0]) : undefined; cmd.filter = json(args[1], 'The filter'); }
-  else { cmd.filter = json(args[0], 'The filter') || {}; cmd.projection = json(args[1], 'The projection'); }
+  else if (op === 'distinct') { cmd.key = json(args[0], 'The field'); cmd.filter = json(args[1], 'The filter'); }
+  else if (op === 'insertOne') cmd.document = json(args[0], 'The document');
+  else if (op === 'insertMany') cmd.documents = json(args[0], 'The documents');
+  else if (WRITE_OPS.has(op)) {
+    cmd.filter = json(args[0], 'The filter');
+    if (/^update/.test(op)) cmd.update = json(args[1], 'The update'); else if (op === 'replaceOne') cmd.replacement = json(args[1], 'The replacement');
+    const options = args[/^delete/.test(op) ? 1 : 2]; if (options) cmd.options = json(options, 'The options');
+  } else {
+    cmd.filter = json(args[0], 'The filter') || {}; cmd.projection = json(args[1], 'The projection');
+    if (op === 'findOne') { cmd.op = 'find'; cmd.limit = 1; }
+  }
 
   // Trailing modifiers.
-  let rest = s.slice(close + 1);
-  const modRe = /\.\s*(limit|skip|sort|project|projection)\s*\(([^)]*)\)/g;
-  let m;
+  const rest = s.slice(close + 1);
+  const modRe = /\s*\.\s*(\w+)\s*\(((?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^()"']|\([^()]*\))*)\)/y;
+  let m, read = 0;
   while ((m = modRe.exec(rest)) !== null) {
     const [, mod, arg] = m;
+    read = modRe.lastIndex;
+    if (/^(toArray|pretty|allowDiskUse|hasNext|next)$/.test(mod)) continue;   // how the shell shows it, not what it asks
+    if (/^(count|itcount)$/.test(mod) && op === 'find') { cmd.op = 'countDocuments'; continue; }
+    if (mod === 'explain' && /^(find|aggregate)$/.test(op)) { cmd.explain = json(arg.trim(), 'The verbosity') ?? 'queryPlanner'; continue; }
+    if (!/^(limit|skip|sort|project|projection)$/.test(mod) || op !== 'find') throw new Error(`.${mod}() after ${op}() is not supported here.`);
     const val = arg.trim();
     if (mod === 'limit') cmd.limit = Number(val);
     else if (mod === 'skip') cmd.skip = Number(val);
     else if (mod === 'sort') cmd.sort = json(val, 'The sort');
     else cmd.projection = json(val, 'The projection');
   }
+  if (/\S/.test(rest.slice(read))) throw new Error(`Not understood after ${op}(): ${rest.slice(read).trim().slice(0, 40)}`);
   return cmd;
 }
 
@@ -140,7 +184,8 @@ export function parseMongoQuery(text) {
   if (shorthand) return shorthand;
 
   let doc;
-  try { doc = JSON.parse(String(text || '').trim()); } catch (e) {
+  const typed = String(text || '').trim();
+  try { doc = JSON.parse(typed); } catch (e) { try { doc = typed.startsWith('{') ? JSON.parse(shellToJson(typed)) : undefined; } catch { /* said below */ } if (doc === undefined)
     throw new Error(
       'MongoDB has no SQL. Write either a command document like '
       + '{"find": "customers", "limit": 20} or shell-style db.customers.find({}).limit(20). '
@@ -163,6 +208,9 @@ export function parseMongoQuery(text) {
     + 'For example {"find": "customers", "filter": {"paid": true}}.');
 }
 
+/** What a write cannot do without: left out, it would stand for "every document" or for an empty one. */
+const NEEDS = { insertOne: ['document'], insertMany: ['documents'], updateOne: ['filter', 'update'], updateMany: ['filter', 'update'], replaceOne: ['filter', 'replacement'], deleteOne: ['filter'], deleteMany: ['filter'] };
+
 /**
  * Execute a parsed command.
  * @param {object} db      a connected mongodb Db
@@ -171,7 +219,7 @@ export function parseMongoQuery(text) {
  */
 export async function runMongoCommand(db, cmd, readOnly = true) {
   const { op, collection } = cmd;
-  if (!collection && op !== 'listCollections') throw new Error('No collection named in that command.');
+  if (!collection && op !== 'listCollections' && op !== 'aggregate') throw new Error('No collection named in that command.');
 
   if (WRITE_OPS.has(op) && readOnly) {
     const err = new Error(
@@ -184,12 +232,14 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
     throw new Error(`Unsupported operation "${op}". Supported: ${[...READ_OPS, ...WRITE_OPS].join(', ')}.`);
   }
 
+  for (const part of NEEDS[op] ?? []) if (!cmd[part] || typeof cmd[part] !== 'object') throw new Error(`${op} needs a ${part}.${part === 'filter' ? ' {} stands for every document.' : ''}`);
+
   if (op === 'listCollections') {
     const rows = await db.listCollections().toArray();
     return { rows: rows.map((r) => toPlain(r)), affected: 0 };
   }
 
-  const coll = db.collection(collection);
+  const coll = collection ? db.collection(collection) : db;
   const LIMIT_CAP = 100000; // held in memory, so there is an end to it
 
   switch (op) {
@@ -201,6 +251,7 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
       const limit = Number(cmd.limit) || 100;
       if (limit > LIMIT_CAP) throw new Error(`At most ${LIMIT_CAP.toLocaleString('en')} documents can be read at once. Use a smaller limit.`);
       cur = cur.limit(limit);
+      if (cmd.explain) return { rows: [toPlain(await cur.explain(cmd.explain))], affected: 0 };
       const rows = await cur.toArray();
       return { rows: rows.map((r) => toPlain(r)), affected: 0 };
     }
@@ -215,6 +266,7 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
         e.code = 'READ_ONLY';
         throw e;
       }
+      if (cmd.explain) return { rows: [toPlain(await coll.aggregate(stages).explain(cmd.explain))], affected: 0 };
       const rows = [];
       for await (const r of coll.aggregate(stages)) {
         if (rows.length === LIMIT_CAP) throw new Error(`This pipeline returns more than ${LIMIT_CAP.toLocaleString('en')} rows. Add a $limit stage.`);
@@ -236,25 +288,25 @@ export async function runMongoCommand(db, cmd, readOnly = true) {
       return { rows: ix.map((r) => toPlain(r)), affected: 0 };
     }
     case 'insertOne': {
-      const r = await coll.insertOne(cmd.document || cmd.doc || {});
+      const r = await coll.insertOne(cmd.document);
       return { rows: [{ insertedId: toPlain(r.insertedId) }], affected: 1 };
     }
     case 'insertMany': {
-      const r = await coll.insertMany(cmd.documents || cmd.docs || []);
+      const r = await coll.insertMany(cmd.documents);
       return { rows: [{ insertedCount: r.insertedCount }], affected: r.insertedCount };
     }
     case 'updateOne':
     case 'updateMany': {
-      const r = await coll[op](cmd.filter || {}, cmd.update || {});
+      const r = await coll[op](cmd.filter, cmd.update, cmd.options);
       return { rows: [{ matched: r.matchedCount, modified: r.modifiedCount }], affected: r.modifiedCount };
     }
     case 'replaceOne': {
-      const r = await coll.replaceOne(cmd.filter || {}, cmd.replacement || {});
+      const r = await coll.replaceOne(cmd.filter, cmd.replacement, cmd.options);
       return { rows: [{ matched: r.matchedCount, modified: r.modifiedCount }], affected: r.modifiedCount };
     }
     case 'deleteOne':
     case 'deleteMany': {
-      const r = await coll[op](cmd.filter || {});
+      const r = await coll[op](cmd.filter, cmd.options);
       return { rows: [{ deleted: r.deletedCount }], affected: r.deletedCount };
     }
     default:

@@ -120,3 +120,28 @@ test('fieldsOf unions keys across documents that differ', () => {
   const f = fieldsOf([{ a: 1 }, { a: 1, b: 2 }, { c: 3 }]);
   assert.deepEqual(f, ['a', 'b', 'c']);
 });
+
+test('shorthand: findOne, getCollection and names with dots', () => {
+  assert.deepEqual(parseShorthand("db.c.findOne({ id: 3 }, { name: 1 })"), { op: 'find', collection: 'c', filter: { id: 3 }, projection: { name: 1 }, limit: 1 });
+  for (const q of ['db.getCollection("a.b").find({})', "db['a.b'].find({})", 'db.a.b.find({})']) assert.deepEqual([parseShorthand(q).op, parseShorthand(q).collection], ['find', 'a.b'], q);
+});
+
+test('shorthand: a write carries what it writes', async () => {
+  const { runMongoCommand } = await import('../server/drivers/mongoQuery.js');
+  const seen = [];
+  const coll = new Proxy({}, { get: (_, op) => (...args) => { seen.push([op, ...args.filter((x) => x !== undefined)]); return {}; } });
+  const go = (q) => runMongoCommand({ collection: () => coll }, parseMongoQuery(q), false);
+  await go('db.c.insertOne({ a: 1 })');
+  await go('db.c.insertMany([{ a: 1 }, { a: 2 }])');
+  await go('db.c.updateOne({ id: 1 }, { $set: { a: 2 } }, { upsert: true })');
+  await go('db.c.replaceOne({ id: 1 }, { id: 1, a: 2 })');
+  await go('db.c.deleteMany({ id: 1 })');
+  await go('db.c.deleteMany({})');
+  assert.deepEqual(seen, [
+    ['insertOne', { a: 1 }], ['insertMany', [{ a: 1 }, { a: 2 }]], ['updateOne', { id: 1 }, { $set: { a: 2 } }, { upsert: true }],
+    ['replaceOne', { id: 1 }, { id: 1, a: 2 }], ['deleteMany', { id: 1 }], ['deleteMany', {}],
+  ]);
+  // Never an empty document, and never every document without saying so.
+  for (const q of ['db.c.insertOne()', 'db.c.deleteMany()', 'db.c.replaceOne({ id: 1 })', 'db.c.updateMany({ id: 1 })', '{"deleteMany": "c"}', '{"insertOne": "c"}']) await assert.rejects(go(q), /needs a/, q);
+  assert.equal(seen.length, 6);
+});

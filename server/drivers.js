@@ -2054,7 +2054,9 @@ async function testMongo(conn) {
 async function execMongo(conn, text, readOnly = true) {
   try {
     const { parseMongoQuery, runMongoCommand, fieldsOf } = await import('./drivers/mongoQuery.js');
-    const cmd = parseMongoQuery(text); // throws with a teaching message on bad input
+    const { BSON } = await lazyLoadMongo();
+    // {"$date": …} and {"$oid": …} are values, as MongoDB's own tools write them.
+    const cmd = BSON.EJSON.deserialize(parseMongoQuery(text)); // throws with a teaching message on bad input
     const client = await mongoConnect(conn);
     try {
       const { rows, affected } = await runMongoCommand(client.db(conn.database), cmd, readOnly);
