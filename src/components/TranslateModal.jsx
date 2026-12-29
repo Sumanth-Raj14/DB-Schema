@@ -5,7 +5,7 @@ import { loadAiConfig } from '../utils/aiProvider';
 import { buildTranslateMessages, readTranslation } from '../utils/aiSql';
 import { CATALOG, CATALOG_BY_TYPE } from '../utils/engineCatalog';
 import { formatSql } from '../utils/sqlFormat';
-import { canTranslate, dialectOf } from '../utils/translateDialects';
+import { dialectOf } from '../utils/translateDialects';
 import base from './AiExplainModal.module.css';
 import styles from './TranslateModal.module.css';
 
@@ -20,8 +20,8 @@ const named = (tables, sql) => (tables || []).filter((t) => t?.name && new RegEx
  * TranslateModal — the query in the editor, written for another engine.
  *
  * The server's translator does it at once and reports what has no equivalent.
- * The AI assistant is for the languages it does not know and for what it
- * cannot do, and is asked only when the button is pressed. Nothing is ever run from here.
+ * The AI assistant is for what it cannot do, and is asked only when the button
+ * is pressed. Nothing is ever run from here.
  */
 export default function TranslateModal({ sql, engine, tables, onClose, onOpen }) {
   const start = CATALOG_BY_TYPE[engine] ? engine : 'postgresql';
@@ -38,20 +38,20 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
   const text = String(sql || '').trim();
   const pair = `${from}>${to}`;
   const [a, b] = [dialectOf(from), dialectOf(to)];
-  const byAi = !canTranslate(a, b), isSql = !!b?.dialect;
+  const isSql = !!b?.dialect;
   const used = useMemo(() => (from === engine ? named(tables, text) : []), [tables, text, from, engine]);
   const now = useRef(pair);
   useEffect(() => { now.current = pair; }, [pair]);
 
   useEffect(() => {
-    if (byAi || !text) return undefined;
+    if (!text) return undefined;
     let gone = false;
-    const columns = used.flatMap((t) => (t.columns || []).map((c) => [String(c.name), String((c.rawType === 'objectid' ? c.rawType : c.type) ?? ''), String(t.name), ...(c.isPk || c.nullable === false ? ['required'] : [])]));
+    const columns = used.flatMap((t) => (t.columns || []).map((c) => [String(c.name), String((t.timeSeries?.tags?.includes(c.name) ? 'tag' : c.rawType === 'objectid' ? c.rawType : c.type) ?? ''), String(t.name), ...(c.isPk || c.nullable === false ? ['required'] : [])]));
     api.translateQuery({ sql: text, from, to, columns })
       .then((r) => { if (!gone) setAnswer({ for: pair, sql: isSql && r.level !== 'same' && r.sql?.length > 80 ? formatSql(r.sql) : r.sql, notes: r.notes || [], hints: r.hints || [], level: r.level, error: r.success ? null : r.error }); })
       .catch((e) => { if (!gone) setAnswer({ for: pair, notes: [], error: e.message }); });
     return () => { gone = true; };
-  }, [byAi, isSql, text, from, to, pair, used]);
+  }, [isSql, text, from, to, pair, used]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -116,14 +116,7 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
             <pre className={base.sql}>{text}</pre>
             {shown?.sql ? <pre className={base.sql} data-testid="translated">{shown.sql}</pre>
               : shown?.error ? <div className={styles.failed}><div className={base.error}>{shown.error}</div>{from !== to && aiButton}</div>
-                : byAi && !asking ? (
-                  <div className={base.setup}>
-                    <Sparkles size={20} className={base.setupIcon} />
-                    <div className={base.setupTitle}>One of these does not use SQL, so the AI assistant has to translate.</div>
-                    {aiButton}
-                    {!apiKey && <div className={base.setupSub}>Open the Assistant (top-right) and add your API key first.</div>}
-                  </div>
-                ) : <div className={base.center}><Loader2 size={18} className={base.spin} /> Translating…</div>}
+                : <div className={base.center}><Loader2 size={18} className={base.spin} /> Translating…</div>}
           </div>
 
           {shown?.notes?.length > 0 && (

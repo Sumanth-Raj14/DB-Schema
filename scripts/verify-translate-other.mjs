@@ -25,37 +25,39 @@ import { probes } from './translateProbes.mjs';
 import { exam } from './translateExam.mjs';
 import { freePort, servers, sleep } from './translateServers.mjs';
 
-process.env.ALLOW_DB_WRITES = '1';
+process.env.ALLOW_DB_WRITES = '1'; process.env.TZ = 'UTC';
 const { executeQuery, introspectSchema } = await import('../server/drivers.js');
 const { translateAny } = await import('../server/translateOther.js');
 const { dialectOf } = await import('../src/utils/translateDialects.js');
 const blind = existsSync(new URL('./translateBlind.mjs', import.meta.url)) ? (await import('./translateBlind.mjs')).blind : [];
 
 const engine = process.argv[2] ?? 'mongodb';
-/** { start, queries, cases?, flat?, sorted? } of the engine. */
+/** { start, queries, cases?, rows?, flat?, sorted?, always?, TABLES?, ROWS? } of the engine. `always` is what is said with every query, and so excuses nothing. With tables of its own, only its own SQL queries are used. */
 const other = await import(`./translateOther/${engine}.mjs`);
-const flat = other.flat ?? ((row) => row);
+// The unseen exam: queries by a writer who had not seen the translator. Each file tells how the first run went.
+const unseen = await import(`./translateOther/${engine === 'victoriametrics' ? 'prometheus' : engine}Exam.mjs`).catch((e) => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; return { cases: [], queries: [] }; });
+const flat = other.flat ?? ((row) => row), answer = other.rows ?? ((rows) => rows);
 const MIN = Number(process.env.MIN ?? 0);
 const dir = mkdtempSync(join(tmpdir(), 'translate-'));
 const stops = [];
 const start = servers(dir, stops);
 let failures = 0, right = 0;
 
-const TABLES = {
+const TABLES = other.TABLES ?? {
   machines: { id: 'int', name: 'varchar(40)', line: 'varchar(10)', speed: 'decimal(8,2)', running: 'boolean', installed: 'date', seen: 'timestamp' },
   faults: { id: 'int', machine_id: 'int', code: 'varchar(10)', minutes: 'int', happened: 'timestamp' },
   work: { id: 'int', v: 'varchar(40)', n: 'int' },
 };
-const ROWS = {
+const ROWS = other.ROWS ?? {
   machines: [[1, 'Press A', 'L1', 120.5, true, '2024-01-15', '2026-03-01 08:30:00'], [2, 'press B', 'L1', 98.25, false, '2024-02-29', '2026-03-01 09:45:10'], [3, 'Mixer', 'L2', null, true, '2025-06-30', '2026-02-27 23:59:59'], [4, 'Oven_1', 'L2', 40, true, '2023-12-31', null], [5, 'Oven 2', null, 41.75, false, '2025-06-01', '2026-01-31 00:00:00']],
   faults: [[1, 1, 'E10', 5, '2026-03-01 08:00:00'], [2, 1, 'E11', 15, '2026-03-01 08:20:00'], [3, 2, 'E10', null, '2026-02-28 10:05:00'], [4, 3, 'W01', 60, '2026-02-27 11:00:00'], [5, 3, 'E10', 7, '2026-01-31 12:00:00'], [6, 9, 'X99', 1, '2025-12-31 23:00:00']],
   work: [[1, 'a', 10], [2, 'b', 20], [3, 'c', null]],
 };
-const columns = process.env.COLUMNS === '0' ? [] : Object.entries(TABLES).flatMap(([t, cols]) => Object.entries(cols).map(([c, type]) => [c, type, t, ...(c === 'id' || (t === 'machines' && c === 'name') ? ['required'] : [])]));
+const columns = process.env.COLUMNS === '0' ? [] : Object.entries(TABLES).flatMap(([t, cols]) => Object.entries(cols).map(([c, type]) => [c, type, t, ...(c === 'id' || c === 'time' || (t === 'machines' && c === 'name') ? ['required'] : [])]));
 /** What the Translate window sends, from what the app reads out of the database. */
 async function asTheApp(conn) {
   const r = await introspectSchema(conn); assert.ok(r.success, r.error);
-  return r.tables.flatMap((t) => t.columns.map((c) => [String(c.name), String((c.rawType === 'objectid' ? c.rawType : c.type) ?? ''), String(t.name), ...(c.isPk || c.nullable === false ? ['required'] : [])]));
+  return r.tables.flatMap((t) => t.columns.map((c) => [String(c.name), String((t.timeSeries?.tags?.includes(c.name) ? 'tag' : c.rawType === 'objectid' ? c.rawType : c.type) ?? ''), String(t.name), ...(c.isPk || c.nullable === false ? ['required'] : [])]));
 }
 /** Each row as an object of real dates, with or without the fields that are NULL. */
 const objects = (table, nulls) => ROWS[table].map((row) => Object.fromEntries(Object.entries(TABLES[table]).map(([c, type], i) => [c, row[i] !== null && /date|time/.test(type) ? new Date(`${row[i].replace(' ', 'T')}${type === 'date' ? 'T00:00:00' : ''}Z`) : row[i]]).filter(([, v]) => nulls || v !== null)));
@@ -64,9 +66,10 @@ const objects = (table, nulls) => ROWS[table].map((row) => Object.fromEntries(Ob
 async function sqlServers(all) {
   const list = (await Promise.all([start.postgresql(['-c', 'timezone=UTC']), ...(all ? [{ type: 'sqlite', filepath: join(dir, 't.sqlite') }, { type: 'duckdb', filepath: join(dir, 't.duckdb') }, ...(process.env.FAST ? [] : [start.mysqlServer(), start.mssql()])] : [])])).filter(Boolean);
   const as = { sqlite: { timestamp: 'text', date: 'text' }, mysql: { timestamp: 'datetime' }, mssql: { timestamp: 'datetime2', boolean: 'bit' } };
-  const q = (v, type) => (v === null ? 'NULL' : typeof v === 'string' ? `'${v}'` : typeof v === 'boolean' && type !== 'postgresql' ? String(Number(v)) : String(v));
+  const q = (v, type) => (v === null ? 'NULL' : typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : typeof v === 'boolean' && type !== 'postgresql' ? String(Number(v)) : String(v));
+  const id = (conn, n) => (conn.type === 'mysql' ? `\`${n}\`` : `"${n}"`);
   await Promise.all(list.map(async (conn) => {
-    for (const t in TABLES) for (const sql of [`CREATE TABLE ${t} (${Object.entries(TABLES[t]).map(([c, x]) => `${c} ${as[conn.type]?.[x] ?? x}`).join(', ')})`, `INSERT INTO ${t} VALUES ${ROWS[t].map((r) => `(${r.map((v) => q(v, conn.type)).join(', ')})`).join(', ')}`]) {
+    for (const t in TABLES) for (const sql of [`CREATE TABLE ${id(conn, t)} (${Object.entries(TABLES[t]).map(([c, x]) => `${id(conn, c)} ${as[conn.type]?.[x] ?? x}`).join(', ')})`, `INSERT INTO ${id(conn, t)} VALUES ${ROWS[t].map((r) => `(${r.map((v) => q(v, conn.type)).join(', ')})`).join(', ')}`]) {
       const r = await executeQuery(conn, sql, { readOnly: false }); assert.ok(r.success, r.error);
     }
   }));
@@ -86,7 +89,9 @@ function simple(v) {
   if (/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s)) return Math.round(Number(s) * 1000) / 1000;
   return s.replace(/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(\.\d+)?(Z|\+00(:00)?)?$/, '$1 $2').replace(/ 00:00:00$/, '').replace(/^(\d\d:\d\d:\d\d)\.0+$/, '$1');
 }
-const run = async (conn, text) => { const r = await executeQuery(conn, text, { readOnly: true }); if (!r.success) throw new Error(r.error); return r.rows; };
+// The data is in UTC. These two only have a clock in the computer's own time zone; the others are started in UTC.
+const CLOCK = { duckdb: (s) => s.replace(/\b(CURRENT_TIMESTAMP\b|now\(\))/gi, "(now() AT TIME ZONE 'UTC')"), mssql: (s) => s.replace(/\bGETDATE\(\)/gi, 'GETUTCDATE()').replace(/\bSYSDATETIME\(\)/gi, 'SYSUTCDATETIME()') };
+const run = async (conn, text) => { const r = await executeQuery(conn, CLOCK[conn.type]?.(text) ?? text, { readOnly: true }); if (!r.success) throw new Error(r.error); return r.rows; };
 const sorted = (sql) => { let deep = 0, last = false; for (const [m] of sql.replace(/'[^']*'/g, "''").matchAll(/[()]|ORDER\s+BY/gi)) { if (m === '(') deep++; else if (m === ')') deep--; else if (!deep) last = true; } return last; };
 const order = (rows, keep) => (keep ? rows : [...rows].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
 
@@ -103,8 +108,10 @@ async function compare(title, all, judge) {
   let left = 0;
   for (let i = 0; i < all.length; i += 8) {
     await Promise.all(all.slice(i, i + 8).map(async (c, j) => {
-      const done = await judge(c); if (!done) { left++; return; }
-      const { t, bad } = done;
+      // Both sides look at their own clock, so a sample can leave the time range in between.
+      let done = await judge(c); if (done?.bad && /now|ago|\[\d|CURRENT_TIMESTAMP/i.test(c.sql)) { await sleep(1500); done = await judge(c); }
+      if (!done) { left++; return; }
+      const { t, bad } = done; if (other.always) for (const k of ['notes', 'hints']) t[k] = t[k].filter((h) => !other.always.test(h));
       // A hint tells of other rows. It is no excuse for a query that does not even run.
       const verdict = !t.success ? 'refused' : bad ? (t.notes.length ? 'wrong, with a warning' : t.hints.length && /: other rows /.test(bad) ? 'other rows, with a hint' : 'WRONG WITHOUT A WARNING') : t.notes.length ? 'right, with a warning' : 'right';
       score[verdict]++;
@@ -116,18 +123,21 @@ async function compare(title, all, judge) {
   if (left) console.log(`  not judged, as the query itself did not run: ${left}`);
   return results;
 }
-const differ = (where, got, want) => { try { assert.deepEqual(got, want); return ''; } catch { return `${where}: other rows ${JSON.stringify(got).slice(0, 200)} wanted ${JSON.stringify(want).slice(0, 200)}`; } };
+// Two engines add up in another order, so the last of the three decimals may be one off.
+const near = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 0.0011 : Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => near(x, b[i])) : a === b);
+assert.ok(near([[1, 'a', 108.851]], [[1, 'a', 108.852]]) && !near([[108.85]], [[108.852]]) && !near([[1], [2]], [[1]]) && !near([['1']], [[1]]) && !near([[null]], [[0]]));
+const differ = (where, got, want) => { try { if (!near(got, want)) assert.deepEqual(got, want); return ''; } catch { return `${where}: other rows ${JSON.stringify(got).slice(0, 200)} wanted ${JSON.stringify(want).slice(0, 200)}`; } };
 
 try {
   const way = process.env.WAY;
   const [bases, targets] = await Promise.all([sqlServers(process.env.ONLY !== 'postgresql'), other.start({ dir, stops, sleep, freePort, TABLES, ROWS, objects })]);
   const [pg] = bases;
   const own = process.env.CASES && await import(pathToFileURL(resolve(process.env.CASES)));
-  const sets = (process.env.SET ?? 'main,held,blind,probes,exam,own').split(',');
+  const sets = (process.env.SET ?? (other.TABLES ? 'own' : 'main,held,blind,probes,exam,own')).split(',');
   const results = [];
   const given = process.env.COLUMNS === 'app' ? { to: await asTheApp(pg), from: await asTheApp(targets[0]) } : { to: columns, from: columns };
   if (way !== 'from' && (!own || own.cases)) for (const base of bases) {
-    const all = (own ? own.cases.map((c) => ({ ...c, set: 'own' })) : Object.entries({ main: cases, held: heldOut, blind, probes, exam, own: other.cases ?? [] }).flatMap(([set, list]) => (sets.includes(set) ? list.map((c) => ({ ...c, set })) : [])))
+    const all = (own ? own.cases.map((c) => ({ ...c, set: 'own' })) : Object.entries({ main: cases, held: heldOut, blind, probes, exam, own: [...(other.cases ?? []), ...unseen.cases] }).flatMap(([set, list]) => (sets.includes(set) ? list.map((c) => ({ ...c, set })) : [])))
       .filter((c) => c.from === base.type && !c.then);
     if (!all.length) continue;
     results.push(...await compare(`${base.type} to ${engine}`, all, async (c) => {
@@ -136,17 +146,17 @@ try {
       let bad = '';
       if (t.success) for (const conn of targets) {
         try {
-          const got = await run(conn, t.sql); const names = t.fields ?? Object.keys(want[0] ?? {}); const keep = sorted(c.sql);
-          bad ||= differ(conn.database, order(got.map((r) => names.map((n) => simple(r[n]))), keep), order(want.map((r) => (t.fields && Object.keys(r).length === t.fields.length ? Object.values(r) : names.map((n) => r[n])).map(simple)), keep));
+          const list = await run(conn, t.sql), got = t.fields ? list : answer(list, t.sql); const names = t.fields ?? Object.keys(want[0] ?? {}); const keep = sorted(c.sql);
+          bad ||= differ(conn.database, order(got.map(other.flat && !t.fields ? other.flat : (r) => r).map((r) => names.map((n) => simple(r[n]))), keep), order(want.map((r) => (t.fields && Object.keys(r).length === t.fields.length ? Object.values(r) : names.map((n) => r[n])).map(simple)), keep));
         } catch (e) { bad ||= `${conn.database}: ${e.message}`; }
       }
       return { t, bad };
     }));
   }
   if (way !== 'to' && (!own || own.queries)) for (const to of bases) {
-    results.push(...await compare(`${engine} to ${to.type}`, (own ?? other).queries.map((c) => ({ set: to.type, ...(typeof c === 'string' ? { sql: c } : c) })), async (c) => {
+    results.push(...await compare(`${engine} to ${to.type}`, (own?.queries ?? [...other.queries, ...unseen.queries]).map((c) => ({ set: to.type, ...(typeof c === 'string' ? { sql: c } : c) })), async (c) => {
       const wants = [];
-      if (!c.refuse) for (const conn of targets) if (!c.only || c.only === conn.database) { try { wants.push([conn.database, (await run(conn, c.sql)).map(flat)]); } catch (e) { console.log(`Does not run in ${engine}: ${c.sql}\n      ${e.message}`); failures++; return undefined; } }
+      if (!c.refuse) for (const conn of targets) if (!c.only || c.only === conn.database) { try { wants.push([conn.database, answer(await run(conn, c.sql), c.sql).map(flat)]); } catch (e) { console.log(`Does not run in ${engine}: ${c.sql}\n      ${e.message}`); failures++; return undefined; } }
       const t = translateAny(c.sql, dialectOf(engine), dialectOf(to.type), { columns: given.from });
       if (!t.success || c.refuse) return { t, bad: t.success ? 'had to be refused' : '' };
       try {

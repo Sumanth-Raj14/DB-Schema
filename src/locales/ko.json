@@ -2281,7 +2281,6 @@
  "One error number covers both. The message says which: a FOREIGN KEY conflict means the referenced row is missing (or still referenced, on a delete); a CHECK conflict means the value failed a rule on the table.": "오류 번호 하나가 두 가지를 모두 나타냅니다. 어느 쪽인지는 메시지에 나옵니다: FOREIGN KEY 충돌은 참조된 행이 없다는 뜻이고(삭제의 경우 아직 참조되고 있다는 뜻), CHECK 충돌은 값이 테이블의 규칙을 통과하지 못했다는 뜻입니다.",
  "One field out of a date or timestamp.": "날짜 또는 타임스탬프의 필드 하나.",
  "One field out of a date. SQL Server spelling of EXTRACT.": "날짜의 필드 하나. EXTRACT의 SQL Server 표기입니다.",
- "One of these does not use SQL, so the AI assistant has to translate.": "둘 중 하나가 SQL을 사용하지 않으므로 AI 어시스턴트가 변환해야 합니다.",
  "One output document per array element, then group to count each distinct element.": "배열 요소마다 문서 하나를 출력한 다음, 그룹화하여 고유한 요소별로 셉니다.",
  "One pair per line: the name here = the field of the form’s record.": "한 줄에 한 쌍: 여기의 이름 = 양식 레코드의 필드.",
  "One partition per": "파티션 단위",

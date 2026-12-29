@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { READ, WRITE, translateAny } from '../server/translateOther.js';
 import { CATALOG } from '../src/utils/engineCatalog.js';
-import { canTranslate, dialectOf } from '../src/utils/translateDialects.js';
+import { dialectOf } from '../src/utils/translateDialects.js';
 import { parseMongoQuery, runMongoCommand, shellToJson } from '../server/drivers/mongoQuery.js';
 
 // Rows are compared on real servers by scripts/verify-translate-other.mjs.
@@ -12,12 +12,11 @@ const to = (sql, from = 'postgresql') => translateAny(sql, dialectOf(from), dial
 const back = (text, target = 'postgresql', given = { columns }) => translateAny(text, dialectOf('mongodb'), dialectOf(target), given);
 const pipeline = (r) => { assert.ok(r.success, r.error); return parseMongoQuery(r.sql).pipeline; };
 
-test('the languages said to be built are the ones the server has', () => {
-  const said = (what) => [...new Set(CATALOG.map((e) => dialectOf(e.type)).filter((d) => d[what]).map((d) => d.language))].sort();
-  assert.deepEqual(said('writes'), Object.keys(WRITE).sort());
-  assert.deepEqual(said('reads'), Object.keys(READ).sort());
-  assert.ok(canTranslate(dialectOf('oracle'), dialectOf('mongodb')) && canTranslate(dialectOf('mongodb'), dialectOf('sqlite')));
-  assert.ok(!canTranslate(dialectOf('oracle'), dialectOf('redis')) && !canTranslate(undefined, dialectOf('mysql')));
+test('every engine in the catalogue is either SQL or a language the server reads and writes', () => {
+  const all = CATALOG.map((e) => dialectOf(e.type)), languages = [...new Set(all.filter((d) => !d.dialect).map((d) => d.language))].sort();
+  assert.deepEqual(languages, Object.keys(WRITE).sort());
+  assert.deepEqual(languages, Object.keys(READ).sort());
+  assert.ok(all.every((d) => d.dialect || d.form));
 });
 
 test('a condition never finds rows without a value by accident', () => {

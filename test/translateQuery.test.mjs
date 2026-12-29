@@ -82,7 +82,9 @@ test('the route translates, says how far the result was tested, and refuses the 
   assert.equal((await post({ sql, from: 'db2', to: 'firebird' })).level, 'syntax', 'the same general SQL is not the same SQL');
   assert.deepEqual([(await post({ sql, from: 'postgresql', to: 'neon' })).level, (await post({ sql, from: 'postgresql', to: 'neon' })).sql], ['same', sql]);
   assert.match((await post({ sql: 'SELECT a / b FROM t', from: 'postgresql', to: 'mysql', columns: [['a', 'int'], ['b', 'int'], 'junk', [1, 2]] })).sql, /TRUNCATE\(a \/ b, 0\)/);
-  assert.equal((await post({ sql, from: 'postgresql', to: 'redis' })).status, 400);
+  assert.equal((await post({ sql, from: 'postgresql', to: 'no such engine' })).status, 400);
+  assert.deepEqual((await post({ sql: 'up == 0', from: 'prometheus', to: 'graphite' })).success, false);
+  assert.equal((await post({ sql: 'MATCH (t:t) WHERE t.a > 1 RETURN t.a AS a', from: 'neo4j', to: 'mssql' })).sql, 'SELECT t.a FROM t WHERE t.a > 1');
   const mongo = await post({ sql, from: 'mysql', to: 'mongodb', columns: [['a', 'int', 't', 'required']] });
   assert.deepEqual([mongo.success, mongo.sql], [true, 'db.t.aggregate([ { "$limit": 2 }, { "$project": { "_id": 0, "a": 1 } } ])']);
   assert.deepEqual((await post({ sql: 'db.t.find({a: {$gt: 1}}, {_id: 0, a: 1}).limit(2)', from: 'mongodb', to: 'mssql' })).sql, 'SELECT TOP 2 a FROM t WHERE a > 1');

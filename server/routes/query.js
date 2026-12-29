@@ -4,7 +4,7 @@ import { executeQuery, cancelQuery, resolveKind, openTxnSession, txnExec, txnEnd
 import { writesAllowed, sessionSafe } from '../writeGate.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
-import { canTranslate, dialectOf } from '../../src/utils/translateDialects.js';
+import { dialectOf } from '../../src/utils/translateDialects.js';
 
 const router = Router();
 
@@ -252,7 +252,7 @@ router.post('/translate', async (req, res) => {
   if (typeof sql !== 'string' || !sql.trim()) return res.status(400).json({ success: false, error: 'sql is required' });
   if (sql.length > 100_000) return res.status(413).json({ success: false, error: 'The query is too long to translate (100,000 characters at most).' });
   const [a, b] = [from, to].map((type) => (typeof type === 'string' ? dialectOf(type) : undefined));
-  if (!canTranslate(a, b)) return res.status(400).json({ success: false, error: 'There is no translator between these two.' });
+  if (!a || !b) return res.status(400).json({ success: false, error: 'There is no translator between these two.' });
   try {
     // Loaded on first use: it is a large WebAssembly module.
     const [{ hasRules }, { translateAny }] = await Promise.all([import('../translate.js'), import('../translateOther.js')]);

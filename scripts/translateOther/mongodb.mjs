@@ -1,9 +1,5 @@
 /** MongoDB for scripts/verify-translate-other.mjs. */
-import * as exam from './mongodbExam.mjs';
-import { queries as own } from './mongodbQueries.mjs';
-
-export const queries = [...own, ...exam.queries];
-export const cases = exam.cases;
+export { queries } from './mongodbQueries.mjs';
 
 /** Two databases: one with NULLs, one where a NULL is a field that is not there. */
 export async function start({ TABLES, objects, stops }) {

@@ -1,0 +1,40 @@
+/** For scripts/verify-translate-other.mjs: PostgreSQL's queries on samples, and PromQL. `refuse` is for what has to be refused. */
+const pg = (sql) => ({ from: 'postgresql', sql });
+export const cases = [
+  "SELECT * FROM speed WHERE time > now() - interval '10 minutes'",
+  "SELECT time, value FROM speed WHERE time > now() - interval '15 minutes' AND machine = 'press-1' ORDER BY time",
+  "SELECT machine, avg(value) FROM speed WHERE time > now() - interval '1 hour' GROUP BY machine ORDER BY machine",
+  "SELECT machine, line, avg(value) AS a, FROM speed WHERE time > now() - interval '1 hour' GROUP BY machine, line".replace('a, FROM', 'a FROM'),
+  "SELECT line, avg(value) AS a FROM speed WHERE time > now() - interval '1 hour' AND line IN ('L1', 'L2') GROUP BY line ORDER BY a DESC LIMIT 1",
+  "SELECT date_trunc('hour', time) AS h, max(value) FROM speed WHERE time > now() - interval '1 day' GROUP BY 1 ORDER BY 1",
+  "SELECT date_trunc('hour', time) AS h, machine, count(*) FROM speed WHERE time >= '2026-03-01 06:00:00' AND time < '2026-03-01 10:00:00' GROUP BY 1, 2 ORDER BY 1, 2",
+  "SELECT date_bin('15 minutes', time, '2000-01-01') AS h, avg(value) FROM speed WHERE time >= '2026-03-01 06:00:00' AND time < '2026-03-01 08:00:00' AND line = 'L1' GROUP BY 1 ORDER BY 1",
+  "SELECT count(*) FROM speed WHERE time > now() - interval '10 min'",
+  "SELECT sum(value) FROM parts_total WHERE time BETWEEN '2026-03-01' AND '2026-03-02'",
+  "SELECT DISTINCT machine FROM speed WHERE time > now() - interval '10 min'",
+  "SELECT count(DISTINCT machine) AS n FROM speed WHERE time > now() - interval '10 min' AND line IS NOT NULL",
+  "SELECT DISTINCT ON (machine, line) machine, line, value FROM speed WHERE time > now() - interval '5 min' ORDER BY machine, line, time DESC",
+  "SELECT machine, max(value) - min(value) AS spread FROM speed WHERE time > now() - interval '30 min' GROUP BY machine HAVING max(value) > 100",
+  "SELECT line, sum(value) / 60 AS x FROM speed WHERE time > now() - interval '30 min' AND machine LIKE 'press%' AND line <> 'L2' GROUP BY line",
+  "SELECT machine, value FROM speed WHERE time > now() - interval '3 min' AND machine <> 'oven' AND line IS NULL",
+  "SELECT machine, min(value) FROM speed WHERE time > now() - interval '1 hour' AND line = 'L1' GROUP BY machine ORDER BY 2",
+  "SELECT machine, percentile_cont(0.9) WITHIN GROUP (ORDER BY value) FROM machine_up WHERE time > now() - interval '30 min' GROUP BY machine",
+  "SELECT machine, stddev_pop(value) FROM machine_up WHERE time > now() - interval '30 min' GROUP BY machine",
+  "SELECT avg(value) FROM speed WHERE time > now() - interval '20 min' AND (machine = 'oven' OR machine = 'press-2')",
+  "SELECT machine, round(avg(value)) FROM speed WHERE time > now() - interval '20 min' AND machine ~ '^press' GROUP BY machine",
+  "SELECT avg(value) * 2 + 1 FROM speed WHERE time > now() - interval '2 hours' AND time <= now() - interval '1 hour'",
+].map(pg);
+
+export const queries = [
+  'speed', 'speed{line="L1"}', 'speed{line=""}', 'speed{line!="L1"}', 'speed{machine=~"press.*"}', 'speed{machine!~"press.*|oven"}', 'speed{line=~"L1|"}', 'speed{machine=~".*i.*", line!=""}', "speed{machine=~'(?i)mix.+'}",
+  'speed{machine="oven"}[5m]', 'speed[3m] offset 10m', 'speed offset 30m', 'speed{machine="oven"} @ 1772347500',
+  'avg_over_time(speed[10m])', 'max_over_time(speed{line="L1"}[1h])', 'count_over_time(speed[1h])', 'quantile_over_time(0.5, speed[20m])', 'stddev_over_time(speed[20m])', 'last_over_time(speed[1h])', 'sum_over_time(machine_up[30m])',
+  'sum(speed)', 'sum by (line) (speed)', 'avg(speed) by (line)', 'max without (machine) (speed)', 'count(speed)', 'count(speed > 100)', 'min by (line) (speed{line!=""})', 'sum by (line) (avg_over_time(speed[10m]))', 'max by (line) (max_over_time(speed[1h]))', 'count by (line) (speed)', 'group by (line) (speed)', 'stddev(speed)', 'quantile(0.9, speed)', 'avg(count_over_time(speed[5m]))',
+  'topk(2, speed)', 'bottomk(1, speed)', 'topk(1, speed) by (line)', 'topk(2, avg_over_time(speed[10m])) * 2', 'sort_desc(sum by (line) (speed))', 'sort(speed)',
+  'speed > 80', 'speed > bool 80', '80 < speed', 'speed * 2 + 1', '(speed - 32) * 5 / 9', '100 - speed', '-speed', 'speed % 7', 'speed ^ 2', '1 + 2 * 3', 'vector(1)',
+  'rate(parts_total[5m])', 'increase(parts_total[10m])', 'sum(rate(parts_total[5m]))', 'sum by (line) (rate(parts_total{machine=~"press.*"}[5m])) * 60', 'irate(parts_total[5m])', 'delta(speed[10m])', 'idelta(speed[10m])', 'resets(parts_total[1h])', 'changes(machine_up[30m])',
+  'abs(speed - 90)', 'round(speed)', 'round(speed, 5)', 'ceil(speed)', 'floor(speed / 10)', 'clamp_max(speed, 90)', 'clamp(speed, 50, 90)', 'sqrt(speed)', 'ln(speed)', 'log10(speed)',
+  'sum(speed) / count(speed)', 'sum by (line) (speed) / count by (line) (speed)', 'speed / on (line) group_left () target_speed', 'speed > on (line) group_left target_speed', 'speed * on (machine) machine_up', 'speed and on (machine) machine_up == 1', 'speed unless on (machine) machine_up', 'avg_over_time(speed[5m]) - avg_over_time(speed[5m] offset 1h)', 'max_over_time(speed[10m]) - min_over_time(speed[10m])', 'avg(machine_up) * 100', 'sum(machine_up) / count(machine_up) < 0.99', 'avg_over_time(machine_up[30m]) < 1', 'speed - ignoring (line) speed offset 5m', 'count(machine_up == 0) > 0', 'speed == speed',
+  'absent(speed)', 'absent(speed{machine="none", site=~".*"})', 'absent(speed{machine="none"})', 'sum(increase(parts_total{machine="none"}[1h])) or vector(0)', 'max(speed) or vector(0)', 'floor((time() - timestamp(speed)) / 120)', 'timestamp(speed) - timestamp(speed)',
+  { sql: 'histogram_quantile(0.9, sum by (le) (rate(x_bucket[5m])))', refuse: true }, { sql: 'rate(parts_total[$__rate_interval])', refuse: true }, { sql: 'max_over_time(sum(speed)[1h:1m])', refuse: true }, { sql: 'speed or machine_up', refuse: true }, { sql: 'speed / machine_up', refuse: true }, { sql: 'label_replace(speed, "a", "$1", "machine", "(.*)")', refuse: true }, { sql: 'sum by (site) (speed)', refuse: true },
+];

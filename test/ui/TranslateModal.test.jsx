@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import TranslateModal from '../../src/components/TranslateModal';
 import { api } from '../../src/utils/api';
 import { AI_PROVIDER_LS, aiKeyLS } from '../../src/utils/aiProvider';
@@ -53,21 +53,22 @@ describe('TranslateModal', () => {
   });
 
   it('asks the assistant only when told to, and only with a key', async () => {
-    const rules = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'x', notes: [] });
+    vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: false, error: 'Not translated from SQL to Redis: JOIN.', notes: [] });
     const ai = vi.spyOn(api, 'aiChat').mockResolvedValue({ success: true, text: '```\ndb.orders.find({})\n```\n- No joins.' });
     localStorage.setItem('translateTo', 'redis');
     open();
-    expect(screen.getByText(/add your API key first/)).toBeTruthy();
+    await screen.findByText(/Redis: JOIN/);
+    expect(screen.getByText('Translate with AI').closest('button').title).toMatch(/add your API key first/);
     cleanup();
     localStorage.setItem(AI_PROVIDER_LS, 'anthropic'); localStorage.setItem(aiKeyLS('anthropic'), 'k');
     open();
+    await screen.findByText(/Redis: JOIN/);
     expect(ai).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Translate with AI'));
     await screen.findByText('db.orders.find({})');
     expect(screen.getByText('No joins.')).toBeTruthy();
     expect(screen.getByText(/Written by AI/)).toBeTruthy();
     expect(ai.mock.calls[0][0].system).toMatch(/orders \(qty int\)/);
-    await waitFor(() => expect(rules).not.toHaveBeenCalled());
   });
 
   it('offers the assistant where the query came back unchanged, and says why it did', async () => {

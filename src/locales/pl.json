@@ -2281,7 +2281,6 @@
  "One error number covers both. The message says which: a FOREIGN KEY conflict means the referenced row is missing (or still referenced, on a delete); a CHECK conflict means the value failed a rule on the table.": "Jeden numer błędu obejmuje oba przypadki. Komunikat mówi który: konflikt FOREIGN KEY oznacza, że brakuje wiersza docelowego (lub przy usuwaniu nadal są do niego odwołania); konflikt CHECK oznacza, że wartość nie spełniła reguły tabeli.",
  "One field out of a date or timestamp.": "Jedno pole z daty lub znacznika czasu.",
  "One field out of a date. SQL Server spelling of EXTRACT.": "Jedno pole z daty. Zapis EXTRACT dla SQL Server.",
- "One of these does not use SQL, so the AI assistant has to translate.": "Jedna z nich nie używa SQL, więc tłumaczyć musi asystent AI.",
  "One output document per array element, then group to count each distinct element.": "Jeden dokument wynikowy na element tablicy, a potem grupowanie, aby policzyć każdy unikatowy element.",
  "One pair per line: the name here = the field of the form’s record.": "Jedna para w wierszu: nazwa tutaj = pole rekordu formularza.",
  "One partition per": "Jedna partycja na",

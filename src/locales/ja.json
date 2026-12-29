@@ -2281,7 +2281,6 @@
  "One error number covers both. The message says which: a FOREIGN KEY conflict means the referenced row is missing (or still referenced, on a delete); a CHECK conflict means the value failed a rule on the table.": "1 つのエラー番号が両方を表します。どちらかはメッセージでわかります: FOREIGN KEY の競合は参照先の行がない (削除の場合は、まだ参照されている) こと、CHECK の競合は値がテーブルのルールを満たしていないことを意味します。",
  "One field out of a date or timestamp.": "日付またはタイムスタンプの 1 つのフィールド。",
  "One field out of a date. SQL Server spelling of EXTRACT.": "日付の 1 つのフィールド。EXTRACT の SQL Server での書き方です。",
- "One of these does not use SQL, so the AI assistant has to translate.": "どちらかが SQL を使わないため、AI アシスタントが変換します。",
  "One output document per array element, then group to count each distinct element.": "配列の要素ごとに 1 件のドキュメントを出力し、グループ化して一意の要素ごとに数えます。",
  "One pair per line: the name here = the field of the form’s record.": "1 行に 1 組: ここでの名前 = フォームのレコードのフィールド。",
  "One partition per": "パーティションの単位",
