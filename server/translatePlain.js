@@ -29,7 +29,7 @@ function only(what, body, ...keys) {
 
 export const family = (type) => {
   const t = String(type).toLowerCase();
-  return /^date\b/.test(t) && !/time/.test(t) ? 'date' : /timestamp|datetime|isodate/.test(t) ? 'timestamp' : /bool|^bit(\(1\))?$|^tinyint\(1\)/.test(t) ? 'bool' : /char|text|clob|string|uuid|enum|objectid|keyword/.test(t) ? 'text'
+  return /^date\b/.test(t) && !/time/.test(t) ? 'date' : /timestamp|datetime|isodate/.test(t) ? 'timestamp' : /bool|^bit(\(1\))?$|^tinyint\(1\)/.test(t) ? 'bool' : /^tag$|char|text|clob|string|uuid|enum|objectid|keyword/.test(t) ? 'text'
     : /int|serial|long|counter/.test(t) ? 'int' : /num|dec|float|double|real|money/.test(t) ? 'number' : undefined;
 };
 export const isNumber = (t) => t === 'int' || t === 'number';
@@ -130,8 +130,8 @@ function query(tree, ctx, outer) {
     q.select.push({ e, as: a?.alias?.name ?? naming(tree1, e) });
   }
   // Two columns of one name would be one field.
-  const used = new Set();
-  for (const s of q.select) if (s.as) { let n = s.as; for (let i = 2; used.has(n); i++) n = `${s.as}_${i}`; used.add(n); s.as = n; }
+  const used = new Set(), next = new Map();
+  for (const s of q.select) if (s.as) { let n = s.as, i = next.get(n) ?? 2; while (used.has(n)) n = `${s.as}_${i++}`; next.set(s.as, i); used.add(n); s.as = n; }
   const bare = (n) => (n.column && !n.column.table ? n.column.name.name : undefined);
   const byName = (n) => (n === undefined ? -1 : q.select.findIndex((s) => s.as?.toLowerCase() === n.toLowerCase()));
   const nth = (n) => { const i = value(n); if (typeof i !== 'number') return undefined; if (q.select.some((s) => s.star) && output(q)) q.select = output(q).map((s) => ({ ...s })); if (!q.select[i - 1]?.e) no(`position ${i} with SELECT *`); return i - 1; };
@@ -356,7 +356,7 @@ const AGG_NAME = { stddev_samp: 'stddev', var_samp: 'variance', logical_or: 'boo
 // Functions with one name and their type; 0 is the type of the first argument.
 const FN = {
   upper: 'text', lower: 'text', length: 'int', trim: 'text', btrim: 'text', ltrim: 'text', rtrim: 'text', left: 'text', right: 'text', concat: 'text', concat_ws: 'text', replace: 'text', split_part: 'text',
-  initcap: 'text', lpad: 'text', rpad: 'text', repeat: 'text', reverse: 'text', md5: 'text', chr: 'text', abs: 0, ceil: 'int', floor: 'int', round: 0, trunc: 0, power: 'number', sqrt: 'number', exp: 'number', ln: 'number', sign: 'int',
+  initcap: 'text', lpad: 'text', rpad: 'text', repeat: 'text', reverse: 'text', md5: 'text', chr: 'text', abs: 0, ceil: 'int', floor: 'int', round: 0, trunc: 0, power: 'number', sqrt: 'number', exp: 'number', ln: 'number', log10: 'number', sign: 'int',
   greatest: 0, least: 0, nullif: 0, now: 'timestamp', current_timestamp: 'timestamp', localtimestamp: 'timestamp', current_date: 'date', to_char: 'text', make_date: 'date', random: 'number', age: 'interval', date_bin: 'timestamp', regexp_replace: 'text',
   to_date: 'date', to_timestamp: 'timestamp', octet_length: 'int', string_to_array: undefined, array_to_string: 'text', array_length: 'int', cardinality: 'int', grouping: 'int', regexp_count: 'int', ascii: 'int',
   json_build_object: undefined, jsonb_build_object: undefined, json_build_array: undefined, jsonb_build_array: undefined,
@@ -384,6 +384,17 @@ function fit(e, type, ctx) {
 }
 /** The time between two dates, or a fixed interval, in seconds: that way they compare. */
 const LONG = { day: 86400, hour: 3600, minute: 60, second: 1, millisecond: 0.001 };
+const START = Date.parse('2000-01-01T00:00:00Z');
+/** DATE_BIN and TimescaleDB's TIME_BUCKET: the step as '5 minutes', and the first start since 2000. Whole hours, days and weeks are a DATE_TRUNC. */
+function bucket([step, x, from = lit('2000-01-03')], ctx) {
+  const m = step.is === 'interval' && step.parts.length === 1 ? [0, ...step.parts[0]] : /^\s*(\d+)\s*([a-z]+?)s?\s*$/i.exec(step.v ?? '') ?? no('DATE_BIN with this step');
+  const [n, u] = [Number(m[1]), UNITS[m[2].toLowerCase()]], a = fit(x, 'timestamp', ctx), first = Date.parse(`${String(from.v).replace(' ', 'T')}${/:/.test(from.v) ? 'Z' : 'T00:00:00Z'}`);
+  if (n === 1 && /month|quarter|year/.test(u)) return { is: 'trunc', type: 'timestamp', unit: u, a };
+  if (!LONG[u] || !(n > 0) || Number.isNaN(first)) no('DATE_BIN with this step or start');
+  const size = n * LONG[u] * 1000, late = (((first - START) % size) + size) % size;
+  const unit = size === 6048e5 && late === 1728e5 ? 'week' : late ? undefined : ['day', 'hour', 'minute', 'second'].find((k) => LONG[k] * 1000 === size);
+  return unit ? { is: 'trunc', type: 'timestamp', unit, a } : { is: 'fn', name: 'date_bin', type: 'timestamp', args: [lit(`${n} ${u}s`), a, lit(new Date(START + late).toISOString().slice(0, 19).replace('T', ' '), 'timestamp')] };
+}
 const seconds = (e) => (e.is === 'interval' && e.parts.every(([v, u]) => LONG[u] && typeof v === 'number') ? lit(e.parts.reduce((n, [v, u]) => n + v * LONG[u], 0)) : { is: 'part', type: 'number', part: 'epoch', a: e });
 function pair(l, r, ctx, scope) {
   let a = expression(l, ctx, scope), b = expression(r, ctx, scope);
@@ -528,7 +539,8 @@ function expression(n, ctx, scope) {
     if (/^json_?b?$/.test(d.data_type)) { if (typeof a.v === 'string') try { return { is: 'lit', type: 'json', v: JSON.parse(a.v) }; } catch { no('JSON that is not valid'); } return a.name === 'json_build_object' || a.name === 'array' ? a : no('CAST to JSON'); }
     if (d.data_type === 'time') return { is: 'fn', name: 'to_char', type: 'text', args: [fit(a, 'timestamp', ctx), lit('HH24:MI:SS')] };
     if (d.data_type === 'array') { const l = /^\{(.*)\}$/.exec(a.v ?? '')?.[1]; return l === undefined ? (a.name === 'array' ? a : no('CAST to an array')) : { is: 'fn', name: 'array', args: l === '' ? [] : l.split(',').map((x) => fit(lit(x.trim()), family(d.element_type?.data_type ?? ''), ctx)) }; }
-    const type = d.data_type === 'interval' ? no('CAST to INTERVAL') : family(`${d.data_type} ${d.name ?? ''}`.replace('var_char', 'varchar').trim());
+    if (d.data_type === 'interval') return typeof a.v === 'string' ? at({ interval: { this: { literal: { literal_type: 'string', value: a.v } } } }) : no('CAST to INTERVAL');
+    const type = family(`${d.data_type} ${d.name ?? ''}`.replace('var_char', 'varchar').trim());
     if (!type) no(`CAST to ${String(d.name ?? d.data_type).toUpperCase()}`);
     if (d.length && type === 'text') return { is: 'fn', name: 'left', type, args: [{ is: 'cast', type, a, to: type }, lit(d.length)] };
     const fits = fit(a, type, ctx);
@@ -545,6 +557,10 @@ function expression(n, ctx, scope) {
   if (k === 'coalesce') { let l = b.expressions.map(at); const type = l.map((e) => e.type).find((t) => t && t !== 'none'); l = l.map((e) => fit(e, type, ctx)); return { is: 'fn', name: 'coalesce', type, args: l }; }
   if (k === 'substring' && isText(b.start)) return { is: 'fn', name: 'regexp_substr', type: 'text', args: [at(b.this), at(b.start)] };
   if (k === 'substring') { only('SUBSTRING', b, 'this', 'start', 'length'); return { is: 'fn', name: 'substr', type: 'text', args: [b.this, b.start, b.length].filter(Boolean).map(at) }; }
+  if (k === 'log') {
+    const fn = (name, x) => ({ is: 'fn', name, type: 'number', args: [at(x)] });
+    return b.base ? { is: 'bin', op: '/', type: 'number', a: fn('ln', b.this), b: fn('ln', b.base) } : fn('log10', b.this);
+  }
   if (k === 'str_position') { only('POSITION', b, 'this', 'substr'); return { is: 'fn', name: 'position', type: 'int', args: [at(b.this), at(b.substr)] }; }
   if (k === 'mod_func') { const a = at(b.this), c = at(b.expression); return { is: 'bin', op: '%', type: both(a.type, c.type), a, b: c }; }
   if (k === 'trim') { only('TRIM', b, 'this', 'characters', 'position'); return { is: 'fn', type: 'text', name: { Both: 'trim', Leading: 'ltrim', Trailing: 'rtrim' }[b.position] ?? 'trim', args: [b.this, b.characters].filter(Boolean).map(at) }; }
@@ -615,6 +631,7 @@ function expression(n, ctx, scope) {
   if (called === 'regexp_match') return { is: 'fn', name: 'regexp_match', of_type: 'text', args: b.args.map(at) };
   // Without a fraction, and the same for numbers that are not whole.
   if (called === 'div') { const [a, c] = b.args.map(at), whole = a.type === 'int' && c.type === 'int', by = { is: 'bin', op: '/', type: whole ? 'int' : 'number', a, b: c }; return whole ? by : { is: 'fn', name: 'trunc', type: 'int', args: [by] }; }
+  if (called === 'date_bin' || called === 'time_bucket') return bucket(b.args.map(at), ctx);
   const fn = FN_NAME[called] ?? called;
   if (fn in FN) {
     if (b && fn !== 'grouping') only(said(fn), b, 'this', 'args', 'expression', 'expressions', 'no_parens', 'decimals', 'to');

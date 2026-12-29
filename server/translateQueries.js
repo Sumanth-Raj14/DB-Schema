@@ -38,7 +38,7 @@ const label = (e) => e.alias?.alias ?? e.column?.name;
 const used = (n) => { const out = []; rewrite(n, (k, b) => { if (k === 'column') out.push(b); }); return out; };
 const uses = (n, t) => used(n).some((c) => low(c.table) === t);
 
-const AGGREGATE = /^(count|count_if|arg_max|arg_min|max_by|min_by|first|last|mode|sum|avg|min|max|string_agg|group_concat|list_agg|array_agg|any_value|median|logical_(and|or)|bitwise_\w+_agg|bool_(and|or)|std\w*|var\w*|aggregate_function|within_group|XQ_JOIN|XQ_ARGMAX|XQ_PCTL|XQ_MODE|XQ_ANYVAL|quantile\w*|percentile\w*|approx\w*|total)$/i;
+const AGGREGATE = /^(j_s_o_n_(array|object)_agg|jsonb?_(object_)?agg|json_group_(array|object)|json_(array|object)agg|list|count|count_if|arg_max|arg_min|max_by|min_by|first|last|mode|sum|avg|min|max|string_agg|group_concat|list_agg|array_agg|any_value|median|logical_(and|or)|bitwise_\w+_agg|bool_(and|or)|std\w*|var\w*|aggregate_function|within_group|XQ_JOIN|XQ_ARGMAX|XQ_PCTL|XQ_MODE|XQ_ANYVAL|quantile\w*|percentile\w*|approx\w*|total)$/i;
 /** MAX(a, b) of SQLite is no aggregate: it picks from the row. */
 const isAggregate = (n) => AGGREGATE.test(kind(n)) || (AGGREGATE.test(name(n) ?? '') && !(/^(MAX|MIN)$/.test(name(n)) && n.function.args.length > 1));
 export const aggregates = (n) => (Array.isArray(n) ? n.some(aggregates) : !!n && typeof n === 'object' && (n.window_function ? aggregates([Object.values(n.window_function.this ?? {}).map((x) => [x?.this, x?.args]), n.window_function.over]) : (Object.keys(n).length === 1 && kind(n) !== 'var' && isAggregate(n)) || Object.values(n).some(aggregates)));
@@ -201,7 +201,7 @@ export function wholeQueries(ast, ctx) {
       const put = (n) => outside(n, (k, v, whole) => {
         if (/^GROUPING(_ID)?$/.test(name(whole))) return num(v.args.reduce((acc, x) => acc * 2 + (own.has(shape(x)) ? 0 : 1), 0));
         if (isAggregate(whole)) return whole;
-        return all.has(shape(whole)) && !own.has(shape(whole)) ? { null: {} } : undefined;
+        return all.has(shape(whole)) && !own.has(shape(whole)) ? { null: null } : undefined;
       });
       return { select: { ...q, expressions: q.expressions.map((e) => (e.column ? as(put(e), e.column.name) : put(e))), group_by: groupBy(set), having: q.having && { ...q.having, this: put(q.having.this) } } };
     })));
@@ -339,7 +339,10 @@ export function wholeQueries(ast, ctx) {
         return { alias: { ...shell('SELECT 1 FROM f(1) AS g(n)').select.from.expressions[0].alias, this: call('GENERATE_SERIES', ...made.native), alias: id(word ?? 'numbers'), column_aliases: [id(as1)] } };
       }
       if (list?.length) return derived(union(list.map((e, i) => ({ select: { ...SELECT(), expressions: [as(e, as1), ...(numbered ? [as(num(i + 1), numbered)] : [])] } }))), word ?? fresh('items'), lateral);
-      const rows = apart ? (fn !== 'REGEXP_SPLIT_TO_TABLE' || /^([^\\.*+?^${}()|[\]]|\\[.*+?^${}()|[\]])+$/.test(value(args[1]) ?? '') ? call('XQ_SPLITS', apart[0], isText(apart[1]) && fn === 'REGEXP_SPLIT_TO_TABLE' ? str(value(apart[1]).replaceAll('\\', '')) : apart[1]) : null) : ITEMS.test(fn) || (fn === 'OPENJSON' && !inner.open_j_s_o_n.expressions?.length) ? args.length === 1 && call('XQ_ITEMS', plainJson(args[0]), opened(as1, word) ? 'JSON' : 'TEXT') : null;
+      // These three have no arrays; ARRAY_AGG makes a JSON list there.
+      const held = fn === 'UNNEST' && args.length === 1 && !!bare(args[0])?.column && { sqlite: 'SQLite', tsql: 'SQL Server', mysql: 'MySQL' }[to];
+      if (held && b.from?.expressions.some((t) => t.table)) say(`${held} has no arrays. The list is read as JSON text there.`);
+      const rows = apart ? (fn !== 'REGEXP_SPLIT_TO_TABLE' || /^([^\\.*+?^${}()|[\]]|\\[.*+?^${}()|[\]])+$/.test(value(args[1]) ?? '') ? call('XQ_SPLITS', apart[0], isText(apart[1]) && fn === 'REGEXP_SPLIT_TO_TABLE' ? str(value(apart[1]).replaceAll('\\', '')) : apart[1]) : null) : ITEMS.test(fn) || held || (fn === 'OPENJSON' && !inner.open_j_s_o_n.expressions?.length) ? args.length === 1 && call('XQ_ITEMS', plainJson(args[0]), opened(as1, word) ? 'JSON' : 'TEXT') : null;
       const alias = word ?? fresh('item');
       const made = (call1, names) => ({ alias: { ...shell('SELECT 1 FROM f(1) AS g(n)').select.from.expressions[0].alias, this: call1, alias: id(alias), column_aliases: names.map(id) } });
       const asked = used([b.expressions, b.where_clause, b.group_by, b.order_by, b.joins?.map((j) => j.on)]).filter((c) => !c.table || low(c.table) === low(word)).map((c) => low(c.name));
@@ -680,7 +683,9 @@ export function wholeQueries(ast, ctx) {
     if (k === 'subscript' && source === PG && ['mysql', 'tsql', 'sqlite'].includes(to) && value(b.index) === 1) {
       // The first of an ordered list, without making the list. NULLs in the order come last there.
       const { array_agg: a } = kind(b.this) === 'paren' ? b.this.paren.this : b.this, [o] = a?.order_by ?? [];
-      return o && a.order_by.length === 1 && !a.distinct && !a.filter && !(o.nulls_first ?? o.desc) ? call('XQ_ARGMAX', a.this, o.this, o.desc ? 'DESC' : 'ASC', '') : undefined;
+      if (!o || a.order_by.length > 1 || a.distinct) return undefined;
+      if ((o.nulls_first ?? o.desc) && !(kind(o.this) === 'column' && ctx.must?.has(o.this.column.name.name.toLowerCase()))) say(`A row without a value to sort by comes first in PostgreSQL. The translation leaves it out.`);
+      return call('XQ_ARGMAX', a.this, a.filter ? expr('CASE WHEN $1 THEN $2 END', a.filter, o.this) : o.this, o.desc ? 'DESC' : 'ASC', '');
     }
     if (k === 'function' && b.name.toUpperCase() === 'STUFF') {
       const made = value(b.args[1]) === 1 && value(b.args[3]) === '' && joinedText(b.args[0].subquery?.this, value(b.args[2]));

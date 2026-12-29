@@ -300,6 +300,7 @@ class Pipeline {
       case 'sqrt': return { $sqrt: x() };
       case 'exp': return { $exp: x() };
       case 'ln': return { $ln: x() };
+      case 'log10': return { $log10: x() };
       case 'sign': return this.unlessNull(a, (v) => ({ $cmp: [v, 0] }));
       case 'greatest': return { $max: a.map((y) => this.val(y)) };
       case 'least': return { $min: a.map((y) => this.val(y)) };
@@ -352,7 +353,7 @@ class Pipeline {
       }
       case 'date_bin': {
         const m = /^(\d+)\s*(second|minute|hour|day)s?$/i.exec(a[0].v ?? '');
-        if (!m) no('DATE_BIN with this step');
+        if (!m || a[2].v !== '2000-01-01 00:00:00') no('DATE_BIN with this step or start');
         return { $dateTrunc: { date: this.day(a[1]), unit: m[2].toLowerCase(), binSize: Number(m[1]) } };
       }
       default: return no(`the function ${e.name.toUpperCase()}`);

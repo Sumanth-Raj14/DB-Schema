@@ -167,12 +167,12 @@ const toCharFormat = (v) => {
 
 /** Rules for one translation; `t` is what sourceRules in translate.js works with. */
 export function wordRules(t) {
-  const { from, to, say, typeOf, when, add, part, diff, elapsed, date, cat, cats, coalesce, lit, format, interval } = t;
+  const { from, to, say, typeOf, when, add, part, diff, elapsed, trunc, date, cat, cats, coalesce, lit, format, interval, unit } = t;
   const has = (op) => !!t.words?.[op];
   /** What a text in the query itself turns into can be seen here. */
   const tried = (s, as) => {
-    if (as === 'DATE') { const d = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s.trim()), at = d && new Date(`${d[0]}T00:00:00Z`); return at && !Number.isNaN(+at) && at.toISOString().startsWith(d[0]) ? lit(d[0], 'DATE') : d ? { null: {} } : undefined; }
-    if (as === 'INT') return /^\s*[+-]?\d+\s*$/.test(s) ? num(Number(s)) : { null: {} };
+    if (as === 'DATE') { const d = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s.trim()), at = d && new Date(`${d[0]}T00:00:00Z`); return at && !Number.isNaN(+at) && at.toISOString().startsWith(d[0]) ? lit(d[0], 'DATE') : d ? { null: null } : undefined; }
+    if (as === 'INT') return /^\s*[+-]?\d+\s*$/.test(s) ? num(Number(s)) : { null: null };
     return undefined;
   };
   const Y = (op, ...args) => (op === 'TRY' && isText(args[0]) && tried(value(args[0]), args[1])) || (has(op) ? call(`XQ_${op}`, ...args) : undefined);
@@ -280,7 +280,7 @@ export function wordRules(t) {
     if (SPLITS.test(name(list1)) && ['postgresql', 'duckdb', 'databricks', 'trino'].includes(from)) return split(list1.function.args[0], list1.function.args[1], i);
     if (name(list1) === 'XQ_REGEXTRACT') return typeof value(i) === 'number' ? Y('REGEXTRACT', list1.function.args[0], list1.function.args[1], i) : undefined;
     const items = asList(list1);
-    if (items) return typeof value(i) === 'number' ? items[value(i) - 1] ?? { null: {} } : pick(i, items.map((x, j) => [num(j + 1), x]));
+    if (items) return typeof value(i) === 'number' ? items[value(i) - 1] ?? { null: null } : pick(i, items.map((x, j) => [num(j + 1), x]));
     return undefined;
   };
   const extracted = (x, p, g, flags) => {
@@ -342,6 +342,26 @@ export function wordRules(t) {
     REGEXP_MATCH: ([x, p, f]) => (isText(p) ? extracted(x, p, /(^|[^\\])\((?!\?)/.test(value(p)) ? 1 : 0, value(f)) : undefined),
   };
   const count = (x) => (SPLITS.test(name(x)) ? cond('$1 + 1', parts(...x.function.args)) : asList(x) && to !== 'postgresql' && to !== 'duckdb' ? num(asList(x).length) : undefined);
+  /**
+   * The start of the 5 minutes, 2 hours, … a time is in. `origin` is where one of them starts;
+   * XQ_BUCKET(time, seconds, seconds between 1970 and the first start after it).
+   */
+  const bucket = (x, step, origin) => {
+    const all = isText(step) ? interval({ interval: { this: step } }) : interval(step), [n, u] = all?.length === 1 ? all[0] : [];
+    const count1 = value(n), start = typeof origin === 'string' ? origin : (origin?.cast?.this ?? (name(origin) === 'XQ_LIT' ? origin.function.args[0] : origin))?.literal?.value;
+    if (!Number.isInteger(count1) || count1 < 1 || !/^\d{4}-\d\d-\d\d([ T][\d:.]+)?$/.test(start ?? '')) return undefined;
+    const size = { SECOND: 1, MINUTE: 60, HOUR: 3600, DAY: 86400, WEEK: 604800 }[u], from1970 = Date.parse(`${start.replace(' ', 'T')}${/[ T]/.test(start) ? '' : 'T00:00:00'}Z`) / 1000;
+    if (!size) return count1 === 1 ? trunc(u, x) : undefined;
+    const s = count1 * size, phase = ((from1970 % s) + s) % s;
+    return !phase && count1 === 1 && u !== 'WEEK' ? trunc(u, x) : u === 'WEEK' && count1 === 1 && phase === 345600 ? trunc(u, x) : Y('BUCKET', when(x), s, phase);
+  };
+  const MONDAY = '2000-01-03';
+  Object.assign(ANY, {
+    DATE_BIN: ([n, x, o]) => bucket(x, n, o), TIME_BUCKET: ([n, x, o]) => bucket(x, n, o ?? MONDAY),
+    DATE_BUCKET: ([u, n, x, o]) => (unit(u) && typeof value(n) === 'number' ? bucket(x, str(`${value(n)} ${unit(u)}`), o ?? '1900-01-01') : undefined),
+    TOSTARTOFINTERVAL: ([x, n]) => bucket(x, n, MONDAY), TOSTARTOFFIVEMINUTES: ([x]) => bucket(x, str('5 minutes'), MONDAY), TOSTARTOFFIVEMINUTE: ([x]) => bucket(x, str('5 minutes'), MONDAY),
+    TOSTARTOFTENMINUTES: ([x]) => bucket(x, str('10 minutes'), MONDAY), TOSTARTOFFIFTEENMINUTES: ([x]) => bucket(x, str('15 minutes'), MONDAY),
+  });
   const add2 = (x, n, sign) => { const all = interval(n) ?? [[n, 'DAY']]; return all.reduce((acc, [amount, u]) => acc && add(acc, sign < 0 ? (typeof value(amount) === 'number' ? num(-value(amount)) : cond('-$1', amount)) : amount, u), x); };
 
   const OWN = {
@@ -376,11 +396,24 @@ export function wordRules(t) {
   }
   const own = OWN[from] ?? {};
 
+  /** Values gathered in a list. Where there are no lists, the text of a JSON one stands in: LIST(value, 'DF ad', filter, sort keys). */
+  const listed = (b, x) => {
+    if (b.limit) return undefined;
+    if (to === 'tsql' && /JSON/.test(name(x) ?? '')) { say('SQL Server cannot gather JSON objects in a list like this. Write SELECT … FOR JSON PATH instead.'); return undefined; }
+    const keys = b.order_by?.length ? b.order_by : b.distinct && from !== 'sqlite' ? [{ this: x }] : [];
+    // f or l: where the empty values stand, when that is not where the other database has them.
+    const last = (d, desc) => (d === 'duckdb' ? true : ['postgresql', 'oracle'].includes(d) ? !desc : !!desc);
+    const how = keys.map((o) => { const l = typeof o.nulls_first === 'boolean' ? !o.nulls_first : last(from, o.desc); return `${o.desc ? 'd' : 'a'}${l === last(to, o.desc) ? '' : l ? 'l' : 'f'}`; });
+    if (to === 'mysql' && (b.filter || b.distinct || keys.length)) say.hint('MySQL cuts a list like this off at 1024 characters and then reports an error. Set group_concat_max_len higher for long ones.');
+    const made = Y('LIST', x, `${b.distinct ? 'D' : ''}${b.filter ? 'F' : ''} ${how.join(' ')}`, ...(b.filter ? [b.filter] : []), ...keys.map((o) => o.this));
+    return made && from === 'sqlite' ? cond("COALESCE($1, '[]')", made) : made;
+  };
   /** The word for one node, undefined when the ordinary rules should see it. */
   const look = (k, b) => {
     switch (k) {
       case 'function': {
         const fn = b.name.toUpperCase();
+        if ((LISTS.test(fn) && b.args.length === 1) || (OBJECTS.test(fn) && b.args.length === 2)) return look('aggregate_function', b);
         if (/^(LEFT|RIGHT)$/.test(fn) && typeof value(b.args[1]) === 'number' && value(b.args[1]) < 0) {
           const off = -value(b.args[1]);
           return fn === 'RIGHT' ? call('SUBSTRING', b.args[0], off + 1) : cond('CASE WHEN LENGTH($1) > $2 THEN SUBSTRING($1, 1, LENGTH($1) - $2) WHEN $1 IS NOT NULL THEN $3 END', b.args[0], num(off), str(''));
@@ -389,15 +422,13 @@ export function wordRules(t) {
         const f = Object.hasOwn(own, fn) ? own[fn] : ANY[fn];
         return Object.hasOwn(own, fn) || Object.hasOwn(ANY, fn) ? f?.(b.args, b) || undefined : undefined;
       }
-      case 'array_agg': {
-        // No lists in these: a JSON text of the values stands in for one.
-        if (!['sqlite', 'mysql', 'tsql'].includes(to) || b.order_by?.length > 1 || (to !== 'mysql' && b.filter)) return undefined;
-        if (to === 'mysql' && b.filter) say('MySQL also puts NULL into the list for the rows that FILTER leaves out.');
-        if (to === 'mysql' && b.order_by?.length) say('MySQL gives the list in no particular order.');
-        if (to === 'mysql' && b.distinct) say('MySQL keeps equal values in the list.');
-        const [o] = b.order_by ?? [];
-        return Y('LIST', b.filter ? cond('CASE WHEN $1 THEN $2 END', b.filter, b.this) : b.this, b.distinct ? 'DISTINCT ' : '', ...(o ? [o.this, o.desc ? ' DESC' : ''] : []));
-      }
+      // MySQL's names for them; JSON_ARRAYAGG(x) there takes no more than x.
+      case 'j_s_o_n_array_agg': return from === 'mysql' ? listed({ ...b, order_by: null }, b.this) : undefined;
+      case 'j_s_o_n_object_agg': { const p = b.expressions[0]?.j_s_o_n_key_value, key = p?.this.var ? one(p.this.var.this, 'postgresql') : p?.this; return from === 'mysql' && p && b.expressions.length === 1 ? Y('OBJ', key, p.expression) : undefined; }
+      case 'array_agg':
+        if (['sqlite', 'mysql', 'tsql'].includes(to)) return listed(b, b.this);
+        // PostgreSQL sorts to find the different ones, and so shows them sorted.
+        return b.distinct && !b.order_by?.length && from === 'postgresql' && to === 'duckdb' ? { array_agg: { ...b, order_by: one('ARRAY_AGG(a ORDER BY a)', 'postgresql').array_agg.order_by.map((o) => ({ ...o, this: b.this })) } } : undefined;
       case 'initcap': return Y('INITCAP', b.this);
       case 'overlay': return b.length && Y('STUFF', b.this, b.from, b.length, b.replacement);
       case 'char_func': return b.args.length === 1 ? Y('CHR', b.args[0]) : undefined;
@@ -443,12 +474,16 @@ export function wordRules(t) {
       case 'variance': case 'var_samp': case 'var_pop': return deviation('VAR', k === 'var_pop' || (k === 'variance' && from === 'mysql') ? 'POP' : 'SAMP', b);
       case 'aggregate_function': {
         const [x, y] = b.args, fn = b.name.toUpperCase();
+        if (LISTS.test(fn) && b.args.length === 1 && !(fn === 'LIST' && !['sqlite', 'mysql', 'tsql'].includes(to))) return listed(b, x);
+        if (OBJECTS.test(fn) && b.args.length === 2 && !b.distinct && !b.order_by?.length) return Y('OBJ', x, y, ...(b.filter ? [b.filter] : []));
         if (b.filter || b.distinct) return undefined;
         if (/^(ARG_?MAX|MAX_?BY|ARG_?MIN|MIN_?BY)$/.test(fn) && b.args.length === 2) return Y('ARGMAX', x, y, /MAX/.test(fn) ? 'DESC' : 'ASC', 'both');
         if (fn === 'CORR') return Y('CORR', x, y);
         const q = /^(QUANTILE|QUANTILE_CONT|QUANTILE_DISC)$/.exec(fn);
         return q && typeof value(y) === 'number' ? Y('PCTL', x, y, fn === 'QUANTILE_CONT' ? 'CONT' : 'DISC', 'ASC') : undefined;
       }
+      // LOG(x) is to the base 10 here; where it is to the base e, it is read as LN.
+      case 'log': return b.base ? undefined : Y('LOGTEN', b.this);
       case 'median': return b.filter || b.distinct ? undefined : Y('PCTL', b.this, 0.5, 'CONT', 'ASC');
       case 'mode': return b.this && kind(b.this) && kind(b.this) !== 'null' && !b.filter ? Y('MODE', b.this) : undefined;
       case 'any_value': return b.filter ? undefined : Y('ANYVAL', b.this);
@@ -510,6 +545,19 @@ export function wordRules(t) {
 
 /* ── what the second database says ───────────────────────────────────────── */
 
+/** What gathers values in a list, and names with values in an object. */
+export const LISTS = /^(JSONB?_AGG|JSON_GROUP_ARRAY|JSON_ARRAYAGG|LIST)$/i, OBJECTS = /^(JSONB?_OBJECT_AGG|JSON_GROUP_OBJECT|JSON_OBJECTAGG)$/i;
+/** LIST's second argument, read: the filter and the sort keys with where they stand. */
+const listAs = (v, sort) => {
+  const [flags, ...keys] = v[1].split(' ').filter((x, i) => !i || x), first = flags.includes('F') ? 4 : 3;
+  return { d: flags.includes('D') ? 'DISTINCT ' : '', only: flags.includes('F') ? '$3' : '', order: keys.map((k, i) => sort(`$${first + i}`, k[0] === 'd' ? ' DESC' : '', k[1])).join(', ') };
+};
+const nullsSaid = (x, desc, at) => `${x}${desc}${at ? ` NULLS ${at === 'l' ? 'LAST' : 'FIRST'}` : ''}`;
+const nativeList = (fn) => (v) => { const { d, only, order } = listAs(v, nullsSaid); return `${fn}(${d}$1${order && ` ORDER BY ${order}`})${only && ` FILTER (WHERE ${only})`}`; };
+const nativeObject = (fn) => (v, n) => `${fn}($1, $2)${n > 2 ? ' FILTER (WHERE $3)' : ''}`;
+/** A value as JSON. */
+const jsonText = { mysql: (x, type) => (type === 'text' ? `COALESCE(JSON_QUOTE(${x}), 'null')` : `JSON_EXTRACT(JSON_ARRAY(${x}), '$[0]')`),
+  tsql: (x, type) => `COALESCE(${/^(int|number)$/.test(type) ? `CAST(${x} AS NVARCHAR(MAX))` : `'"' + STRING_ESCAPE(CAST(${x} AS NVARCHAR(MAX)), 'json') + '"'`}, 'null')` };
 const each = (n, join = ', ', f = (i) => `$${i}`) => list(n, (i) => f(i)).join(join);
 /** TRANSLATE as one REPLACE around another, when no step undoes the one before. */
 const replaces = (start) => (v) => {
@@ -551,13 +599,21 @@ const wholeArg = (v, i) => (v[i - 1] === undefined ? `CAST($${i} AS INTEGER)` : 
 const nullSafe = (x) => `CASE WHEN $1 IS NOT NULL THEN ${x} END`;
 
 const PG = {
+  LOGTEN: () => 'LOG10($1)',
+  BUCKET: (v, n, t) => `DATE_BIN('${every(v).join(' ').toLowerCase()}${every(v)[0] > 1 ? 's' : ''}', ${moment(t)}, TIMESTAMP '${startAt('2000-01-01', v)}')`,
   REPEAT: () => 'REPEAT($1, $2)', ASCII: () => 'ASCII($1)', CHR: () => 'CHR($1)', TRIMC: (v) => `${v[2]}TRIM($1, $2)`, OCTETS: () => 'OCTET_LENGTH($1)', TRANS: () => 'TRANSLATE($1, $2, $3)', STUFF: () => 'OVERLAY($1 PLACING $4 FROM $2 FOR $3)',
   REGPOS: (v) => `REGEXP_INSTR($1, $2${v[2] ? ", 1, 1, 0, 'i'" : ''})`, REGEXTRACT: (v) => (v[2] ? `REGEXP_SUBSTR($1, $2, 1, 1, '', ${v[2]})` : 'REGEXP_SUBSTR($1, $2)'), HEXT: () => "UPPER(ENCODE(CONVERT_TO($1, 'UTF8'), 'hex'))", HEXN: () => 'UPPER(TO_HEX($1))',
   SD: (v) => `STDDEV_${v[1]}($1)`, VAR: (v) => `VAR_${v[1]}($1)`, CORR: () => 'CORR($1, $2)', MKDATE: (v) => `MAKE_DATE(${list(3, (i) => wholeArg(v, i)).join(', ')})`, MKTIME: (v) => `MAKE_TIMESTAMP(${list(6, (i) => (i < 6 ? wholeArg(v, i) : '$6')).join(', ')})`, HEAD: () => 'ARRAY_TO_STRING((STRING_TO_ARRAY($1, $2))[1:$3], $2)', TAIL: () => 'SPLIT_PART($1, $2, -1)', FROMEPOCH: () => "(TO_TIMESTAMP($1) AT TIME ZONE 'UTC')", TIME: () => 'CAST($1 AS TIME)',
   ISNUM: () => `$1 ~ ${NUMBER}`, CUT: (v, n) => (n > 1 && v[1] !== 0 ? 'TRUNC(CAST($1 AS NUMERIC), $2)' : 'TRUNC($1)'), JSON: (v) => `(CAST($1 AS JSONB) #>${v[2] === 'text' ? '>' : ''} ${quoted(`{${steps(v[1]).join(',')}}`)})`, JSONLEN: () => 'JSONB_ARRAY_LENGTH(CAST($1 AS JSONB))', JSONOBJ: (v, n) => `JSON_BUILD_OBJECT(${each(n)})`,
   NUM: (v) => `TO_CHAR($1, ${toCharFormat(v)})`, INITCAP: () => 'INITCAP($1)', CEIL: () => 'CEIL($1)', TRY: (v) => (v[1] === 'DATE' ? `CASE WHEN $1 ~ ${REAL_DAY} THEN CAST($1 AS DATE) END` : tries((p) => `$1 ~ ${p}`, { INT: 'INTEGER' })(v)),
+  LIST: nativeList('JSON_AGG'), OBJ: nativeObject('JSON_OBJECT_AGG'),
   ARGMAX: (v) => `(ARRAY_AGG($1 ORDER BY $2 ${v[2]}) FILTER (WHERE ${v[3] ? '$1 IS NOT NULL AND ' : ''}$2 IS NOT NULL))[1]`, PCTL: (v) => `PERCENTILE_${v[2]}($2) WITHIN GROUP (ORDER BY $1${v[3] === 'DESC' ? ' DESC' : ''})`, MODE: () => 'MODE() WITHIN GROUP (ORDER BY $1)', ANYVAL: () => 'MIN($1)',
 };
+/** A time bucket of v[1] seconds as [5, 'MINUTE'], and the first start of one after `base`. */
+/** A step in its largest unit that also fits where it starts. */
+const every = (v, late = 0) => [['DAY', 86400], ['HOUR', 3600], ['MINUTE', 60], ['SECOND', 1]].filter(([, s]) => v[1] % s === 0 && late % s === 0).map(([u, s]) => [v[1] / s, u])[0];
+const startAt = (base, v) => { const b = Date.parse(`${base}T00:00:00Z`) / 1000; return new Date((b + ((((v[2] - b) % v[1]) + v[1]) % v[1])) * 1000).toISOString().slice(0, 19).replace('T', ' ').replace(' 00:00:00', ''); };
+const moment = (t) => (t[0] === 'date' ? 'CAST($1 AS TIMESTAMP)' : '$1');
 const extractLite = (v) => {
   const run = typeof v[1] === 'string' && /^(\(?)\[?[^\]]*\]?\+(\)?)\$$/.test(v[1]) && oneSet(v[1].slice(0, -1));
   if (run?.run) return `NULLIF((${PLACES} SELECT SUBSTR($1, COALESCE(MAX(at_), 0) + 1) FROM places WHERE ${inLite(run, 'SUBSTR($1, at_, 1)', !run.not)}), '')`;
@@ -587,14 +643,21 @@ export const WORDS = {
   postgresql: PG,
   duckdb: {
     PAIR: () => `JSON_EXTRACT_STRING($1, '$."' || $2 || '"')`, MOD: () => '$1 % $2',
-    ...PG, HEAD: () => 'ARRAY_TO_STRING((STRING_SPLIT($1, $2))[1:$3], $2)', TRIMC: (v) => `${v[2] === 'B' ? '' : v[2]}TRIM($1, $2)`, OCTETS: () => 'STRLEN($1)', STUFF: () => 'LEFT($1, $2 - 1) || $4 || SUBSTRING($1, $2 + $3)', REGPOS: (v) => `CASE WHEN REGEXP_MATCHES($1, ${v[2] ? quoted(`(?i)${v[1]}`) : '$2'}) THEN STRPOS($1, REGEXP_EXTRACT($1, ${v[2] ? quoted(`(?i)${v[1]}`) : '$2'})) WHEN $1 IS NOT NULL THEN 0 END`,
+    ...PG, BUCKET: (v, n, t) => PG.BUCKET(v, n, t).replace(/DATE_BIN\('(.*?)',/, "TIME_BUCKET(INTERVAL '$1',"), HEAD: () => 'ARRAY_TO_STRING((STRING_SPLIT($1, $2))[1:$3], $2)', TRIMC: (v) => `${v[2] === 'B' ? '' : v[2]}TRIM($1, $2)`, OCTETS: () => 'STRLEN($1)', STUFF: () => 'LEFT($1, $2 - 1) || $4 || SUBSTRING($1, $2 + $3)', REGPOS: (v) => `CASE WHEN REGEXP_MATCHES($1, ${v[2] ? quoted(`(?i)${v[1]}`) : '$2'}) THEN STRPOS($1, REGEXP_EXTRACT($1, ${v[2] ? quoted(`(?i)${v[1]}`) : '$2'})) WHEN $1 IS NOT NULL THEN 0 END`,
     REGEXTRACT: (v) => `CASE WHEN REGEXP_MATCHES($1, $2) THEN REGEXP_EXTRACT($1, $2${v[2] ? ', $3' : ''}) END`, HEXT: () => 'HEX($1)', HEXN: () => 'HEX($1)', FROMEPOCH: () => 'MAKE_TIMESTAMP(CAST(CAST($1 AS DOUBLE) * 1000000 AS BIGINT))', ISNUM: () => 'TRY_CAST($1 AS DOUBLE) IS NOT NULL', CUT: (v, n) => (n > 1 && v[1] ? `TRUNC($1 * ${10 ** v[1]}) / ${10 ** v[1]}` : 'TRUNC($1)'),
     JSON: (v) => `JSON_EXTRACT${v[2] === 'text' ? '_STRING' : ''}($1, $2)`, JSONLEN: () => 'JSON_ARRAY_LENGTH($1)', JSONOBJ: (v, n) => `JSON_OBJECT(${each(n)})`, NUM: (v) => `FORMAT('{:${v[2] ? ',' : ''}${v[3] > 1 ? `0${v[3] + (v[1] ? v[1] + 1 : 0)}` : ''}.${v[1]}f}', CAST(ROUND($1, ${v[1]}) AS DOUBLE))`,
+    LIST: (v) => `TO_JSON(${nativeList('LIST')(v)})`, OBJ: (v, n) => (n > 2 ? 'TO_JSON(MAP(LIST($1) FILTER (WHERE $3), LIST($2) FILTER (WHERE $3)))' : 'JSON_GROUP_OBJECT($1, $2)'),
     INITCAP: () => `(SELECT STRING_AGG(${initial((i) => `SUBSTRING($1, ${i}, 1)`, (c) => `REGEXP_MATCHES(${c}, '[[:alnum:]]')`)}, '' ORDER BY at_) FROM (SELECT UNNEST(RANGE(1, LENGTH($1) + 1)) AS at_) AS places)`,
     ARGMAX: (v) => `ARG_M${v[2] === 'DESC' ? 'AX' : 'IN'}($1, $2)`, MODE: () => 'MODE($1)', ANYVAL: () => 'ANY_VALUE($1)', TRY: (v) => `TRY_CAST($1 AS ${{ INT: 'INTEGER', NUMERIC: 'DOUBLE' }[v[1]] ?? v[1]})`, PCTL: (v, n, t) => `QUANTILE_${v[2]}(${v[2] === 'CONT' && !['date', 'timestamp'].includes(t[0]) ? 'CAST($1 AS DOUBLE)' : '$1'}, ${v[3] === 'DESC' ? 1 - v[1] : v[1]})`,
   },
   mysql: {
-    LIST: () => 'JSON_ARRAYAGG($1)', PAIR: () => `JSON_UNQUOTE(JSON_EXTRACT($1, CONCAT('$."', $2, '"')))`,
+    LOGTEN: () => 'LOG10($1)',
+    BUCKET: (v) => { const [k, u] = every(v), o = `TIMESTAMP '${startAt('1970-01-01', v).padEnd(19, ' 00:00:00')}'`; return `TIMESTAMPADD(${u}, FLOOR(TIMESTAMPDIFF(${u}, ${o}, $1) / ${k}) * ${k}, ${o})`; },
+    LIST: (v, n, t) => {
+      const { d, only, order } = listAs(v, (x, desc, at) => `${at ? `${x} IS ${at === 'l' ? '' : 'NOT '}NULL, ` : ''}${x}${desc}`), one = jsonText.mysql('$1', t[0]);
+      return d || only || order ? `CAST(CONCAT('[', GROUP_CONCAT(${d}${only ? `CASE WHEN ${only} THEN ${one} END` : one}${order && ` ORDER BY ${order}`} SEPARATOR ','), ']') AS JSON)` : 'JSON_ARRAYAGG($1)';
+    },
+    OBJ: (v, n, t) => `CAST(CONCAT('{', GROUP_CONCAT(${n > 2 ? 'CASE WHEN $3 THEN ' : ''}CONCAT(JSON_QUOTE(${t[0] === 'text' ? '$1' : 'CAST($1 AS CHAR)'}), ':', ${jsonText.mysql('$2', t[1])})${n > 2 ? ' END' : ''} SEPARATOR ','), '}') AS JSON)`, PAIR: () => `JSON_UNQUOTE(JSON_EXTRACT($1, CONCAT('$."', $2, '"')))`,
     HEAD: () => 'SUBSTRING_INDEX($1, $2, $3)', TAIL: () => 'SUBSTRING_INDEX($1, $2, -1)', REPEAT: PG.REPEAT, ASCII: () => 'ORD($1)', CHR: () => nullSafe('CHAR($1 USING utf8mb4)'), OCTETS: PG.OCTETS, TRANS: replaces('$1'), STUFF: () => 'INSERT($1, $2, $3, $4)', REGPOS: (v) => `REGEXP_INSTR($1, $2, 1, 1, 0, '${v[2] ?? 'c'}')`,
     TRIMC: (v) => (v[1]?.length === 1 ? `TRIM(${{ L: 'LEADING', R: 'TRAILING', B: 'BOTH' }[v[2]]} $2 FROM $1)` : charsIn(v) ? `REGEXP_REPLACE($1, ${quoted({ L: `^[${inBrackets(v[1])}]+`, R: `[${inBrackets(v[1])}]+$`, B: `^[${inBrackets(v[1])}]+|[${inBrackets(v[1])}]+$` }[v[2]])}, '', 1, 0, 'c')` : undefined),
     REGEXTRACT: (v) => (v[2] ? (typeof v[1] === 'string' ? `REGEXP_REPLACE(REGEXP_SUBSTR($1, $2, 1, 1, 'c'), ${quoted(`^(?:${v[1]})$`)}, '$${v[2]}', 1, 1, 'c')` : undefined) : "REGEXP_SUBSTR($1, $2, 1, 1, 'c')"), HEXT: () => 'HEX($1)', HEXN: () => 'HEX($1)', SD: PG.SD, VAR: PG.VAR, CORR: alike((x) => `STDDEV_POP(${x})`),
@@ -606,7 +669,15 @@ export const WORDS = {
     PCTL: down(percentile((i) => `SUBSTRING_INDEX(SUBSTRING_INDEX(${MLIST}, ',', ${i} + 1), ',', -1)`, 'COUNT($1)', (x) => `FLOOR(${x})`, (x) => `CEIL(${x})`)), ANYVAL: () => 'MIN($1)', CS: () => '$1 COLLATE utf8mb4_bin',
   },
   tsql: {
-    LIST: (v, n, t) => (v[1] || !t[0] ? undefined : `'[' + COALESCE(STRING_AGG(COALESCE(${/^(int|number)$/.test(t[0]) ? 'CAST($1 AS NVARCHAR(MAX))' : `'"' + STRING_ESCAPE(CAST($1 AS NVARCHAR(MAX)), 'json') + '"'`}, 'null'), ',')${n > 2 ? ` WITHIN GROUP (ORDER BY $3${v[3]})` : ''}, '') + ']'`),
+    LOGTEN: () => 'LOG10($1)',
+    // Seconds since 1900 are too many for DATEDIFF.
+    BUCKET: (v) => { const [k, u] = every(v, v[2]), o = startAt(u === 'SECOND' ? '2000-01-01' : '1900-01-01', v); return `DATEADD(${u}, DATEDIFF(${u}, '${o}', $1) / ${k} * ${k}, CAST('${o}' AS DATETIME2))`; },
+    LIST: (v, n, t) => {
+      const { d, only, order } = listAs(v, (x, desc, at) => `${at ? `CASE WHEN ${x} IS NULL THEN ${at === 'l' ? '1 ELSE 0' : '0 ELSE 1'} END, ` : ''}${x}${desc}`);
+      if (d) throw new Error('SQL Server cannot gather different values in a list (DISTINCT). Select them with DISTINCT in a subquery first.');
+      return !t[0] ? undefined : `'[' + STRING_AGG(${only ? `CASE WHEN ${only} THEN ${jsonText.tsql('$1', t[0])} END` : jsonText.tsql('$1', t[0])}, ',')${order && ` WITHIN GROUP (ORDER BY ${order})`} + ']'`;
+    },
+    OBJ: (v, n, t) => (t[1] ? `'{' + STRING_AGG(${n > 2 ? 'CASE WHEN $3 THEN ' : ''}'"' + STRING_ESCAPE(CAST($1 AS NVARCHAR(MAX)), 'json') + '":' + ${jsonText.tsql('$2', t[1])}${n > 2 ? ' END' : ''}, ',') + '}'` : undefined),
     HEAD: () => `(SELECT STRING_AGG(value, $2) WITHIN GROUP (ORDER BY CAST([key] AS INT)) FROM OPENJSON('["' + REPLACE(STRING_ESCAPE($1, 'json'), $2, '","') + '"]') WHERE CAST([key] AS INT) < $3)`, TAIL: () => 'RIGHT($1, CHARINDEX(REVERSE($2), REVERSE($1) + REVERSE($2)) - 1)',
     MODE: () => `(SELECT TOP 1 value FROM OPENJSON('["' + STRING_AGG(STRING_ESCAPE(CAST($1 AS NVARCHAR(MAX)), 'json'), '","') + '"]') GROUP BY value ORDER BY COUNT(*) DESC, 1)`, JSONOBJ: (v, n) => (v.every((x, i) => i % 2 || typeof x === 'string') ? `(SELECT ${list(n / 2, (i) => `$${2 * i} AS [${v[2 * i - 2]}]`).join(', ')} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES)` : undefined),
     REPEAT: () => 'REPLICATE($1, $2)', ASCII: () => 'UNICODE($1)', CHR: () => 'NCHAR($1)', OCTETS: () => 'DATALENGTH(CAST($1 AS VARCHAR(MAX)))', TRANS: replaces(`$1 ${BIN}`), STUFF: () => 'STUFF($1, $2, $3, $4)',
@@ -620,7 +691,9 @@ export const WORDS = {
     PCTL: (v, n, t) => `(SELECT TOP 1 PERCENTILE_${v[2]}($2) WITHIN GROUP (ORDER BY ${t[0] === 'text' ? 'value' : 'CAST(value AS FLOAT)'}${v[3] === 'DESC' ? ' DESC' : ''}) OVER () FROM OPENJSON('["' + STRING_AGG(${t[0] === 'text' ? "STRING_ESCAPE($1, 'json')" : 'CAST($1 AS NVARCHAR(MAX))'}, '","') + '"]'))`, ANYVAL: () => 'MIN($1)', CS: () => `$1 ${BIN}`,
   },
   sqlite: {
-    MOD: () => 'MOD($1, $2)', LIST: (v, n) => (n > 2 || v[1] ? `JSON('[' || GROUP_CONCAT(${v[1]}JSON_QUOTE($1)${v[1] ? '' : ", ','"}${n > 2 ? ` ORDER BY $3${v[3]}` : ''}) || ']')` : 'JSON_GROUP_ARRAY($1)'),
+    LOGTEN: () => 'LOG10($1)',
+    BUCKET: (v) => (v[2] ? `DATETIME((STRFTIME('%s', $1) - ${v[2]}) / ${v[1]} * ${v[1]} + ${v[2]}, 'unixepoch')` : `DATETIME(STRFTIME('%s', $1) / ${v[1]} * ${v[1]}, 'unixepoch')`),
+    MOD: () => 'MOD($1, $2)', LIST: (v) => { const { d, only, order } = listAs(v, nullsSaid); return d || only || order ? `JSON('[' || GROUP_CONCAT(${d}JSON_QUOTE($1)${d ? '' : ", ','"}${order && ` ORDER BY ${order}`})${only && ` FILTER (WHERE ${only})`} || ']')` : 'JSON_GROUP_ARRAY($1)'; }, OBJ: nativeObject('JSON_GROUP_OBJECT'),
     HEAD: () => `(SELECT GROUP_CONCAT(value, $2 ORDER BY key) FROM JSON_EACH('[' || REPLACE(JSON_QUOTE($1), $2, '","') || ']') WHERE key < $3)`, TAIL: () => `JSON_EXTRACT('[' || REPLACE(JSON_QUOTE($1), $2, '","') || ']', '$[#-1]')`,
     MODE: () => '(SELECT value FROM JSON_EACH(JSON_GROUP_ARRAY($1)) WHERE value IS NOT NULL GROUP BY value ORDER BY COUNT(*) DESC, 1 LIMIT 1)', REPEAT: (v) => (typeof v[1] === 'number' ? "REPLACE(HEX(ZEROBLOB($2)), '00', $1)" : "CASE WHEN $2 IS NOT NULL THEN REPLACE(HEX(ZEROBLOB($2)), '00', $1) END"), ASCII: () => 'UNICODE($1)', CHR: () => nullSafe('CHAR($1)'), TRIMC: (v) => `${v[2] === 'B' ? '' : v[2]}TRIM($1, $2)`, OCTETS: () => 'LENGTH(CAST($1 AS BLOB))', TRANS: replaces('$1'), STUFF: () => 'SUBSTR($1, 1, $2 - 1) || $4 || SUBSTR($1, $2 + $3)',
     REGEX: (v) => (typeof v[1] === 'string' ? matcher(v[1], v[2] === 'i', true) : undefined), REGPOS: (v) => { const p = typeof v[1] === 'string' && pieces(v[1], 0); return p && !(p.end && p.run) ? nullSafe(`(${PLACES} SELECT COALESCE(MIN(at_), 0) FROM places WHERE ${p.start ? 'at_ = 1 AND ' : ''}${v[2] === 'i' ? `LOWER(SUBSTR($1, at_)) GLOB ${quoted(glob(p).toLowerCase())}` : `SUBSTR($1, at_) GLOB ${quoted(glob(p))}`})`) : undefined; },
@@ -635,6 +708,8 @@ export const WORDS = {
     PCTL: down(percentile((i) => `JSON_EXTRACT('[' || GROUP_CONCAT(JSON_QUOTE($1), ',' ORDER BY $1) FILTER (WHERE $1 IS NOT NULL) || ']', '$[' || (${i}) || ']')`, 'COUNT($1)', (x) => `CAST(${x} AS INTEGER)`, (x) => `CAST(CEIL(${x}) AS INTEGER)`)), ANYVAL: () => 'MIN($1)',
   },
   oracle: {
+    LOGTEN: () => 'LOG(10, $1)',
+    BUCKET: (v) => { const o = `TO_DATE('${startAt('2000-01-01', v).padEnd(19, ' 00:00:00')}', 'YYYY-MM-DD HH24:MI:SS')`; return `${o} + FLOOR(ROUND((CAST($1 AS DATE) - ${o}) * 86400) / ${v[1]}) * ${v[1]} / 86400`; },
     ASCII: PG.ASCII, CHR: PG.CHR, TRIMC: (v) => ({ L: 'LTRIM($1, $2)', R: 'RTRIM($1, $2)', B: 'LTRIM(RTRIM($1, $2), $2)' })[v[2]], OCTETS: () => 'LENGTHB($1)', TRANS: (v) => (v[2] ? 'TRANSLATE($1, $2, $3)' : undefined), STUFF: () => 'SUBSTR($1, 1, $2 - 1) || $4 || SUBSTR($1, $2 + $3)', REGPOS: (v) => `REGEXP_INSTR($1, $2${v[2] ? ", 1, 1, 0, 'i'" : ''})`, REGEXTRACT: (v) => `REGEXP_SUBSTR($1, $2${v[2] ? `, 1, 1, 'c', ${v[2]}` : ''})`,
     SD: PG.SD, VAR: PG.VAR, CORR: PG.CORR, MKDATE: () => "TO_DATE($1 || '-' || $2 || '-' || $3, 'YYYY-MM-DD')", FROMEPOCH: () => "DATE '1970-01-01' + $1 / 86400", CUT: (v, n) => (n > 1 && v[1] !== 0 ? 'TRUNC($1, $2)' : 'TRUNC($1)'), JSON: (v) => (v[2] === 'text' ? 'JSON_VALUE($1, $2)' : 'JSON_QUERY($1, $2)'),
     NUM: (v) => `TO_CHAR($1, ${toCharFormat(v)})`, INITCAP: PG.INITCAP, CEIL: PG.CEIL, TRY: tries((p) => `REGEXP_LIKE($1, ${p})`, { INT: 'INTEGER', NUMERIC: 'NUMBER' }), ARGMAX: (v) => `MAX($1) KEEP (DENSE_RANK FIRST ORDER BY $2 ${v[2]} NULLS LAST)`, PCTL: PG.PCTL, MODE: () => 'STATS_MODE($1)', ANYVAL: () => 'MIN($1)', HEXN: () => "TRIM(TO_CHAR($1, 'XXXXXXXXXXXX'))",
