@@ -36,7 +36,7 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 | `PropertiesPanel.jsx` | Right inspector | selected field/table editing |
 | `Sidebar.jsx`/`TopNav.jsx` | Nav | tab switching, apply/discard, undo/redo, theme |
 | `Modals.jsx` | ~17 modals | Validator (health score+suggestions), TestData, Diff (+Flyway/Liquibase), RevEng, Measurement (objType), Import, Config, Shortcuts |
-| `AIFeatures.jsx` | AI + collaboration modals (~50KB) | AIAssistantModal (chat + Generate), SQLImportModal (SQL/DBML), CollaborationModal (share/versions/export/activity + account); provider config shared via `aiProvider.loadAiConfig` |
+| `AIFeatures.jsx` | AI + collaboration modals (~50KB) | AIAssistantModal (chat + Generate), CollaborationModal (share/versions/export/activity + account); provider config shared via `aiProvider.loadAiConfig` |
 | `AuthGate.jsx` | Auth wrapper | checks `/auth/me`; sign-in screen when `REQUIRE_AUTH` |
 
 ### `src/components/LiveDiagram.jsx` _(new in v3)_
@@ -115,7 +115,7 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 | `introspectNormalize.js` | introspection→model, `computeDrift`, `compareIntrospections`, `mapSqlType` | invalid shape → returns false/empty |
 | `migrationExport.js` | Flyway / Liquibase YAML+XML | — |
 | `diagramExport.js` | DBML, Mermaid, SVG, PDF (print) | popup-blocked → `{error}` |
-| `diagramImport.js` | `parseDBML` → importer shape | garbage → `[]` |
+| `formats/importModel.js` | `mergeImport`, `flattenRelational`: what a reader or a database found, added to the designer | importing the same thing twice changes nothing |
 | `schemaHealth.js` | `analyzeSchema` → issues + score + suggestions | — |
 | `aiSchema.js` | NL→schema prompt + `parseSchemaResponse` | throws on invalid JSON/empty |
 | `engines.js` | UI engine list (labels/ports/file-based/wire) — **v3: +oracle/mongodb** | — |

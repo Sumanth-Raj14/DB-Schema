@@ -62,6 +62,7 @@ export function fromJSONSchema(text) {
       rows.push({
         sub: id,
         key,
+        srcType: typeOf(prop),
         ...modelType(typeOf(prop)),
         nn: required.includes(key),
       });

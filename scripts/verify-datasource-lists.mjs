@@ -265,7 +265,7 @@ const EXCLUDED = {
   'Valentina Server: SQLite Server (3.0.7+)': 'Proprietary Valentina server; SQLite itself is supported directly.',
   'Valentina Server: ValentinaDB Server (2.X-14.X with conversion)': 'Proprietary Valentina server; no public protocol.',
   'Parquet': 'A file format, not a connection. Read and written as data (grid and SQL-result export); DuckDB queries Parquet files directly.',
-  'DDL': 'DBeaver’s virtual driver that reads .sql files. Covered by Reverse Engineer, which imports structure from raw SQL without a server.',
+  'DDL': 'DBeaver’s virtual driver that reads .sql files. Covered by Import schema, which imports structure from raw SQL without a server.',
 };
 
 const vendorFiles = readdirSync(LIST_DIR).filter((f) => f.endsWith('.txt')).sort();

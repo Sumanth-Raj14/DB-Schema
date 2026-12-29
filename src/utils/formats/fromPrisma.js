@@ -90,6 +90,7 @@ export function fromPrisma(text) {
       const row = {
         sub: table,
         key: fname,
+        srcType: baseType,
         ...modelType(baseType),
         pk: /@id\b/.test(attrs),
         nn: !optional,

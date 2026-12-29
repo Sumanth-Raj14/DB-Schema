@@ -3,7 +3,7 @@ import { api } from '../utils/api';
 import { useSchema } from '../contexts/SchemaContext';
 import { diffSchemas, generateMigration } from '../utils/schemaDiff';
 import { computeDrift, compareIntrospections } from '../utils/introspectNormalize';
-import { buildRelationalSchema, isSystemSchema } from '../utils/relationalModel';
+import { buildRelationalSchema, isSystemDatabase, isSystemSchema } from '../utils/relationalModel';
 import { ENGINE_LABELS } from '../utils/engines';
 import ConnectionManager from './ConnectionManager';
 import LiveDiagram from './LiveDiagram';
@@ -51,10 +51,6 @@ import { downloadSqlDump, dumpMessage } from '../utils/sqlDumpExport';
 // component's early returns (a function-scoped `const` here lands in the TDZ and
 // crashed the Databases tab whenever saved connections existed).
 const DB_LABELS = ENGINE_LABELS;
-
-// Postgres/cloud maintenance databases we skip when auto-choosing one to open.
-const SYSTEM_DB_RE = /^(postgres|template[01]|rdsadmin|azure_maintenance|azure_sys|cloudsqladmin)$/i;
-const isSystemDatabase = (name) => SYSTEM_DB_RE.test(String(name || ''));
 
 export default function DatabaseBrowser() {
   const { activeConnection, toast, setActiveModal, setActiveConnection, measurements, rows } = useSchema();

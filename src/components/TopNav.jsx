@@ -184,10 +184,10 @@ export default function TopNav() {
         </button>
         <button
           className={styles.btn}
-          onClick={() => setActiveModal('sqlImport')}
-          title="Import SQL CREATE TABLE statements"
+          onClick={() => setActiveModal('reveng')}
+          title="Import tables from a database, a file or pasted text"
         >
-          <FileCode size={14} /> Import SQL
+          <FileCode size={14} /> Import schema
         </button>
 
         {/* Everything secondary lives in one Tools menu */}
@@ -269,7 +269,7 @@ export default function TopNav() {
                 <GitCompare size={14} /> Compare schemas
               </button>
               <button className={styles.menuItem} onClick={() => { setToolsOpen(false); setActiveModal('reveng'); }}>
-                <FileSearch size={14} /> Reverse engineer SQL
+                <FileSearch size={14} /> Import schema
               </button>
               <button className={styles.menuItem} onClick={() => { setToolsOpen(false); setActiveModal('validator'); }}>
                 <ShieldCheck size={14} /> Validate schema

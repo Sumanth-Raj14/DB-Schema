@@ -46,7 +46,7 @@ export function fromMermaid(text) {
       if (col) {
         const pk = /\bPK\b/i.test(col[3] || '');
         const { dtype, itype } = mapType(col[1]);
-        rows.push({ sub: current, key: col[2], dtype, itype, pk, nn: pk, uq: false, fk: '' });
+        rows.push({ sub: current, key: col[2], srcType: col[1], dtype, itype, pk, nn: pk, uq: false, fk: '' });
       }
     } else {
       const rel = line.match(REL);

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toDBML, fromDBML } from '../src/utils/formats/dbml.js';
+import { exportDBML } from '../src/utils/diagramExport.js';
 
 const measurements = [
   { id: 'users', objType: 'table' },
@@ -82,4 +83,32 @@ test('views/routines emit a comment, not a Table block', () => {
   assert.match(dbml, /\/\/ view: active_users/);
   assert.match(dbml, /\/\/ procedure: do_thing/);
   assert.ok(!/Table active_users/.test(dbml));
+});
+
+test('fromDBML: increment, a schema in front of the names, and table settings', () => {
+  const { measurements: ms, rows: rs } = fromDBML(`
+Table shop.users as U [headercolor: #fff] {
+  id integer [pk, increment]
+}
+Table "shop"."orders" {
+  id integer [pk]
+  user_id integer
+  owner_id integer [ref: > shop.users.id]
+}
+Ref: shop.orders.user_id > shop.users.id
+`);
+  assert.deepEqual(ms.map((m) => m.id), ['users', 'orders']);
+  assert.equal(rs.find((r) => r.sub === 'users').ai, true);
+  assert.deepEqual(rs.filter((r) => r.fk).map((r) => [r.key, r.fk]), [['user_id', 'users(id)'], ['owner_id', 'users(id)']]);
+});
+
+test('fromDBML: reads what the diagram exports, and nothing from other text', () => {
+  const dbml = exportDBML([{ id: 'users' }, { id: 'orders' }], [
+    { sub: 'users', key: 'id', dtype: 'i32', itype: 'integer', pk: true, ai: true },
+    { sub: 'orders', key: 'user_id', dtype: 'i32', itype: 'integer', fk: 'users.id' },
+  ]);
+  const { measurements: ms, rows: rs } = fromDBML(dbml);
+  assert.deepEqual(ms.map((m) => m.id).sort(), ['orders', 'users']);
+  assert.equal(rs.find((r) => r.key === 'user_id').fk, 'users(id)');
+  assert.deepEqual(fromDBML('not dbml at all'), { measurements: [], rows: [] });
 });

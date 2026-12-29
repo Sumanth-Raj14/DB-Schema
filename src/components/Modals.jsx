@@ -1,15 +1,19 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './Modals.module.css';
-import { AIAssistantModal, SQLImportModal, CollaborationModal, BeginnerWizardModal } from './AIFeatures';
+import { AIAssistantModal, CollaborationModal, BeginnerWizardModal } from './AIFeatures';
 import { diffSchemas, generateMigration } from '../utils/schemaDiff';
 import { toFlyway, toLiquibaseYaml, toLiquibaseXml } from '../utils/migrationExport';
 import { analyzeSchema } from '../utils/schemaHealth';
 import { parseSqlDump } from '../utils/sqlDumpParser';
-import { fromDBML, fromPrisma, fromJSONSchema, fromMermaid, fromGraphQL, fromProtobuf, fromAvro } from '../utils/formats';
+import { fromDBML, fromPrisma, fromJSONSchema, fromMermaid, fromGraphQL, fromProtobuf, fromAvro, fromDocuments, fromElasticMapping, fromLineProtocol } from '../utils/formats';
 import { fromQuickDBD } from '../utils/formats/fromQuickDBD';
 import { fromMwb } from '../utils/formats/fromMwb';
-import { relationalToModel } from '../utils/formats/fromRelational';
+import { flattenRelational, mergeImport } from '../utils/formats/importModel';
+import { buildRelationalSchema, isSystemDatabase } from '../utils/relationalModel';
+import { mergeDetail, pendingSchemas } from '../utils/lazySchema';
+import { api } from '../utils/api';
+import Diagnostics from './Diagnostics';
 import ShortcutsModal from './ShortcutsModal';
 
 /* unique row id for imported rows (module scope: only ever called from event handlers) */
@@ -53,7 +57,7 @@ export default function Modals() {
       {activeModal === 'validator'        && <ValidatorModal {...shared} />}
       {activeModal === 'testdata'         && <TestDataModal {...shared} />}
       {activeModal === 'diff'             && <DiffModal {...shared} />}
-      {activeModal === 'reveng'           && <RevEngModal {...shared} />}
+      {(activeModal === 'reveng' || activeModal === 'sqlImport') && <RevEngModal {...shared} />}
       {activeModal === 'lp'              && <LineProtocolModal {...shared} />}
       {activeModal === 'newMeasurement'   && <MeasurementModal {...shared} mode="new" />}
       {activeModal === 'editMeasurement'  && <MeasurementModal {...shared} mode="edit" />}
@@ -64,7 +68,6 @@ export default function Modals() {
       {activeModal === 'shortcuts'        && <ShortcutsModal {...shared} />}
       {activeModal === 'importSchema'     && <ImportSchemaModal {...shared} />}
       {activeModal === 'aiAssistant'      && <AIAssistantModal {...shared} />}
-      {activeModal === 'sqlImport'        && <SQLImportModal {...shared} />}
       {activeModal === 'collaboration'    && <CollaborationModal {...shared} />}
       {activeModal === 'beginnerWizard'   && <BeginnerWizardModal {...shared} />}
     </div>
@@ -455,168 +458,120 @@ function DiffModal({ close, measurements, rows, toast }) {
 }
 
 /* ================================================================ */
-/*  4. RevEngModal                                                   */
+/*  4. RevEngModal: the one import window                            */
 /* ================================================================ */
 
+const IMPORT_LABEL = {
+  conn: 'A saved connection', sql: 'SQL DDL', documents: 'JSON documents', elastic: 'Elasticsearch mapping', lineprotocol: 'InfluxDB line protocol',
+  dbml: 'DBML', prisma: 'Prisma', jsonschema: 'JSON Schema', mermaid: 'Mermaid', graphql: 'GraphQL', protobuf: 'Protobuf', avro: 'Avro', quickdbd: 'QuickDBD', mwb: 'MySQL Workbench',
+};
+// Each text format's reader: (text, table name) -> { measurements, rows }.
+const IMPORT_READER = {
+  sql: (text) => flattenRelational(buildRelationalSchema(parseSqlDump(text))),
+  documents: fromDocuments, elastic: fromElasticMapping, lineprotocol: fromLineProtocol,
+  dbml: fromDBML, prisma: fromPrisma, jsonschema: fromJSONSchema, mermaid: fromMermaid, graphql: fromGraphQL, protobuf: fromProtobuf, avro: fromAvro, quickdbd: fromQuickDBD,
+};
+
 function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWATCHES, toast }) {
-  const [sql, setSql] = useState('');
-  const [fmt, setFmt] = useState('sql'); // 'sql' | 'dbml' | 'prisma' | 'jsonschema'
+  const [fmt, setFmt] = useState('conn');
+  const [text, setText] = useState('');
+  const [name, setName] = useState('documents');
+  const [conns, setConns] = useState(null); // null while they load
+  const [connId, setConnId] = useState('');
+  const [dbs, setDbs] = useState(null); // null while they load
+  const [db, setDb] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null); // { error, diagnostics }, as the server answers it
+  const conn = conns?.find((c) => String(c.id) === connId);
+  const label = IMPORT_LABEL[fmt];
 
-  // Textual-schema importers that all return the { measurements, rows } model shape.
-  const PARSERS = { dbml: fromDBML, prisma: fromPrisma, jsonschema: fromJSONSchema, mermaid: fromMermaid, graphql: fromGraphQL, protobuf: fromProtobuf, avro: fromAvro, quickdbd: fromQuickDBD };
-  const FMT_LABEL = { sql: 'SQL DDL', dbml: 'DBML', prisma: 'Prisma', jsonschema: 'JSON Schema', mermaid: 'Mermaid', graphql: 'GraphQL', protobuf: 'Protobuf', avro: 'Avro', quickdbd: 'QuickDBD', mwb: 'MySQL Workbench' };
+  // A database that answers after the window is closed must not change the model.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    api.getConnections().then((r) => setConns(r.connections || []), (err) => { setConns([]); setError({ error: err.message }); });
+    return () => { open.current = false; };
+  }, []);
 
-  // Merge a { measurements, rows } model into the schema. Shared by every
-  // importer, so the binary .mwb path below lands exactly where paste does.
-  const mergeModel = (model, label) => {
-    const tabs = model.measurements || [];
-    if (!tabs.length) { toast(`No tables found in ${label}`, 'error'); return; }
-    const nm = [...measurements];
-    tabs.forEach((t) => {
-      if (!nm.find((x) => x.id === t.id)) {
-        nm.push({ id: t.id, label: t.id.charAt(0).toUpperCase() + t.id.slice(1), regStart: '?', regEnd: '?', color: SWATCHES[nm.length % SWATCHES.length] });
-      }
+  // A server can hold many databases, and the connection may name none.
+  useEffect(() => {
+    if (!connId) return;
+    let alive = true;
+    api.listDatabases(connId).catch(() => null).then((r) => {
+      if (!alive) return;
+      const list = (r?.success && r.databases) || [];
+      setDbs(list);
+      setDb(list.includes(r?.current) ? r.current : list.find((d) => !isSystemDatabase(d)) || list[0] || '');
     });
-    const nr = [...rows];
-    (model.rows || []).forEach((r) => {
-      if (!r.key) return;
-      nr.push({
-        id: genRowId(), sub: r.sub, reg: '?', off: '', key: r.key,
-        dtype: r.dtype || 'u16', itype: r.itype || 'integer', w: r.itype === 'float' ? '2W' : '1W',
-        desc: `Imported from ${label}`, pk: !!r.pk, nn: !!r.nn, uq: !!r.uq, ai: !!r.ai, chk: '',
-        def: r.def != null ? String(r.def) : '', fk: r.fk || '',
-      });
-    });
-    setMeasurements(nm); setRows(nr);
-    toast(`Imported ${tabs.length} table(s) from ${label}`, 'success');
+    return () => { alive = false; };
+  }, [connId]);
+
+  const addModel = (model, from) => {
+    if (!model.measurements?.length) { toast(`No tables found in ${from}`, 'error'); return; }
+    const next = mergeImport({ measurements, rows }, { ...model, desc: `Imported from ${from}` }, SWATCHES);
+    setMeasurements(next.measurements); setRows(next.rows);
+    toast(next.already
+      ? `Imported ${next.added} column(s) from ${from}. ${next.already} already there, left as they are.`
+      : `Imported ${next.tables} table(s) from ${from}, ${next.added} column(s)`, 'success');
     close();
   };
 
-  // Import from a textual schema format (DBML / Prisma / JSON Schema) → merge into the model.
-  const doImportModel = () => {
-    if (!sql.trim()) return;
-    const parse = PARSERS[fmt];
+  const importText = () => {
+    if (!text.trim()) return;
     let model;
-    try { model = parse(sql); } catch { toast(`Failed to parse ${FMT_LABEL[fmt]}`, 'error'); return; }
-    mergeModel(model, FMT_LABEL[fmt]);
+    try { model = IMPORT_READER[fmt](text, name.trim()); } catch (err) { setError({ error: err.message }); return; }
+    addModel(model, label);
   };
 
-  /* Map a SQL type string to the PLC register model's (dtype, itype). */
-  const mapType = (sqlType) => {
-    const t = String(sqlType || '').toUpperCase();
-    if (/FLOAT|DOUBLE|REAL|DECIMAL|NUMERIC|MONEY/.test(t)) return { dtype: 'f32', itype: 'float' };
-    if (/BOOL|\bBIT\b/.test(t)) return { dtype: 'bit0', itype: 'integer' };
-    if (/BIGINT|INT8/.test(t)) return { dtype: 'i32', itype: 'integer' };
-    if (/SMALLINT|TINYINT|INT2/.test(t)) return { dtype: 'i16', itype: 'integer' };
-    return { dtype: 'u16', itype: 'integer' };
+  const importConnection = async () => {
+    setBusy(true); setError(null);
+    try {
+      let raw = await api.introspectSchema(connId, db || undefined);
+      // A big database can answer with only the names in some of its schemas.
+      const names = raw.success && raw.partial ? pendingSchemas(raw, raw.schemas) : [];
+      if (names.length) {
+        const detail = await api.introspectSchema(connId, db || undefined, { schemas: names });
+        raw = detail.success ? mergeDetail(raw, detail, names) : detail;
+      }
+      if (!open.current) return;
+      if (raw.success) addModel(flattenRelational(buildRelationalSchema(raw, { engine: conn?.type })), conn?.name || label);
+      else setError(raw);
+    } catch (err) {
+      setError({ error: err.message });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  /* An .mwb is a binary ZIP, so it arrives through a file picker rather than the
-     textarea. It yields the native relational model, which relationalToModel
-     already knows how to flatten; its columns carry true MySQL types, so they go
-     through the same mapType ladder the SQL path uses. */
-  const doImportMwb = async (e) => {
+  const readFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    let model;
+    setError(null);
+    if (fmt !== 'mwb') { setText(await file.text()); setName(file.name.replace(/\.[^.]*$/, '')); return; }
+    // An .mwb is a binary ZIP, so it never reaches the text box.
     try {
-      model = await fromMwb(new Uint8Array(await file.arrayBuffer()));
-    } catch (err) {
-      toast(err.message, 'error');
-      return;
-    }
-    // Dropped foreign keys are reported before the success toast, so a partial
-    // import never looks like a clean one.
-    (model.warnings || []).slice(0, 3).forEach((w) => toast(w, 'error'));
-    const flat = relationalToModel(model);
-    mergeModel(
-      { measurements: flat.measurements, rows: flat.rows.map((r) => ({ ...r, ...mapType(r.sqlType) })) },
-      FMT_LABEL.mwb,
-    );
-  };
-
-  const doReverseEngineer = () => {
-    if (!sql.trim()) return;
-
-    let parsed;
-    try {
-      parsed = parseSqlDump(sql);
-    } catch {
-      toast('Failed to parse SQL', 'error');
-      return;
-    }
-
-    const parsedTables = parsed.tables || [];
-    if (parsedTables.length === 0) {
-      toast('No CREATE TABLE statements found', 'error');
-      return;
-    }
-
-    let importedCols = 0;
-    let fkCount = 0;
-    const newMeasurements = [...measurements];
-    const newRows = [...rows];
-
-    parsedTables.forEach(t => {
-      const tid = t.name.toLowerCase();
-
-      if (!newMeasurements.find(m => m.id === tid)) {
-        newMeasurements.push({
-          id: tid,
-          label: t.name.charAt(0).toUpperCase() + t.name.slice(1),
-          regStart: '?', regEnd: '?',
-          color: SWATCHES[newMeasurements.length % SWATCHES.length]
-        });
-      }
-
-      /* Build a column → "refTable.refColumn" lookup so recovered foreign keys
-         populate each row's `fk` field (the model's relationship representation). */
-      const fkByCol = new Map();
-      (t.foreignKeys || []).forEach(fk => {
-        fkCount++;
-        (fk.columns || []).forEach((cn, idx) => {
-          const refCol = fk.refColumns[idx] || fk.refColumns[0] || '';
-          fkByCol.set(String(cn).toLowerCase(), `${fk.refTable}${refCol ? '.' + refCol : ''}`);
-        });
-      });
-
-      (t.columns || []).forEach(col => {
-        const { dtype, itype } = mapType(col.type);
-        newRows.push({
-          id: Date.now() + Math.random(),
-          sub: tid,
-          reg: '?', off: '', key: col.name, dtype, itype,
-          w: itype === 'float' ? '2W' : '1W',
-          desc: `Imported from SQL${col.type ? ` (${col.type})` : ''}`,
-          pk: !!col.isPk, nn: col.nullable === false, uq: !!col.isUnique, tag: false,
-          ai: !!col.isAutoIncrement,
-          chk: '', def: col.default != null ? String(col.default) : '',
-          fk: fkByCol.get(String(col.name).toLowerCase()) || ''
-        });
-        importedCols++;
-      });
-    });
-
-    setMeasurements(newMeasurements);
-    setRows(newRows);
-    const nT = parsedTables.length;
-    toast(
-      `Reverse engineered ${nT} table${nT !== 1 ? 's' : ''}, ${importedCols} column${importedCols !== 1 ? 's' : ''}, ${fkCount} foreign key${fkCount !== 1 ? 's' : ''} recovered`,
-      'success'
-    );
-    close();
+      const model = await fromMwb(new Uint8Array(await file.arrayBuffer()));
+      // Dropped foreign keys are reported before the success toast, so a partial
+      // import never looks like a clean one.
+      (model.warnings || []).slice(0, 3).forEach((w) => toast(w, 'error'));
+      addModel(flattenRelational(model), label);
+    } catch (err) { setError({ error: err.message }); }
   };
 
   return (
     <div className={`${styles.modal} anime-popup`} style={{ width: '600px' }}>
-      <h3 className={styles.title}>Reverse Engineer from {FMT_LABEL[fmt]}</h3>
+      <h3 className={styles.title}>Import schema</h3>
       <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-        {['sql', 'dbml', 'prisma', 'jsonschema', 'mermaid', 'graphql', 'protobuf', 'avro', 'quickdbd', 'mwb'].map((f) => (
-          <button key={f} className={`btn ${fmt === f ? 'btn-primary' : ''}`} onClick={() => setFmt(f)}>{FMT_LABEL[f]}</button>
+        {Object.keys(IMPORT_LABEL).map((f) => (
+          <button key={f} className={`btn ${fmt === f ? 'btn-primary' : ''}`} aria-pressed={fmt === f} onClick={() => { setFmt(f); setError(null); }}>{IMPORT_LABEL[f]}</button>
         ))}
       </div>
       <p className={styles.desc}>
+        {fmt === 'conn' && <>Reads the tables, columns and links of any database that is saved in the Databases tab. The database is not changed.</>}
         {fmt === 'sql' && <>Paste <code>CREATE TABLE</code> (and <code>ALTER TABLE … ADD FOREIGN KEY</code>) statements. Primary keys, foreign keys and relationships are recovered — types like <code>numeric(10,2)</code> stay intact.</>}
+        {fmt === 'documents' && <>Paste documents from MongoDB, CouchDB, Firestore, DynamoDB or a similar database: one, a list, or one on each line. Every field that is found becomes a column.</>}
+        {fmt === 'elastic' && <>Paste the answer of <code>GET /_mapping</code>, or the body that creates an index. For Elasticsearch and OpenSearch.</>}
+        {fmt === 'lineprotocol' && <>Paste lines such as <code>motor,line=1 speed=3.5</code>. Each measurement becomes a table with its time, tags and fields. For InfluxDB, QuestDB and others.</>}
         {fmt === 'dbml' && <>Paste <code>DBML</code> (dbdiagram.io markup) — <code>Table</code> blocks and <code>Ref:</code> lines populate the schema, including PKs and relationships.</>}
         {fmt === 'prisma' && <>Paste a <code>Prisma</code> schema — <code>model</code> blocks with fields, <code>@id</code>, <code>@unique</code> and <code>@relation</code> foreign keys are imported.</>}
         {fmt === 'jsonschema' && <>Paste a <code>JSON Schema</code> (with <code>$defs</code> per table, or a single object schema). Types and <code>required</code> become columns and NOT NULL flags.</>}
@@ -627,15 +582,45 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
         {fmt === 'quickdbd' && <>Paste <code>QuickDBD</code> shorthand — a table name underlined by dashes, then <code>name type modifiers</code> lines; <code>PK</code>, <code>UNIQUE</code>, <code>default=</code> and <code>&gt;-</code> relationships are imported.</>}
         {fmt === 'mwb' && <>Choose a <code>MySQL Workbench</code> model (<code>.mwb</code>). Tables, column types (including <code>ENUM</code> members), primary keys and foreign keys are imported. Views, routines and the diagram layout are not. The import starts as soon as you pick the file.</>}
       </p>
-      {fmt === 'mwb' ? (
-        <div className={styles.fileInput}>
-          <input type="file" accept=".mwb" onChange={doImportMwb} />
-        </div>
+      {fmt === 'conn' ? (
+        <>
+          <label className={styles.label} htmlFor="import-conn">Connection</label>
+          <select id="import-conn" className={styles.select} value={connId} disabled={busy}
+            onChange={(e) => { setConnId(e.target.value); setDbs(null); setDb(''); setError(null); }}>
+            <option value="">{conns === null ? 'Loading connections…' : conns.length ? 'Choose a connection' : 'No saved connections'}</option>
+            {(conns || []).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
+          </select>
+          {dbs?.length > 1 && (
+            <>
+              <label className={styles.label} htmlFor="import-db">Database</label>
+              <select id="import-db" className={styles.select} value={db} disabled={busy} onChange={(e) => setDb(e.target.value)}>
+                {dbs.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </>
+          )}
+        </>
       ) : (
+        <>
+          <label className={styles.label} htmlFor="import-file">Load from file</label>
+          <div className={styles.fileInput}>
+            <input id="import-file" key={fmt} type="file" accept={fmt === 'mwb' ? '.mwb' : undefined} onChange={readFile} />
+          </div>
+        </>
+      )}
+      {(fmt === 'documents' || fmt === 'elastic') && (
+        <>
+          <label className={styles.label} htmlFor="import-name">Table name</label>
+          <input id="import-name" className={styles.input} value={name} onChange={(e) => setName(e.target.value)} />
+        </>
+      )}
+      {fmt !== 'conn' && fmt !== 'mwb' && (
       <textarea
-        className={styles.textarea} rows="12"
+        className={styles.textarea} rows="12" aria-label={label}
         placeholder={{
           sql: 'CREATE TABLE motors (\n  id SERIAL PRIMARY KEY,\n  speed FLOAT NOT NULL\n);',
+          documents: '{ "_id": 1, "name": "Pump", "speed": 3.5 }\n{ "_id": 2, "name": "Fan", "tags": ["a", "b"] }',
+          elastic: '{\n  "motors": {\n    "mappings": {\n      "properties": { "speed": { "type": "float" } }\n    }\n  }\n}',
+          lineprotocol: 'motor,line=1 speed=3.5,running=true 1700000000000000000',
           dbml: 'Table motors {\n  id int [pk]\n  speed float [not null]\n}',
           prisma: 'model Motor {\n  id    Int   @id\n  speed Float\n}',
           jsonschema: '{\n  "$defs": {\n    "motor": {\n      "type": "object",\n      "properties": { "id": {"type":"integer"} },\n      "required": ["id"]\n    }\n  }\n}',
@@ -645,15 +630,17 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
           avro: '{\n  "type": "record",\n  "name": "motor",\n  "fields": [{ "name": "id", "type": "int" }]\n}',
           quickdbd: 'motors\n----\nid int PK AUTOINCREMENT\nspeed float\nplant_id int FK >- plants.id',
         }[fmt]}
-        value={sql} onChange={e => setSql(e.target.value)}
+        value={text} onChange={e => setText(e.target.value)}
       />
       )}
+      {error && <Diagnostics diagnostics={error.diagnostics} message={error.error || 'Could not read the schema'} />}
       <div className={styles.footer}>
         <button className="btn" onClick={close}>Cancel</button>
-        {fmt !== 'mwb' && (
-          <button className="btn btn-primary" onClick={fmt === 'sql' ? doReverseEngineer : doImportModel}>
-            Import {FMT_LABEL[fmt]}
-          </button>
+        {fmt === 'conn' && (
+          <button className="btn btn-primary" disabled={!conn || dbs === null || busy} onClick={importConnection}>{busy ? 'Importing…' : 'Import'}</button>
+        )}
+        {fmt !== 'conn' && fmt !== 'mwb' && (
+          <button className="btn btn-primary" disabled={!text.trim()} onClick={importText}>Import {label}</button>
         )}
       </div>
     </div>

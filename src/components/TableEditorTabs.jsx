@@ -85,7 +85,7 @@ export function CommandsView() {
     { id: 'validate', label: 'Validate Schema', desc: 'Check for overlaps and constraints', icon: <Wrench size={18} color="#ef4444" />,    action: () => setActiveModal('validator') },
     { id: 'testdata', label: 'Test Data', desc: 'Generate random mock data', icon: <TestTube2 size={18} color="#a855f7" />, action: () => setActiveModal('testdata') },
     { id: 'diff',     label: 'Schema Diff', desc: 'Compare against previous version', icon: <Diff size={18} color="#0369a1" />,      action: () => setActiveModal('diff') },
-    { id: 'reveng',   label: 'Reverse Engineer', desc: 'Import structure from raw SQL', icon: <RefreshCcw size={18} color="#b45309" />, action: () => setActiveModal('reveng') }
+    { id: 'reveng',   label: 'Import schema', desc: 'From a database, a file or pasted text', icon: <RefreshCcw size={18} color="#b45309" />, action: () => setActiveModal('reveng') }
   ];
 
   return (

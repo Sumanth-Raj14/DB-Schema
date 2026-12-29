@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { matches, sortRows } from '../server/rowFilter.js';
-import { BROWSE, cypherBrowse, esBrowseBody, esColumns, execElasticsearch, flatten, introspectElasticsearch, testElasticsearch } from '../server/drivers/nosql.js';
+import { BROWSE, cypherBrowse, esBrowseBody, execElasticsearch, flatten, introspectElasticsearch, testElasticsearch } from '../server/drivers/nosql.js';
+import { esColumns } from '../server/esColumns.js';
 import { inferMongoSchema } from '../server/introspectMongo.js';
 import { freePort } from './helpers/gateServer.mjs';
 

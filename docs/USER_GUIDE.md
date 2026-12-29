@@ -54,8 +54,8 @@ Tell AI what you want to track (e.g., "I need to monitor robot positions") and i
 
 3
 
-**Import SQL**  
-Paste CREATE TABLE statements and AI converts them to schema fields automatically.
+**Import schema**  
+Pick a saved connection, or paste SQL, JSON documents or another format, and its tables become schema fields.
 
 4
 
@@ -77,7 +77,7 @@ _Share schemas with your team and track changes_
 | Share Link | Generate a link to share your current schema |
 | Versions | Create named snapshots before making changes |
 | Export | Export full backup, minimal, or read-only versions |
-| Import SQL | Import CREATE TABLE from existing databases |
+| Import schema | Import tables from any connected database, from SQL or from another format |
 
 ### Workflow Tip
 

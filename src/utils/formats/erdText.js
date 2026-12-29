@@ -24,7 +24,7 @@ const columnsOf = (rows, id) => (rows || []).filter((r) => r.sub === id && r.key
 // "otherTable(col)" | "otherTable" → { refTable, refColumn }, refColumn defaults 'id'.
 function parseFk(fk) {
   const s = String(fk).trim();
-  const m = s.match(/^([^(]+)\(([^)]*)\)/);
+  const m = s.match(/^([^(]+)\(([^)]*)\)/) || s.match(/^([^.]+)\.(.+)$/);
   if (m) return { refTable: m[1].trim(), refColumn: m[2].trim() || 'id' };
   return { refTable: s, refColumn: 'id' };
 }

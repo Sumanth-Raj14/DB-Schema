@@ -66,9 +66,9 @@ export function fromGraphQL(text) {
         const nn = /!$/.test(tok);
         const base = tok.replace(/[[\]!]/g, '');
         if (definedTypes.has(base)) {
-          rows.push({ sub: id, key, dtype: 'i32', itype: 'integer', nn, fk: `${base.toLowerCase()}(id)` });
+          rows.push({ sub: id, key, srcType: base, dtype: 'i32', itype: 'integer', nn, fk: `${base.toLowerCase()}(id)` });
         } else {
-          rows.push({ sub: id, key, ...modelType(base), nn });
+          rows.push({ sub: id, key, srcType: base, ...modelType(base), nn });
         }
       }
     }
@@ -105,7 +105,7 @@ export function fromProtobuf(text) {
         const fm = line.match(/^(repeated\s+)?([\w.]+)\s+(\w+)\s*=\s*\d+/);
         if (!fm) continue;
         if (fm[1]) continue; // skip `repeated` (documented)
-        rows.push({ sub: id, key: fm[3], ...modelType(fm[2]), nn: false }); // proto3: no nullability
+        rows.push({ sub: id, key: fm[3], srcType: fm[2], ...modelType(fm[2]), nn: false }); // proto3: no nullability
       }
     }
     return { measurements, rows };
@@ -146,7 +146,7 @@ export function fromAvro(text) {
       for (const f of rec.fields) {
         if (!f || f.name == null) continue;
         const { type, nn } = avroType(f.type);
-        rows.push({ sub: id, key: String(f.name), ...modelType(type), nn });
+        rows.push({ sub: id, key: String(f.name), srcType: type, ...modelType(type), nn });
       }
     }
     return { measurements, rows };

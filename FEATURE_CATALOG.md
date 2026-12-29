@@ -108,7 +108,7 @@ See also `OPEN_ITEMS.md`.
 - **Export (~15):** SQL (PG/MySQL/SQLite/MSSQL/ClickHouse), InfluxDB line protocol, MongoDB, Cypher,
   Redis, Cassandra CQL, MQTT, JSON, CSV, Vector, **SVG**, **PDF**, **DBML**, **Mermaid**, HTML/Word docs.
 - **Import:** CSV, JSON, schema JSON, **SQL DDL**, **DBML**, line protocol, live reverse-engineering.
-- **Modules:** `exportUtils.js`, `diagramExport.js`, `diagramImport.js`, `AIFeatures.jsx` (SQLImportModal).
+- **Modules:** `exportUtils.js`, `diagramExport.js`, `formats/index.js`, `Modals.jsx` (RevEngModal, the Import schema window).
 
 ---
 

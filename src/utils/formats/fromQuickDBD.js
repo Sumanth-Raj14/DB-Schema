@@ -77,6 +77,7 @@ export function fromQuickDBD(text) {
       const row = {
         sub: table,
         key,
+        srcType: type,
         ...modelType(type),
         pk,
         nn: pk, // QuickDBD default is nullable; NOT NULL only via PK

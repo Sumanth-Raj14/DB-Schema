@@ -75,7 +75,7 @@ export const FEATURE_GROUPS = [
       { name: 'Maintenance (VACUUM, ANALYZE, REINDEX…)', path: 'Databases → Dashboard → Maintenance', tab: 'database' },
       { name: 'Backup / restore helpers', path: 'Databases → More → Backup', tab: 'database' },
       { name: 'Validate schema', path: 'Tools → Validate schema' },
-      { name: 'Reverse engineer SQL', path: 'Tools → Reverse engineer SQL' },
+      { name: 'Import schema', path: 'Tools → Import schema', note: 'From a saved connection, SQL, JSON documents, an Elasticsearch mapping, line protocol, DBML and more.' },
     ],
   },
   {

@@ -6,7 +6,7 @@ import {
 import { api } from '../utils/api';
 import { confirmProduction } from '../utils/environment';
 import { useSchema } from '../contexts/SchemaContext';
-import { buildRelationalSchema, isSystemSchema, allTables } from '../utils/relationalModel';
+import { buildRelationalSchema, isSystemDatabase, isSystemSchema, allTables } from '../utils/relationalModel';
 import { diffTableToDDL, createTableDDL, splitStatements } from '../utils/ddlGenerate';
 import { ENGINE_BY_TYPE, ENGINE_LABELS, CATALOG_BY_TYPE, NOT_SQL } from '../utils/engines';
 import { isUpdatable } from '../utils/updatableView.js';
@@ -39,9 +39,6 @@ import styles from './LiveTableEditor.module.css';
  */
 
 const EMPTY = {};
-
-// Postgres/cloud maintenance databases we skip when auto-choosing one.
-const SYSTEM_DB_RE = /^(postgres|template[01]|rdsadmin|azure_maintenance|azure_sys|cloudsqladmin)$/i;
 
 // Common types offered in the per-engine <datalist>. Free text either way — the
 // datalist is a shortcut, never a whitelist.
@@ -141,7 +138,7 @@ export default function LiveTableEditor() {
   const dbs = dbList?.key === connId ? dbList.list : null;
   const db = pickedDb?.key === connId
     ? pickedDb.db
-    : (conn?.database || dbs?.find((d) => !SYSTEM_DB_RE.test(d)) || dbs?.[0] || '');
+    : (conn?.database || dbs?.find((d) => !isSystemDatabase(d)) || dbs?.[0] || '');
 
   // Multi-database engines must know which database to open first; we only wait
   // while the list is still in flight, so a failed enumeration is never a dead end.

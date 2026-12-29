@@ -71,6 +71,18 @@ function readBracket(s, i) {
   return { text: s.slice(i, j), next: j };
 }
 
+// Cassandra, BigQuery and Hive write a type inside a type: map<text, list<int>>.
+// If the `<` at `i` opens one, the index just past its `>`; otherwise 0.
+const NESTED_TYPE = /\b(?:map|list|set|tuple|frozen|vector|array|struct)\s*$/i;
+function typeArgsEnd(s, i) {
+  if (s[i] !== '<' || !NESTED_TYPE.test(s.slice(Math.max(0, i - 12), i))) return 0;
+  for (let j = i, depth = 0; j < s.length; j++) {
+    if (s[j] === '<') depth++;
+    else if (s[j] === '>' && --depth === 0) return j + 1;
+  }
+  return 0;
+}
+
 // Given `s[open] === '('`, return the balanced inner body and the index of the
 // matching ')'. Respects nested parens, quotes and brackets.
 function extractParenBody(s, open) {
@@ -129,6 +141,7 @@ function splitTopLevel(s, sep) {
     const c = s[i];
     if (c === "'" || c === '"' || c === '`') { i = readQuoted(s, i).next; continue; }
     if (c === '[') { i = readBracket(s, i).next; continue; }
+    if (typeArgsEnd(s, i)) { i = typeArgsEnd(s, i); continue; }
     if (c === '(') { depth++; i++; continue; }
     if (c === ')') { if (depth > 0) depth--; i++; continue; }
     if (c === sep && depth === 0) { parts.push(s.slice(start, i)); start = i + 1; i++; continue; }
@@ -152,6 +165,8 @@ function tokenize(s) {
     if (c === "'" || c === '"' || c === '`') { const r = readQuoted(s, i); toks.push({ t: 'q', v: r.text }); i = r.next; continue; }
     if (c === '[') { const r = readBracket(s, i); toks.push({ t: 'bracket', v: r.text }); i = r.next; continue; }
     if (c === '(') { const r = extractParenBody(s, i); toks.push({ t: 'paren', v: s.slice(i, r.end + 1), body: r.body }); i = r.end + 1; continue; }
+    // As an array suffix is: a part of the type before it.
+    if (typeArgsEnd(s, i)) { const end = typeArgsEnd(s, i); toks.push({ t: 'bracket', v: s.slice(i, end) }); i = end; continue; }
     if (/[A-Za-z_]/.test(c)) {
       let j = i;
       while (j < n && /[A-Za-z0-9_$]/.test(s[j])) j++;
@@ -239,7 +254,8 @@ function parseColList(body) {
   return splitTopLevel(body, ',')
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((part) => { const t = tokenize(part); return t.length ? unquoteTok(t[0]) : ''; })
+    // Cassandra's partition key is a list in the list: PRIMARY KEY ((a, b), c).
+    .flatMap((part) => { const t = tokenize(part); return t[0]?.t === 'paren' ? parseColList(t[0].body) : t.length ? unquoteTok(t[0]) : ''; })
     .filter(Boolean);
 }
 

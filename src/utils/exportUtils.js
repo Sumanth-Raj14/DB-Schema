@@ -155,7 +155,7 @@ const generateSQLByDialect = (measurements, rows, config, dialect) => {
       }
 
       if (r.tag && !isClickHouse) idxDefs.push(`CREATE INDEX idx_${tname}_${colName} ON ${tname} (${colName});`);
-      if (r.fk && !isClickHouse) fkConstraints.push(`    FOREIGN KEY (${colName}) REFERENCES ${r.fk}`);
+      if (r.fk && !isClickHouse) fkConstraints.push(`    FOREIGN KEY (${colName}) REFERENCES ${String(r.fk).replace(/^([^.(]+)\.([^.(]+)$/, '$1($2)')}`);
 
       colDefs.push(`    ${colName} ${sqltype}`);
     });

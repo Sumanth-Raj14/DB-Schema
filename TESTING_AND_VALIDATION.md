@@ -35,7 +35,7 @@ Run: `npm test` · `npm run build` · `npm run lint`.
 | `introspectNormalize.test.mjs` | type mapping, view tagging, routine mapping, drift in-sync/missing-table, DB-A-vs-DB-B compare |
 | `migrationExport.test.mjs` | Flyway V/U, Liquibase YAML + XML |
 | `diagramExport.test.mjs` | DBML, Mermaid, SVG (escaping/edges), `readableType` |
-| `diagramImport.test.mjs` | DBML parse, export→import round-trip, garbage handling |
+| `importSchema.test.mjs`, `dbml.test.mjs` | Every reader of the Import schema window, DBML round-trip, a second import adds nothing |
 | `aiSchema.test.mjs` | NL→schema parse, fenced JSON, identifier sanitization, invalid rejection |
 | `engines.test.mjs` | engine list, default ports, file-based, labels (now includes Oracle + MongoDB) |
 | `commandFilter.test.mjs` | RTK/proxy command filter rules |

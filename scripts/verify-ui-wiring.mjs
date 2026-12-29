@@ -680,6 +680,29 @@ async function main() {
     await click('Close', { within: '[role=dialog]' });
   });
 
+  /* importing a schema: from any saved connection, and never twice ────── */
+  await section('import-schema', async () => {
+    const saved = (await api('GET', '/connections', undefined, token)).connections;
+    const rowsOf = (sub) => page.evaluate((x) => JSON.parse(localStorage.getItem('bbf_schema_react') || '[]').filter((r) => r.sub === x), sub);
+    const importFrom = async (name) => {
+      await click('Import schema');
+      await page.waitForFunction((n) => [...document.querySelectorAll('#import-conn option')].some((o) => o.textContent.startsWith(n)), { timeout: 15000 }, name);
+      await page.select('#import-conn', String(saved.find((c) => c.name === name).id));
+      await click('Import', { timeout: 20000 });
+      await page.waitForFunction(() => !document.querySelector('#import-conn'), { timeout: 30000 });
+      await sleep(1000);
+    };
+    await importFrom('mongo');
+    const fromMongo = await rowsOf('customers');
+    check('import-schema', 'MongoDB: a collection became a table, with the type each field has', fromMongo.some((r) => r.key === '_id' && r.pk && /objectid/.test(r.desc)) && fromMongo.some((r) => r.key === 'city'), JSON.stringify(fromMongo.map((r) => [r.key, r.desc])));
+    await importFrom('pg-seed');
+    const orders = await rowsOf('orders');
+    check('import-schema', 'PostgreSQL: the link between two tables came along', orders.some((r) => r.key === 'customer_id' && r.fk === 'customers.id'), JSON.stringify(orders.map((r) => [r.key, r.fk])));
+    const before = (await rowsOf('customers')).length;
+    await importFrom('pg-seed');
+    check('import-schema', 'a second import added nothing', before > 0 && (await rowsOf('orders')).length === orders.length && (await rowsOf('customers')).length === before, String(before));
+  });
+
   check('page', 'no uncaught errors in the page during the whole run', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
   if (failures) {
     console.log('\n  --- server log (tail) ---\n' + serverLog.split('\n').slice(-25).join('\n'));

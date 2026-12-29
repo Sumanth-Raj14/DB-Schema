@@ -106,6 +106,10 @@ export function isSystemSchema(name) {
   return SYSTEM_SCHEMA_RE.test(String(name || ''));
 }
 
+// Postgres/cloud maintenance databases we skip when auto-choosing one to open.
+const SYSTEM_DB_RE = /^(postgres|template[01]|rdsadmin|azure_maintenance|azure_sys|cloudsqladmin)$/i;
+export const isSystemDatabase = (name) => SYSTEM_DB_RE.test(String(name || ''));
+
 /** Build a human-readable type string from introspected column fields. */
 export function formatType(col) {
   const base = col.type || col.rawType || 'unknown';

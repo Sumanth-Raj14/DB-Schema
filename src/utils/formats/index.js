@@ -17,6 +17,7 @@ export { fromPrisma } from './fromPrisma';
 export { fromJSONSchema } from './fromJSONSchema';
 export { fromMermaid } from './fromMermaid';
 export { fromGraphQL, fromProtobuf, fromAvro } from './moreImporters';
+export { fromDocuments, fromElasticMapping, fromLineProtocol } from './fromNoSql';
 
 const dl = (text, name, mime = 'text/plain;charset=utf-8') => {
   downloadBlob(new Blob([text], { type: mime }), name);

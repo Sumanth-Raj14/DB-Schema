@@ -40,7 +40,7 @@ is fixed. Claiming a download that 404s is worse than asking for a jar.
 | Item | Why |
 |---|---|
 | ValentinaDB / Valentina Server (DuckDB, SQLite, ValentinaDB modes) | ⬜ A vendor's own proprietary server. No public wire protocol or JDBC driver. |
-| DBeaver's "DDL" virtual driver | 🟡 Covered differently — **Reverse Engineer** already imports structure from raw SQL without a server. |
+| DBeaver's "DDL" virtual driver | 🟡 Covered differently — **Import schema** already imports structure from raw SQL without a server. |
 | Parquet as a *connection* | 🟡 Parquet is read/written as data (export in the grid and SQL results), not mounted as a datasource. DuckDB can query Parquet files today. |
 
 ---
@@ -138,7 +138,7 @@ Everything in DBeaver's datasource list is now in the catalogue. What remains:
 | Feature | Verdict | Note |
 |---|---|---|
 | Driver manager downloading jars | ✅ | Maven Central, pinned versions, jar verified as a real zip before use. |
-| Generic "DDL" file datasource | 🟡 | Reverse Engineer covers reading structure from SQL files. |
+| Generic "DDL" file datasource | 🟡 | Import schema covers reading structure from SQL files. |
 | Windows WMI, DBF, Raima, FileMaker as engines | ✅ | In the catalogue as bring-your-own-jar. |
 | Cloud explorer for AWS/GCP/Azure resources | 🟡 | `CloudDiscoveryModal` discovers instances; no full cloud resource browser. |
 | ER diagram export to `.mwb` / import from Workbench | ❌ | See above. |

@@ -123,8 +123,8 @@ export default function UserGuide() {
             <div className={styles.guideStep}>
               <span className={styles.guideStepNum}>3</span>
               <div className={styles.guideStepContent}>
-                <div className={styles.guideStepTitle}>Import SQL</div>
-                <div className={styles.guideStepDesc}>Paste CREATE TABLE statements and AI converts them to schema fields automatically.</div>
+                <div className={styles.guideStepTitle}>Import schema</div>
+                <div className={styles.guideStepDesc}>Pick a saved connection, or paste SQL, JSON documents or another format, and its tables become schema fields.</div>
               </div>
             </div>
             <div className={styles.guideStep}>
@@ -171,7 +171,7 @@ export default function UserGuide() {
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>Share Link</span></td><td>Generate a link to share your current schema</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeOrange}`}>Versions</span></td><td>Create named snapshots before making changes</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Export</span></td><td>Export full backup, minimal, or read-only versions</td></tr>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>Import SQL</span></td><td>Import CREATE TABLE from existing databases</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>Import schema</span></td><td>Import tables from any connected database, from SQL or from another format</td></tr>
               </tbody>
             </table>
           </div>
