@@ -13,12 +13,13 @@ beforeEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 describe('TranslateModal', () => {
   it('translates at once, shows the notes, and opens the result without running it', async () => {
-    const call = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'SELECT 42', notes: ['Check the date.'], level: 'ran' });
+    const call = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'SELECT 42', notes: ['Check the date.'], hints: ['Upper and lower case count here.'], level: 'ran' });
     const onOpen = vi.fn(); const onClose = vi.fn();
     open({ onOpen, onClose });
     await screen.findByText('SELECT 42');
-    expect(call).toHaveBeenCalledWith({ sql: 'SELECT qty FROM orders', from: 'postgresql', to: 'mysql', columns: [['qty', 'int']] });
+    expect(call).toHaveBeenCalledWith({ sql: 'SELECT qty FROM orders', from: 'postgresql', to: 'mysql', columns: [['qty', 'int', 'orders']] });
     expect(screen.getByText('Check the date.')).toBeTruthy();
+    expect(screen.getByText('Good to know').parentElement.textContent).toContain('Upper and lower case');
     fireEvent.click(screen.getByText('Open in new tab'));
     expect(onOpen).toHaveBeenCalledWith('SELECT 42');
     expect(onClose).toHaveBeenCalled();

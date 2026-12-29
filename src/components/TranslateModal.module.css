@@ -22,7 +22,8 @@
   border-radius: var(--radius-sm);
 }
 .notesTitle { font-weight: 500; margin-bottom: 4px; }
-.notes ul { margin: 0; padding-left: 18px; }
+.notes ul, .hints ul { margin: 0; padding-left: 18px; }
+.hints { margin-top: 12px; padding: 0 12px; font-size: 12.5px; line-height: 1.5; color: var(--text-dim); }
 .hint { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
 .hint p { margin: 0 0 4px; }
 .hint button { margin-top: 6px; }

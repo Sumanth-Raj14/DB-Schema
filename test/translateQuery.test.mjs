@@ -76,7 +76,7 @@ const post = async (body) => { const r = await fetch(base, { method: 'POST', hea
 
 test('the route translates, says how far the result was tested, and refuses the rest', async () => {
   const sql = 'SELECT a FROM t LIMIT 2';
-  assert.deepEqual(await post({ sql, from: 'postgresql', to: 'mssql' }), { status: 200, success: true, sql: 'SELECT TOP 2 a FROM t', notes: [], level: 'ran' });
+  assert.deepEqual(await post({ sql, from: 'postgresql', to: 'mssql' }), { status: 200, success: true, sql: 'SELECT TOP 2 a FROM t', notes: [], hints: [], level: 'ran' });
   assert.equal((await post({ sql, from: 'mysql', to: 'oracle' })).level, 'rules');
   assert.equal((await post({ sql, from: 'mysql', to: 'vertica' })).level, 'syntax');
   assert.equal((await post({ sql, from: 'db2', to: 'firebird' })).level, 'syntax', 'the same general SQL is not the same SQL');

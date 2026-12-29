@@ -46,9 +46,9 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
   useEffect(() => {
     if (byAi || !text) return undefined;
     let gone = false;
-    const columns = used.flatMap((t) => (t.columns || []).map((c) => [String(c.name), String(c.type ?? '')]));
+    const columns = used.flatMap((t) => (t.columns || []).map((c) => [String(c.name), String(c.type ?? ''), String(t.name)]));
     api.translateQuery({ sql: text, from, to, columns })
-      .then((r) => { if (!gone) setAnswer({ for: pair, sql: r.level !== 'same' && r.sql?.length > 80 ? formatSql(r.sql) : r.sql, notes: r.notes || [], level: r.level, error: r.success ? null : r.error }); })
+      .then((r) => { if (!gone) setAnswer({ for: pair, sql: r.level !== 'same' && r.sql?.length > 80 ? formatSql(r.sql) : r.sql, notes: r.notes || [], hints: r.hints || [], level: r.level, error: r.success ? null : r.error }); })
       .catch((e) => { if (!gone) setAnswer({ for: pair, notes: [], error: e.message }); });
     return () => { gone = true; };
   }, [byAi, text, from, to, pair, used]);
@@ -130,6 +130,12 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
             <div className={styles.notes}>
               <div className={styles.notesTitle}>Check these before you run it</div>
               <ul>{shown.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+            </div>
+          )}
+          {shown?.hints?.length > 0 && (
+            <div className={styles.hints}>
+              <div className={styles.notesTitle}>Good to know</div>
+              <ul>{shown.hints.map((n) => <li key={n}>{n}</li>)}</ul>
             </div>
           )}
           {shown?.sql && (

@@ -256,7 +256,7 @@ router.post('/translate', async (req, res) => {
   try {
     // Loaded on first use: it is a large WebAssembly module.
     const { translate, hasRules } = await import('../translate.js');
-    const known = Array.isArray(columns) ? columns.filter((c) => Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'string')).slice(0, 5000) : [];
+    const known = Array.isArray(columns) ? columns.filter((c) => Array.isArray(c) && (c.length === 2 || c.length === 3) && c.every((x) => typeof x === 'string')).slice(0, 5000) : [];
     const out = translate(sql, a.dialect, b.dialect, { columns: known });
     const both = (test) => test(a) && test(b);
     const level = a.dialect === 'generic' || b.dialect === 'generic' || !both((x) => hasRules(x.dialect)) ? 'syntax' : a.dialect === b.dialect ? 'same' : both((x) => x.ran) ? 'ran' : 'rules';

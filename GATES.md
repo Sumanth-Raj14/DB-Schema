@@ -546,39 +546,50 @@ Each starts its own throwaway server and fails if that does not start.
 - [x] L6: The Databases tab opened from another PC’s address: it opens on the right schema, loads others in place, keeps its place between tabs, does not flicker, and SQL and copying work
   CHECK: node scripts/verify-databases-tab.mjs
   EXPECT: /^DATABASES TAB OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=adcd53dc142f57a1594a39c7207c2a8da6760316b1025b29657654180bf4320d; exit=0; EXPECT=matched; output-sha256=90db06a03da18184dc02328735f7e2c365c4a5466b74a0bfb58b8583b5b6c0d9; output-bytes=391; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=adcd53dc142f57a1594a39c7207c2a8da6760316b1025b29657654180bf4320d; exit=0; EXPECT=matched; output-sha256=356abaea135aa44a2ec72500e09981bef8126a711535e6d093a65e3ad72aacd2; output-bytes=533; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Query translation
 
 L7 and L8 take the MySQL folder from MYSQL_BIN_DIR and use the LocalDB of SQL
 Server; without either the EXPECT does not match. "OK" means no translation gave
 other rows without a warning; a translation that says it needs a look may fail.
-All of these queries were seen while the rules were written. On 60 queries written
-by a separate AI agent and not yet seen, 246 translations went: 138 gave the right
-rows, 49 were wrong with a warning, 44 stopped with an error without a warning and
-15 gave other rows without a word (2026-12-28, before the fixes that followed).
-Expect something like that for new queries, not the score these gates print.
-Oracle and the warehouses never ran.
+All of these queries were seen while the rules were written, or fixed for since.
+What counts is how queries went the first time, written by an AI agent that had
+not seen the translator:
+
+| first run of | right | wrong, with a warning | wrong or an error, without one |
+|---|---|---|---|
+| 246 translations (2026-12-28) | 138 (56%) | 49 | 59 |
+| 226 others (2026-12-29) | 177 (78%) | 23 | 26 |
+| 226 more, after fixes for those | 186 (82%) | 25 | 15 |
+
+Expect something like the last row for new queries, not the score these gates
+print. Oracle and the warehouses never ran.
 
 - [x] L7: Between PostgreSQL, MySQL, SQL Server, SQLite and DuckDB, no known query translates to one that silently returns other rows
   CHECK: npx cross-env SET=main,held,blind QUIET=1 node scripts/verify-translate.mjs
   EXPECT: /mssql>mysql[\s\S]*^TRANSLATE OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=e1ef167baea9bebb269bbc9e32d4c99e0249042a37e12838ebb1f9b9179e6f3b; exit=0; EXPECT=matched; output-sha256=4f93e3fef8fdd7dff47cf2af7a9a1bf57db078061869328f4c6ff49994cc9ba6; output-bytes=1314; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=e1ef167baea9bebb269bbc9e32d4c99e0249042a37e12838ebb1f9b9179e6f3b; exit=0; EXPECT=matched; output-sha256=2b2b34597393cdcd1baad0559f987c7a8cc30202ea82e90dc414d6771070e911; output-bytes=1317; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L8: The same without knowing the types of the columns
   CHECK: npx cross-env COLUMNS=0 SET=main,held,blind QUIET=1 node scripts/verify-translate.mjs
   EXPECT: /mssql>mysql[\s\S]*^TRANSLATE OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=a612101d6ca5866f6ed62ad3a34f7d221bc7cab57c8b9c237ac8888e78e91ca2; exit=0; EXPECT=matched; output-sha256=f5c3390f14f4310115ad9d56226a7b75e7ae37a0f5bbd10c8cf4ad540b933dd6; output-bytes=1315; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=a612101d6ca5866f6ed62ad3a34f7d221bc7cab57c8b9c237ac8888e78e91ca2; exit=0; EXPECT=matched; output-sha256=9102bee439176828377923ceef187f555deea8bf9e79e17c597f8d532fdb41a7; output-bytes=1318; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L9: PostgreSQL to each warehouse dialect and back gives the same rows or a warning (the warehouses themselves never ran)
   CHECK: npx cross-env SET=warehouse QUIET=1 node scripts/verify-translate.mjs
   EXPECT: /there and back: snowflake[\s\S]*^TRANSLATE OK\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=1fb297b01484e360d1c55a623761391c8d0fac017d5d05a3bf9e473b8788745d; exit=0; EXPECT=matched; output-sha256=af533c64c9b36d71dadcfd377a3a1d1f88b52170f08061d3350fc1c4c7890a2f; output-bytes=425; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=1fb297b01484e360d1c55a623761391c8d0fac017d5d05a3bf9e473b8788745d; exit=0; EXPECT=matched; output-sha256=aebcd4bda5ce647385cfb8c3627a0641d9237d4ce0db22804c6972ceedd615c7; output-bytes=425; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L10: Every catalogue engine has a dialect or a written form, and the route and the assistant prompt work for both kinds
   CHECK: node --test test/translateQuery.test.mjs
   EXPECT: /^\W*fail 0\s*$/m
-  EVIDENCE: automatic-evidence=v1; definition-sha256=7c634e98dcf9330623aa734d8c2b153e7c53a59127b1421e7b38e2df5e647b27; exit=0; EXPECT=matched; output-sha256=534ed5400a5fe1a6379110a96b5bb4c4110652a52275357b539e5270eca1edec; output-bytes=638; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=7c634e98dcf9330623aa734d8c2b153e7c53a59127b1421e7b38e2df5e647b27; exit=0; EXPECT=matched; output-sha256=d9134408d6f1284fce22d53b35c83d21bbc77bb5b16d74590092954c54abc4d3; output-bytes=640; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] L11: Some 540 queries of one idiom each, and the queries of both later exams, go the same way: no other rows without a warning
+  CHECK: npx cross-env SET=probes,exam QUIET=1 node scripts/verify-translate.mjs
+  EXPECT: /mssql>mysql[\s\S]*^TRANSLATE OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=6c08f2f4aff9cdb54ffd72244a68c864d93cbccb6504e1aeb1fd9ce45baba3d2; exit=0; EXPECT=matched; output-sha256=2b2143c047060ba945b48ceaf4cff0f7f8e676d840870301dcc7bca69dec1ac7; output-bytes=1336; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 ## Only on a Mac
 
