@@ -43,7 +43,7 @@ export const ROWS = {
 export const flat = (row) => Object.fromEntries(Object.entries('_measurement' in row || '_stop' in row || '_time' in row ? flux2(row) : row).filter(([k, v]) => k !== 'time' || !/^1970|\.\d+Z$/.test(v)).map(([k, v]) => [k, v === '' ? null : v]));
 const flux2 = (row) => Object.fromEntries(Object.entries(row).filter(([k]) => !/^(_start|_stop|_field|_measurement|result|table)$/.test(k)).map(([k, v]) => [k.replace(/^_/, ''), v]));
 /** Hints that come with nearly every query. */
-export const always = /^InfluxDB gives a column time with|^InfluxQL groups only by tags|^With GROUP BY time\(\)|^Times are in UTC/;
+export const always = /^This is what InfluxDB 1 and 2 answer|^InfluxDB gives a column time with|^InfluxQL groups only by tags|^With GROUP BY time\(\)|^Times are in UTC/;
 /** Rows that are grouped by a tag come tag by tag, whatever the order of the times is. */
 export const sorted = (text) => /ORDER\s+BY/i.test(text) && !/GROUP\s+BY\s+(?!time)|GROUP\s+BY[^)]*\)\s*,/i.test(text);
 

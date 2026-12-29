@@ -61,3 +61,8 @@ test('Flux to SQL: one pipeline', () => {
   assert.match(from(`${start} |> group() |> aggregateWindow(every: 1h, fn: max, createEmpty: false)`).hints.join(), /the end of each step/);
   for (const [q, why] of [[`${start} |> map(fn: (r) => r)`, /map\(\) of Flux/], ['from(bucket: "plant") |> range(start: v.timeRangeStart)', /Put a value/], [`a = ${start}`, /more than one pipeline/]]) assert.match(from(q).error, why);
 });
+
+test('numbers and columns that InfluxQL cannot read', () => {
+  assert.match(to('SELECT speed FROM readings WHERE speed < 1e21', {}).sql, /speed < 1000000000000000000000\.0$/);
+  assert.match(to('SELECT count(*) FROM (SELECT 1 FROM readings GROUP BY machine) x', {}).error, /only fixed values/);
+});

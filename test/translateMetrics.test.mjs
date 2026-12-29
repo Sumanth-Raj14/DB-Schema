@@ -66,6 +66,17 @@ test('OpenTSDB splits a query at colons, commas and braces, so no filter may hav
   for (const bad of ["= 'a:b'", "LIKE 'a,b%'", "~ '^a{2}'"]) assert.match(q(bad).error, /colon, a comma or a brace/);
 });
 
+test('what is only true for some of the data is said', () => {
+  const said = (r) => [...r.notes, ...r.hints].join(' ');
+  assert.match(said(to('opentsdb', `SELECT line, max(value) FROM speed WHERE ${LAST_DAY} GROUP BY line`)), /leaves out the series without the tag line/);
+  assert.doesNotMatch(said(to('opentsdb', `SELECT machine, max(value) FROM speed WHERE ${LAST_DAY} GROUP BY machine`)), /leaves out/, 'machine is never NULL');
+  assert.match(to('redis', 'SELECT member FROM tags WHERE id = 1', {}).notes.join(), /SMEMBERS/);
+  for (const [language, q] of [['promql', 'machines'], ['opentsdb', 'start=1h-ago&m=none:machines']]) assert.match(from(language, q, { columns: [['id', 'int', 'machines'], ['time', 'timestamp', 'machines']] }).error, /not a table with a time and a value/);
+  const offset = "SELECT * FROM speed WHERE time > '2026-03-01T08:00:00+02:00'", target = (language, given) => translateAny(offset, pg, { language }, given).notes.join();
+  for (const language of ['mongodb', 'elasticsearch', 'cypher', 'cql', 'influxql']) assert.match(target(language, { columns }), /time zone in '2026-03-01T08:00:00\+02:00' counts/);
+  assert.doesNotMatch(target('mongodb', { columns: [['time', 'timestamp with time zone', 'speed']] }), /time zone in/);
+});
+
 test('Redis finds a row by its key and nothing else', () => {
   const cols = { columns: [['id', 'int', 'users', 'required'], ['name', 'text', 'users'], ['age', 'int', 'users']] };
   for (const [sql, want] of [['SELECT * FROM users WHERE id = 7', 'HGETALL users:7'], ["SELECT name FROM users WHERE id = 'a b'", 'HGET "users:a b" name'], ['SELECT count(*) FROM users WHERE id IN (1, 2)', 'EXISTS users:1 users:2']]) assert.equal(to('redis', sql, cols).sql, want);

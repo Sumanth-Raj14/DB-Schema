@@ -214,6 +214,7 @@ const RESULT = new RegExp(`${PICK.source}|${STEP.source}|^(mean|count|sum|stddev
 const NUMERIC = { ceil: 'CEIL', floor: 'FLOOR', abs: 'ABS', sqrt: 'SQRT', exp: 'EXP', ln: 'LN', sin: 'SIN', cos: 'COS', tan: 'TAN', asin: 'ASIN', acos: 'ACOS', atan: 'ATAN', atan2: 'ATAN2', pow: 'POWER', log10: 'LOG10' };
 
 export function fromInflux(source, given = {}, say = () => {}) {
+  say.hint?.('This is what InfluxDB 1 and 2 answer. InfluxDB 3 gives other rows for some InfluxQL, such as LIMIT over several series; it takes SQL too.');
   const known = new Map();
   for (const [c, type, t, filled] of given.columns ?? []) { if (!known.has(t)) known.set(t, new Map()); known.get(t).set(c, { type: type === 'tag' ? 'text' : family(type), tag: type === 'tag' || undefined, filled: !!filled }); }
   // Where the tags are named, a text that is not among them is a field.

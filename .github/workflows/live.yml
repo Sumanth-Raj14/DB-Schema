@@ -68,6 +68,17 @@ jobs:
             head -c 12000 out.txt | node -e 'const t = require("fs").readFileSync(0, "utf8"); for (let i = 0; i < t.length; i += 3000) console.log(`::notice title=translate '$name'::${t.slice(i, i + 3000).replaceAll("%", "%25").replaceAll("\n", "%0A")}`)'
           done
           exit $code
+      - name: The same to and from the other languages without SQL, as in scripts/verify-translate-pairs.mjs
+        if: always()
+        run: |
+          code=0
+          for name in graphite opentsdb; do
+            other=$([ $name = graphite ] && echo opentsdb || echo graphite)
+            FAST=1 ONLY=postgresql WAY=to VIA=mongodb,elasticsearch,neo4j,influxdb,cassandra,redis,prometheus,$other node scripts/verify-translate-other.mjs $name > out.txt 2>&1 || code=1
+            FAST=1 ONLY=postgresql WAY=from TO=mongodb node scripts/verify-translate-other.mjs $name >> out.txt 2>&1 || code=1
+            { grep -A7 ' queries$' out.txt || true; grep -B1 -A4 '^WRONG WITHOUT A WARNING  ' out.txt || true; grep '^FATAL\|^OTHER' out.txt || true; } | head -c 12000 | node -e 'const t = require("fs").readFileSync(0, "utf8"); for (let i = 0; i < t.length; i += 3000) console.log(`::notice title=translate pairs '$name'::${t.slice(i, i + 3000).replaceAll("%", "%25").replaceAll("\n", "%0A")}`)'
+          done
+          exit $code
 
   applescript:
     runs-on: macos-latest

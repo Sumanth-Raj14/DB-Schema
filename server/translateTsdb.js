@@ -30,6 +30,7 @@ export function toTsdb(q, say) {
   if (s.where.some((m) => /[|]/.test(m.v) && m.op !== '=~')) no('a value with | in it');
   // `m <> 'x'` also says that there is one, and so does not_literal_or.
   const tests = s.where.filter((m) => !(m.op === '!=' && m.v === '' && s.where.some((x) => x !== m && x.label === m.label)));
+  for (const l of s.last || !s.grouped ? [] : s.by) if (!q.from.filled.has(l) && !s.where.some((m) => m.label === l && m.v !== '')) say.hint(`OpenTSDB leaves out the series without the tag ${l}, where SQL has a group for NULL.`);
   const groups = s.last || !s.grouped ? [] : s.by.map((l) => `${l}=*`), braces = tests.length ? `{${groups.join(',')}}{${tests.map((m) => `${m.label}=${test(m)}`).join(',')}}` : groups.length ? `{${groups.join(',')}}` : '';
   if (s.limit !== undefined) { if (s.grouped || s.last) no('LIMIT of totals'); say('OpenTSDB has no LIMIT, so all of the time range is shown. Shorten the range for fewer.'); }
   if (s.order.length && !(s.order.length === 1 && s.order[0].on === 'time' && !s.order[0].desc && !s.by.length && (s.grouped || !s.labels?.length))) say.hint('OpenTSDB gives the result series by series, oldest first. Sort it in the result.');
@@ -61,7 +62,8 @@ export function fromTsdb(text, given = {}, say = () => {}) {
     m = { how: q[1], ds: q[3], metric: q[5], filters: [...tags(q[6], true), ...tags(q[7], false)] };
   }
   if (!start) { say('OpenTSDB always needs a start. The last hour was taken.'); start = '1h-ago'; }
-  const cols = (given.columns ?? []).filter(([, , t]) => t === m.metric), tags = cols.length ? cols.map(([c]) => c).filter((c) => c !== 'time' && c !== 'value') : undefined;
+  const cols = (given.columns ?? []).filter(([, , t]) => t === m.metric); if (cols.length && !cols.some(([c]) => c === 'value')) no(`${m.metric}, which is not a table with a time and a value`);
+  const tags = cols.length ? cols.map(([c]) => c).filter((c) => c !== 'time' && c !== 'value') : undefined;
   const interval = (n, u) => { const w = { ms: 'millisecond', s: 'second', m: 'minute', h: 'hour', d: 'day', w: 'week' }[u] ?? no(`the unit ${u}`); return `${n} ${w}${n === 1 ? '' : 's'}`; };
   const moment = (v) => {
     const s = String(v), ago = /^(\d+)(ms|[smhdw])-ago$/.exec(s), day = /^(\d{4})\/(\d\d)\/(\d\d)(?:[- ](\d\d):(\d\d)(?::(\d\d))?)?$/.exec(s);

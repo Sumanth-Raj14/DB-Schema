@@ -130,13 +130,12 @@ class Search {
   constructor(index, given, say) {
     this.say = say; this.from = ident(index);
     const mine = (given.columns ?? []).filter(([, , table]) => !table || table.toLowerCase() === index.toLowerCase());
-    this.keyless = mine.length > 0 && !mine.some(([c]) => c === '_id');
     this.cols = new Map(mine.filter(([c]) => c !== '_id').map(([c, type, , required]) => [c, { type: family(type), required }]));
   }
 
   /** A field as a column. name.keyword is the same value as name, taken as a whole. */
   col(path) {
-    if (path === '_id') { if (this.keyless) this.say('Elasticsearch gives every document an _id. The table has no such column: compare the one that holds its key.'); else this.say.hint('The id of a document is taken as a column _id.'); return { name: path, sql: '_id', type: 'text', whole: true }; }
+    if (path === '_id') { this.say('Elasticsearch gives every document an _id. A table has no such column: compare the one that holds its key.'); return { name: path, sql: '_id', type: 'text', whole: true }; }
     if (path[0] === '_') no(`the field ${path}`);
     const name = this.cols.has(path) ? path : path.replace(/\.keyword$/, ''), known = this.cols.get(name);
     return { name, sql: ident(name), type: known?.type, may: !known?.required, whole: name !== path };
@@ -371,6 +370,7 @@ class Search {
     const what = kind(a), o = a[what]; only(o, ['field', 'missing', 'percents', 'script'], what);
     const c = this.fed(o, what), x = c.sql, whole = c.type !== 'number', call = (fn, arg = x) => this.call(fn, arg, filter), sum = (m) => `COALESCE(${call('SUM')(m)}, 0)`;
     if (/^(min|max|(extended_)?stats)$/.test(what) && c.type === 'bool') no(`"${what}" of ${c.name}, which is yes or no`);
+    if (o.format && /^(date|timestamp)$/.test(c.type)) this.say.hint(`The format of ${name} is only how Elasticsearch writes the date. The SQL gives all of it.`);
     const STATS = { count: { make: call('COUNT'), whole: true }, min: { make: call('MIN'), may: true, whole }, max: { make: call('MAX'), may: true, low: true, whole }, avg: { make: call('AVG'), may: true, nan: true }, sum: { make: sum, whole } };
     switch (what) {
       case 'value_count': return [{ as: name, ...STATS.count }];

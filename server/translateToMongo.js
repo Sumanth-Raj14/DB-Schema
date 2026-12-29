@@ -192,8 +192,8 @@ class Pipeline {
   cast(e) {
     const x = this.val(e.a), from = e.a.type;
     if (e.to === 'text') return this.text(e.a);
-    if (e.to === 'int' && !from) { this.say.hint('$toInt cuts a fraction off, where SQL rounds it.'); return { $toInt: x }; }
-    if (e.to === 'int') return from === 'int' || from === 'bool' ? (from === 'bool' ? { $toInt: x } : x) : { $toInt: from === 'text' ? x : this.rounded(x, 0) };
+    if (e.to === 'int' && !from) { this.say.hint('$toLong cuts a fraction off, where SQL rounds it.'); return { $toLong: x }; }
+    if (e.to === 'int') return from === 'int' || from === 'bool' ? (from === 'bool' ? { $toInt: x } : x) : { $toLong: from === 'text' ? x : this.rounded(x, 0) };
     if (e.to === 'number') { const n = isNumber(from) ? x : { $toDouble: x }; return e.scale !== undefined ? this.rounded(n, e.scale) : n; }
     if (e.to === 'bool') return { $toBool: x };
     const d = isDay(from) ? x : { $toDate: x };

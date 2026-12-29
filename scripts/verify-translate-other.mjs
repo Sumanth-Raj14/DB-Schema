@@ -9,6 +9,8 @@
  *   RESULTS=file     every single result as JSON;  QUIET=1  only the totals
  *   COLUMNS=0        without telling the translator the column types
  *   ONLY=postgresql  no other SQL database than this one
+ *   TO=mongodb,elasticsearch,neo4j   its queries in these engines instead of the SQL databases, on the same data
+ *   VIA=neo4j,redis  the SQL queries by way of these: SQL to Cypher, and that to the engine
  *   COLUMNS=app      with the columns as the app itself finds them
  *   MYSQL_BIN_DIR    the folder of an unpacked MySQL that contains bin/, to include it
  *   WAY=to|from      one direction only;  FAST=1  PostgreSQL, SQLite and DuckDB only
@@ -115,7 +117,7 @@ async function compare(title, all, judge) {
       // A hint tells of other rows. It is no excuse for a query that does not even run.
       const verdict = !t.success ? 'refused' : bad ? (t.notes.length ? 'wrong, with a warning' : t.hints.length && /: other rows /.test(bad) ? 'other rows, with a hint' : 'WRONG WITHOUT A WARNING') : t.notes.length ? 'right, with a warning' : 'right';
       score[verdict]++;
-      if (verdict.startsWith('WRONG') || (c.refuse && t.success)) failures++;
+      if (verdict.startsWith('WRONG') || (c.refuse && t.success && !process.env.VIA)) failures++;
       results.push({ i: i + j, set: c.set, sql: c.sql, out: t.sql, verdict, bad: bad || t.error, notes: t.notes, hints: t.hints });
     }));
   }
@@ -136,31 +138,38 @@ try {
   const sets = (process.env.SET ?? (other.TABLES ? 'own' : 'main,held,blind,probes,exam,own')).split(',');
   const results = [];
   const given = process.env.COLUMNS === 'app' ? { to: await asTheApp(pg), from: await asTheApp(targets[0]) } : { to: columns, from: columns };
-  if (way !== 'from' && (!own || own.cases)) for (const base of bases) {
+  if (way !== 'from' && (!own || own.cases)) for (const via of process.env.VIA?.split(',') ?? ['']) for (const base of bases) {
     const all = (own ? own.cases.map((c) => ({ ...c, set: 'own' })) : Object.entries({ main: cases, held: heldOut, blind, probes, exam, own: [...(other.cases ?? []), ...unseen.cases] }).flatMap(([set, list]) => (sets.includes(set) ? list.map((c) => ({ ...c, set })) : [])))
       .filter((c) => c.from === base.type && !c.then);
     if (!all.length) continue;
-    results.push(...await compare(`${base.type} to ${engine}`, all, async (c) => {
+    results.push(...await compare(`${base.type} to ${via && `${via} to `}${engine}`, all, async (c) => {
       const want = await run(base, c.sql).catch(() => null); if (!want) return undefined;
-      const t = translateAny(c.sql, dialectOf(base.type), dialectOf(engine), { columns: given.to });
+      const first = via ? translateAny(c.sql, dialectOf(base.type), dialectOf(via), { columns: given.to }) : { success: true, sql: c.sql, notes: [] }; if (!first.success) return undefined;
+      const t = translateAny(first.sql, dialectOf(via || base.type), dialectOf(engine), { columns: given.to }); t.notes.push(...first.notes); t.hints.push(...first.hints ?? []); if (via) t.sql = `${first.sql}\n=> ${t.sql}`;
       let bad = '';
       if (t.success) for (const conn of targets) {
         try {
-          const list = await run(conn, t.sql), got = t.fields ? list : answer(list, t.sql); const names = t.fields ?? Object.keys(want[0] ?? {}); const keep = sorted(c.sql);
-          bad ||= differ(conn.database, order(got.map(other.flat && !t.fields ? other.flat : (r) => r).map((r) => names.map((n) => simple(r[n]))), keep), order(want.map((r) => (t.fields && Object.keys(r).length === t.fields.length ? Object.values(r) : names.map((n) => r[n])).map(simple)), keep));
+          const text = via ? t.sql.slice(first.sql.length + 4) : t.sql, list = await run(conn, text), got = t.fields ? list : answer(list, text); const names = via ? Object.keys(want[0] ?? {}) : t.fields ?? Object.keys(want[0] ?? {}); const keep = sorted(c.sql);
+          bad ||= differ(conn.database, order(got.map(other.flat && !t.fields ? other.flat : (r) => r).map((r) => (via && names.some((n) => !(n in r)) ? (t.fields?.length === names.length ? t.fields.map((f) => r[f]) : Object.keys(r).length === names.length ? Object.values(r) : names.map((n) => r[Object.keys(r).find((k) => k.endsWith(`_${n}`)) ?? n])) : names.map((n) => r[n])).map(simple)), keep), order(want.map((r) => (!via && t.fields && Object.keys(r).length === t.fields.length ? Object.values(r) : names.map((n) => r[n])).map(simple)), keep));
         } catch (e) { bad ||= `${conn.database}: ${e.message}`; }
       }
       return { t, bad };
     }));
   }
-  if (way !== 'to' && (!own || own.queries)) for (const to of bases) {
+  const into = await Promise.all((process.env.TO?.split(',') ?? []).map(async (name) => {
+    const it = await import(`./translateOther/${name}.mjs`), [to] = await it.start({ dir, stops, sleep, freePort, TABLES, ROWS, objects });
+    // Where the engine has its own names for the columns, `fields` tells which they are, in the order of the SQL in the middle.
+    const names = async (text) => Object.keys((await run(pg, translateAny(text, dialectOf(engine), dialectOf('postgresql'), { columns: given.from }).sql))[0] ?? {});
+    return { ...to, read: async (list, t, text) => (t.fields ? ((n) => list.map((r) => Object.fromEntries(t.fields.map((f, i) => [n[i] ?? f, r[f]]))))(await names(text)) : (it.rows ?? ((l) => l))(list, t.sql).map(it.flat ?? ((r) => r))) };
+  }));
+  if (way !== 'to' && (!own || own.queries)) for (const to of into.length ? into : bases) {
     results.push(...await compare(`${engine} to ${to.type}`, (own?.queries ?? [...other.queries, ...unseen.queries]).map((c) => ({ set: to.type, ...(typeof c === 'string' ? { sql: c } : c) })), async (c) => {
       const wants = [];
       if (!c.refuse) for (const conn of targets) if (!c.only || c.only === conn.database) { try { wants.push([conn.database, answer(await run(conn, c.sql), c.sql).map(flat)]); } catch (e) { console.log(`Does not run in ${engine}: ${c.sql}\n      ${e.message}`); failures++; return undefined; } }
       const t = translateAny(c.sql, dialectOf(engine), dialectOf(to.type), { columns: given.from });
       if (!t.success || c.refuse) return { t, bad: t.success ? 'had to be refused' : '' };
       try {
-        const got = await run(to, t.sql);
+        const list = await run(to, t.sql), got = to.read ? await to.read(list, t, c.sql) : list;
         const keep = other.sorted?.(c.sql) ?? sorted(c.sql);
         for (const [name, want] of wants) {
           // In MongoDB, a field without a value is not there at all.

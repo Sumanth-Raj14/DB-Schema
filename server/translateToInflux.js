@@ -38,13 +38,14 @@ export function start(ms, unit) {
   const d = new Date(ms), m = d.getUTCMonth();
   return Date.UTC(d.getUTCFullYear(), unit === 'year' ? 0 : unit === 'quarter' ? m - (m % 3) : m, 1);
 }
+/** InfluxQL has no 1e21, and takes 21 digits for a whole number that is too large. */
+const figure = (v) => (/e/.test(v) ? v.toLocaleString('en-US', { useGrouping: false, minimumFractionDigits: 1, maximumFractionDigits: 20 }) : String(v));
 /** A moment that is the same for every row: { ms }, or { now: true, ms } for that long after now. */
 export function moment(e, say, engine = 'InfluxQL') {
   const at = (x) => moment(x, say, engine);
   const cut = (m, unit) => { if (!m) return undefined; if (m.now) say(`${engine} cannot work out the start of a day or an hour: the query has the time of its translation in it.`); return { ms: start(m.now ? Date.now() + m.ms : m.ms, unit) }; };
   if (e.is === 'lit' && typeof e.v === 'string') {
     const v = e.v.replace(' ', 'T'), ms = Date.parse(!/T/.test(v) ? `${v}T00:00:00Z` : /(Z|[+-]\d\d(:?\d\d)?)$/.test(v) ? v.replace(/([+-]\d\d)$/, '$1:00') : `${v}Z`);
-    if (/T.*(Z|[+-]\d\d(:?\d\d)?)$/.test(v) && !/(Z|[+-]00(:?00)?)$/.test(v)) say(`The time zone in '${e.v}' counts here; in SQL a TIMESTAMP without time zone ignores it.`);
     return Number.isNaN(ms) ? undefined : { ms };
   }
   if (e.is === 'fn' && e.name === 'now') return { now: true, ms: 0 };
@@ -242,7 +243,7 @@ class Select {
     if (where && e.is === 'fn' && !(e.args[0]?.is === 'col' && e.args[0].type === 'number')) return this.first(e);
     const at = (x) => this.math(x, where, leaf), tight = (x) => ((x.is === 'cast' ? x.a : x).is === 'bin' && !/^\w+\(.*\)$/.test(at(x)) ? `(${at(x)})` : at(x)), got = leaf(e);
     if (got) return got;
-    if (e.is === 'lit') return typeof e.v === 'number' ? String(e.v) : no('a plain text or NULL among the values');
+    if (e.is === 'lit') return typeof e.v === 'number' ? figure(e.v) : no('a plain text or NULL among the values');
     if (e.is === 'bin') {
       const zero = e.op === '/' && e.b.name === 'nullif' && e.b.args[1].v === 0, b = zero ? e.b.args[0] : e.b, sql = `${/[*/%]/.test(e.op) ? tight(e.a) : at(e.a)} ${e.op} ${tight(b)}`;
       if (zero) this.say.hint('A number divided by 0 is 0 in InfluxDB, not NULL.');
@@ -277,6 +278,7 @@ class Select {
   build() {
     let { q } = this;
     if (this.built) return this.built;
+    if (q.select.every((s) => s.e && !some(s.e, (x) => ['col', 'agg', 'win'].includes(x.is)))) no('rows of only fixed values, as InfluxQL needs a field or a tag in every query');
     if (q.distinct) {
       const list = q.select.map((s) => s.e ?? no('SELECT DISTINCT *'));
       if (q.grouped) { if (!q.group.every((g) => list.some((e) => same(e) === same(g)))) no('DISTINCT on groups'); q = { ...q, distinct: false }; }

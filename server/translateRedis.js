@@ -49,6 +49,7 @@ export function toRedis(q, say) {
       return { text: `${{ ttl: 'TTL', type: 'TYPE' }[n] ?? no(`the column ${n}`)} ${ids.length > 1 ? no('several keys at once') : keys}`, fields: ['result'] };
     }
     if (ids.length > 1) no('several rows at once: Redis reads one hash with each command');
+    if (!cols) say(`The columns of ${t} are not known here, so its keys are taken for hashes. For a set, a list or a text use SMEMBERS, LRANGE or GET.`);
     if (!names || (cols && names.length === cols.length)) return { text: `HGETALL ${keys}` };
     return names.length === 1 ? { text: `HGET ${keys} ${word(names[0])}`, fields: ['result'] } : { text: `HMGET ${keys} ${names.map(word).join(' ')}` };
   }

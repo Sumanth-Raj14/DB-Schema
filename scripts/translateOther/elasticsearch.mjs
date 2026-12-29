@@ -55,7 +55,7 @@ export async function start({ TABLES, objects, stops }) {
       if (old && old.mappings._meta?.note !== MARK) throw new Error(`${url.host} has an index ${t} that this script did not make`);
       if (old) await drop(t);
       // Two shards, as what is put together from several parts can go wrong there. Without a type, the first number to arrive decides, and 40 would make whole numbers of all.
-      const properties = Object.fromEntries(Object.entries(TABLES[t]).filter(([, type]) => /^decimal/.test(type)).map(([c]) => [c, { type: 'float' }]));
+      const properties = Object.fromEntries(Object.entries(TABLES[t]).filter(([, type]) => /^(decimal|double)/.test(type)).map(([c]) => [c, { type: 'float' }]));
       await ask('PUT', `/${t}`, JSON.stringify({ settings: { number_of_shards: 2, number_of_replicas: 0 }, mappings: { _meta: { note: MARK }, properties } }));
       stops.push(() => drop(t));
     }
