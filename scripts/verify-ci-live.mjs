@@ -2,6 +2,7 @@
  * verify-ci-live.mjs — did a job of .github/workflows/live.yml pass on GitHub?
  *
  *   node scripts/verify-ci-live.mjs timeseries    OpenTSDB and Graphite, on Linux
+ *   node scripts/verify-ci-live.mjs translate     queries to and from those two, in the same job
  *   node scripts/verify-ci-live.mjs applescript   on a Mac
  *
  * Those cannot run on Windows, so this reads the newest finished run on main and
@@ -11,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 
 const WANT = {
   timeseries: [/^opentsdb: all \d+ checks passed$/m, /^graphite: all \d+ checks passed$/m],
+  translate: ['graphite', 'opentsdb'].map((e) => new RegExp(`^postgresql to ${e}, \\d+ queries$[\\s\\S]*^${e} to duckdb, \\d+ queries$[\\s\\S]*?^OTHER OK$`, 'm')),
   applescript: [/^FORM PROGRAMS OK$/m, /"all":\["42","true"/],   // the two AppleScript answers come first
 };
 const job = process.argv[2];
@@ -24,7 +26,7 @@ const get = async (url) => {
 };
 const { workflow_runs: runs } = await get(`https://api.github.com/repos/${repo}/actions/workflows/live.yml/runs?branch=main&per_page=10`);
 for (const run of runs) {
-  const it = (await get(run.jobs_url)).jobs.find((j) => j.name === job);
+  const it = (await get(run.jobs_url)).jobs.find((j) => j.name === (job === 'translate' ? 'timeseries' : job));
   if (it?.status !== 'completed' || it.conclusion === 'cancelled') continue;
   const said = (await get(`${it.check_run_url}/annotations?per_page=100`)).map((a) => a.message).join('\n');
   const ok = it.conclusion === 'success' && WANT[job].every((re) => re.test(said));

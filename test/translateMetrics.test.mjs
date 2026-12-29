@@ -59,6 +59,13 @@ test('OpenTSDB and Graphite in their own words', () => {
   assert.match(from('graphite', 'scale(derivative(plant.a.speed),2)').sql, /FROM "plant\.a\.speed" WHERE time > now\(\) - INTERVAL '24 hours'/);
 });
 
+test('OpenTSDB splits a query at colons, commas and braces, so no filter may have one', () => {
+  const q = (cond) => to('opentsdb', `SELECT max(value) FROM speed WHERE ${LAST_DAY} AND machine ${cond}`);
+  assert.match(q("LIKE 'press%'").sql, /\{machine=regexp\(\^\(press\.\*\)\$\)\}$/);
+  assert.match(q("~ '^(?:a|b)$'").sql, /\{machine=regexp\(\^\(+a\|b\)+\$\)\}$/);
+  for (const bad of ["= 'a:b'", "LIKE 'a,b%'", "~ '^a{2}'"]) assert.match(q(bad).error, /colon, a comma or a brace/);
+});
+
 test('Redis finds a row by its key and nothing else', () => {
   const cols = { columns: [['id', 'int', 'users', 'required'], ['name', 'text', 'users'], ['age', 'int', 'users']] };
   for (const [sql, want] of [['SELECT * FROM users WHERE id = 7', 'HGETALL users:7'], ["SELECT name FROM users WHERE id = 'a b'", 'HGET "users:a b" name'], ['SELECT count(*) FROM users WHERE id IN (1, 2)', 'EXISTS users:1 users:2']]) assert.equal(to('redis', sql, cols).sql, want);

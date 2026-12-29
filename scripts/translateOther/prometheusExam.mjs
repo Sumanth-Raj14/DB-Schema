@@ -1,8 +1,9 @@
 /**
  * The unseen exam: 25 PostgreSQL and 45 PromQL queries by a writer who had not
  * seen the translator. First run: 8 of 25 right into Prometheus and 13 refused,
- * as PromQL gives one value for each row; 36 of 45 right into PostgreSQL. One came
- * in another order without a warning, which the translator now says.
+ * as PromQL gives one value for each row; 36 of 45 right into PostgreSQL. Two were
+ * other rows without a warning: equal values in another order, which the
+ * translator now says, and a last decimal that the comparison had rounded.
  */
 // PostgreSQL over the metric tables: rows and latest values
 export const cases = [

@@ -24,7 +24,9 @@ export function toTsdb(q, say) {
     if (s.value.name === 'avg' && !alone) say('OpenTSDB takes the average of the averages of the series. It is the same when all of them have as many samples.');
     how = `${alone || s.last ? 'none' : outer}:${s.step ? span(s.step) : '0all'}-${inner}`;
   } else if (s.value && s.value.is !== 'value') no('arithmetic with single samples');
-  const test = (m) => (m.op === '=' ? (m.v === '' ? 'not_key()' : `literal_or(${m.v})`) : m.op === '!=' ? (m.v === '' ? 'wildcard(*)' : `not_literal_or(${m.v})`) : m.op === '=~' ? `regexp(^(?:${m.v})$)` : no('NOT of a pattern'));
+  const test = (m) => (m.op === '=' ? (m.v === '' ? 'not_key()' : `literal_or(${m.v})`) : m.op === '!=' ? (m.v === '' ? 'wildcard(*)' : `not_literal_or(${m.v})`) : m.op === '=~' ? `regexp(^(${m.v.replaceAll('(?:', '(')})$)` : no('NOT of a pattern'));
+  // It reads a query by splitting it at these, also inside a filter. No tag of its own can have one.
+  if (s.where.some((m) => /[:{},]/.test(m.v.replaceAll('(?:', '(')))) no('a value or a pattern with a colon, a comma or a brace in it');
   if (s.where.some((m) => /[|]/.test(m.v) && m.op !== '=~')) no('a value with | in it');
   // `m <> 'x'` also says that there is one, and so does not_literal_or.
   const tests = s.where.filter((m) => !(m.op === '!=' && m.v === '' && s.where.some((x) => x !== m && x.label === m.label)));
@@ -96,6 +98,7 @@ export function fromTsdb(text, given = {}, say = () => {}) {
   const select = (labels, value, src, time = t, group = bucket) => `SELECT ${[time, ...names(labels), `${value} AS value`].filter(Boolean).join(', ')} ${src}${group || labels.length ? ` GROUP BY ${[group, ...names(labels)].filter(Boolean).join(', ')}` : ''}`;
   if (m.how === 'none') return m.ds ? select(need(), `${inner}(value)`, from) : `SELECT ${tags ? ['time', ...names(tags), 'value'].join(', ') : '*'} ${from}`;
   const outer = TOTAL[m.how] ?? no(`the aggregator ${m.how}`);
+  if (!tags || tags.some((l) => !by.includes(l))) say.hint('OpenTSDB also shows the tags that all series of a group have in common. The SQL shows only those it groups by.');
   if (/^(sum|min|max|avg)$/.test(m.how) && !(tags && tags.every((l) => by.includes(l)))) say('OpenTSDB makes up a value for a series that has none at a time when others have one. SQL only takes what is there.');
   if (!m.ds || (outer === inner && inner !== 'AVG') || (outer === 'SUM' && inner === 'COUNT')) return select(by, `${inner ?? outer}(value)`, from);
   return select(by, `${outer}(value)`, `FROM (${select(need(), `${inner}(value)`, from)}) AS s`, bucket && 'time', bucket && 'time');

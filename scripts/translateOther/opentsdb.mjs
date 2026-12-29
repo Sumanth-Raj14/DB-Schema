@@ -26,5 +26,11 @@ export async function start({ sleep }) {
   return [conn];
 }
 export const flat = ({ metric: _, ...row }) => row;
-export const always = /^Each metric is read as a table/;
+/** Without the tags that all series of a group happen to share, which it shows besides those it groups by: a hint says so. */
+export function rows(list, text) {
+  const q = text.startsWith('{') ? JSON.parse(text).queries[0] : undefined, [how, , braces = ''] = q ? [q.aggregator] : /m=(\w+):([^{&]*)(?:\{([^}]*)\})?/.exec(text).slice(1);
+  const by = q ? q.filters.filter((f) => f.groupBy).map((f) => f.tagk) : braces.split(',').map((x) => x.split('=')[0]);
+  return how === 'none' ? list : list.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !(k in TABLES[m]) || ['time', 'value', ...by].includes(k))));
+}
+export const always = /^Each metric is read as a table|^OpenTSDB also shows the tags/;
 export const sorted = () => false;

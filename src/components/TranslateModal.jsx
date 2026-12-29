@@ -11,6 +11,7 @@ import styles from './TranslateModal.module.css';
 
 const LAST = 'translateTo';
 const GROUPS = Object.entries(Object.groupBy(CATALOG, (e) => e.group));
+const COMPARES_OTHERWISE = /^(mysql|tidb|singlestore|doris|starrocks|tsql|fabric|oracle)$/;
 const label = (type) => CATALOG_BY_TYPE[type]?.label ?? type;
 
 /** The tables a query names, so their column types can help. */
@@ -138,7 +139,7 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
               {shown.level === 'rules' && <p>{`Not tested on a real server: ${untested}. Read the result before you run it.`}</p>}
               {shown.level === 'syntax' && <p>For this pair only the grammar is translated. Check every function and date yourself.</p>}
               {shown.level === 'ai' && <p>Written by AI. Read the result before you run it.</p>}
-              <p>MySQL and SQL Server ignore upper and lower case when they compare text, and Oracle treats empty text as NULL. A translated query can find other rows because of that.</p>
+              {[a, b].some((d) => COMPARES_OTHERWISE.test(d?.dialect)) && <p>MySQL and SQL Server ignore upper and lower case when they compare text, and Oracle treats empty text as NULL. A translated query can find other rows because of that.</p>}
               {unsure && aiButton}
             </div>
           )}

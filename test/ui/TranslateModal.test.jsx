@@ -31,6 +31,7 @@ describe('TranslateModal', () => {
     localStorage.setItem('translateTo', 'mongodb');
     open({ tables: [{ name: 'orders', columns: [{ name: 'id', type: 'int', isPk: true }, { name: 'qty', type: 'int', nullable: false }, { name: 'x', type: 'text', nullable: true }] }] });
     expect((await screen.findByTestId('translated')).textContent).toBe(sql);
+    expect(screen.queryByText(/ignore upper and lower case/)).toBeNull();
     expect(call.mock.calls[0][0].columns).toEqual([['id', 'int', 'orders', 'required'], ['qty', 'int', 'orders', 'required'], ['x', 'text', 'orders']]);
   });
 
@@ -39,6 +40,7 @@ describe('TranslateModal', () => {
     open();
     fireEvent.change(screen.getByLabelText('Translate to'), { target: { value: 'oracle' } });
     await screen.findByText('for oracle');
+    expect(screen.getByText(/ignore upper and lower case/)).toBeTruthy();
     expect(screen.getByText(/Not tested on a real server: Oracle/)).toBeTruthy();
     cleanup(); open();
     await screen.findByText('for oracle');
