@@ -682,7 +682,7 @@ addresses, PROMETHEUS_BIN_DIR and VICTORIA_BIN programs that are started for it.
 - [x] L22: SQL to Graphite and OpenTSDB and back gives the same rows or is refused by name, on both servers in GitHub's Linux runner
   CHECK: node scripts/verify-ci-live.mjs translate
   EXPECT: CI LIVE OK
-  EVIDENCE: automatic-evidence=v1; definition-sha256=34de39631af0672074357958acd659ac1860c905ffac5d75150ca8942041ff0e; exit=0; EXPECT=matched; output-sha256=8edabe25b487532a1a58883b1ebc9cd2a1fe21505e7bf3d3b86ec0df76d4f9ea; output-bytes=5082; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+  EVIDENCE: automatic-evidence=v1; definition-sha256=34de39631af0672074357958acd659ac1860c905ffac5d75150ca8942041ff0e; exit=0; EXPECT=matched; output-sha256=feec3ec4b4387a6a16af1a4ab02d932f2b18a902c2b1b53c2d3cef07fb70de02; output-bytes=9739; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
 - [x] L23: Between any two of MongoDB, Elasticsearch, Neo4j, InfluxDB, Cassandra, Redis and Prometheus, and with no column known or those the app finds, no known query gives other rows without a warning
   CHECK: npx cross-env MIN=6000 node scripts/verify-translate-pairs.mjs
