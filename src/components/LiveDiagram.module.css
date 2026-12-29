@@ -152,7 +152,7 @@
    step of a drag a third slower. */
 .edge {
   --edge-c: var(--accent-blue);
-  color: color-mix(in srgb, var(--edge-c) 82%, var(--bg-main));
+  color: color-mix(in srgb, var(--edge-c) var(--edge-mix, 82%), var(--bg-main));
   fill: none;
   stroke: currentColor;
   stroke-width: var(--edge-w, 1.5);
@@ -406,9 +406,6 @@
 }
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .legendDot { color: var(--text-dim); }
-.legendDash { color: var(--text-dim); letter-spacing: -1px; }
-.legendVirtual { color: var(--text-dim); }
-.legendVirtual svg { display: block; }
 
 .emptyState {
   display: flex;

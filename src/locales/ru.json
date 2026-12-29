@@ -4390,7 +4390,6 @@
  "— that file contains no SQL.": "— в этом файле нет SQL.",
  "— your INSERT/UPDATE/CREATE run on a private throwaway copy; real data is never touched.": "— ваши INSERT/UPDATE/CREATE выполняются во временной личной копии; реальные данные не затрагиваются.",
  "— {0} rows": "— строк: {0}",
- "— — optional": "— — необязательно",
  "“{0}.{1}” looks like a foreign key but none is defined": "«{0}.{1}» похож на внешний ключ, но ключ не определён",
  "• not null": "• NOT NULL",
  "… and": "… и ещё",

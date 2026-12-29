@@ -4390,7 +4390,6 @@
  "— that file contains no SQL.": "— ce fichier ne contient pas de SQL.",
  "— your INSERT/UPDATE/CREATE run on a private throwaway copy; real data is never touched.": "— vos INSERT/UPDATE/CREATE s'exécutent sur une copie privée jetable ; les données réelles ne sont jamais modifiées.",
  "— {0} rows": "— {0} lignes",
- "— — optional": "— — facultatif",
  "“{0}.{1}” looks like a foreign key but none is defined": "« {0}.{1} » ressemble à une clé étrangère, mais aucune n'est définie",
  "• not null": "• non nul",
  "… and": "… et",

@@ -19,6 +19,7 @@ const GRID = 16; // grid-snap step when snapping is enabled
 const MIN_ZOOM = 0.12; // readable floor for fit-all; also the manual zoom-out limit
 const MAX_ZOOM = 2.2;
 const DETAIL_ZOOM = 0.55; // at/above → full column cards; below → legible "map" tiles
+const MANY_EDGES = 40; // from here on, lines that nobody points at are drawn faint
 const DEFAULT_ZOOM = 0.30; // smart first-render framing: readable, not fit-all-at-14%
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1674,8 +1675,10 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             accepted, and people drop into the void. */}
         {dropActive && <div style={DROP_HINT_STYLE}>Drop to add to the diagram</div>}
         <div ref={canvasRef} className={styles.canvas} style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, width: bounds.w, height: bounds.h }}>
-          {/* Lines keep about one screen pixel however far the diagram is zoomed out. */}
-          <svg className={styles.edges} width={bounds.w} height={bounds.h} style={{ '--edge-w': Math.max(1.5, 1.1 / zoom).toFixed(1) }}>
+          {/* Lines stay visible however far the diagram is zoomed out. Many of them
+              together are a tangle: thinner and fainter, until a table picks out its own. */}
+          <svg className={styles.edges} width={bounds.w} height={bounds.h}
+            style={{ '--edge-w': Math.max(1.5, (edgeGeom.length > MANY_EDGES ? 0.7 : 1.1) / zoom).toFixed(1), '--edge-mix': edgeGeom.length > MANY_EDGES ? '38%' : undefined }}>
             {/* Schema clusters: a labelled box behind each schema's tables, so
                 a cross-schema diagram reads as "these belong to public, those to
                 audit" rather than one undifferentiated field of cards. Only
@@ -2149,6 +2152,15 @@ const Minimap = React.memo(function Minimap({ bounds, positions, pan, zoom, vpSi
   );
 });
 
+/** Drawn with the dashes the lines themselves have. */
+function LegendLine({ className }) {
+  return (
+    <svg width="26" height="6" aria-hidden="true">
+      <line x1="1" y1="3" x2="26" y2="3" stroke="currentColor" strokeWidth="1.5" className={className} />
+    </svg>
+  );
+}
+
 function Legend() {
   return (
     <div className={styles.legend}>
@@ -2156,13 +2168,8 @@ function Legend() {
       <span><Link2 size={11} className={styles.iconFk} /> FK</span>
       <span><Hash size={11} className={styles.iconUq} /> Unique</span>
       <span className={styles.legendDot}>• not null</span>
-      <span className={styles.legendDash}>— — optional</span>
-      <span className={styles.legendVirtual}>
-        <svg width="18" height="6" aria-hidden="true">
-          <line x1="0" y1="3" x2="18" y2="3" stroke="var(--text-dim)" strokeWidth="1.6" strokeDasharray="5 5" />
-        </svg>
-        virtual
-      </span>
+      <span className={styles.legendDot}><LegendLine className={styles.edgeDash} /> optional</span>
+      <span className={styles.legendDot}><LegendLine className={styles.edgeDots} /> virtual</span>
     </div>
   );
 }

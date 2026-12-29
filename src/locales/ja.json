@@ -4390,7 +4390,6 @@
  "— that file contains no SQL.": "— このファイルには SQL が含まれていません。",
  "— your INSERT/UPDATE/CREATE run on a private throwaway copy; real data is never touched.": "— INSERT/UPDATE/CREATE は使い捨ての専用コピーに対して実行されます。実際のデータには影響しません。",
  "— {0} rows": "— {0} 行",
- "— — optional": "— — 省略可",
  "“{0}.{1}” looks like a foreign key but none is defined": "「{0}.{1}」は外部キーのようですが、定義されていません",
  "• not null": "• NOT NULL",
  "… and": "… ほか",
