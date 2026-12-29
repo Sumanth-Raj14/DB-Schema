@@ -83,6 +83,13 @@ test('the route translates, says how far the result was tested, and refuses the 
   assert.deepEqual([(await post({ sql, from: 'postgresql', to: 'neon' })).level, (await post({ sql, from: 'postgresql', to: 'neon' })).sql], ['same', sql]);
   assert.match((await post({ sql: 'SELECT a / b FROM t', from: 'postgresql', to: 'mysql', columns: [['a', 'int'], ['b', 'int'], 'junk', [1, 2]] })).sql, /TRUNCATE\(a \/ b, 0\)/);
   assert.equal((await post({ sql, from: 'postgresql', to: 'redis' })).status, 400);
+  const mongo = await post({ sql, from: 'mysql', to: 'mongodb', columns: [['a', 'int', 't', 'required']] });
+  assert.deepEqual([mongo.success, mongo.sql], [true, 'db.t.aggregate([ { "$limit": 2 }, { "$project": { "_id": 0, "a": 1 } } ])']);
+  assert.deepEqual((await post({ sql: 'db.t.find({a: {$gt: 1}}, {_id: 0, a: 1}).limit(2)', from: 'mongodb', to: 'mssql' })).sql, 'SELECT TOP 2 a FROM t WHERE a > 1');
+  assert.equal((await post({ sql: 'db.t.find()', from: 'mongodb', to: 'cosmosdb' })).level, 'same');
+  assert.equal((await post({ sql: 'db.t.find()', from: 'mongodb', to: 'vertica' })).level, 'syntax');
+  const no = await post({ sql: 'db.t.deleteMany({})', from: 'mongodb', to: 'mysql' });
+  assert.deepEqual([no.status, no.success, no.error], [200, false, 'Not translated from MongoDB to SQL: deleteMany (only queries that read are translated).']);
   assert.equal((await post({ sql, from: 'postgresql', to: { a: 1 } })).status, 400);
   assert.equal((await post({ sql: ' ', from: 'postgresql', to: 'mysql' })).status, 400);
   assert.equal((await post({ sql: 'x'.repeat(100_001), from: 'postgresql', to: 'mysql' })).status, 413);

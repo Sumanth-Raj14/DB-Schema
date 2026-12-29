@@ -153,11 +153,13 @@ export function wholeQueries(ast, ctx) {
     const groups = b.group_by?.expressions ?? [], by = new Set(), names = new Set();
     for (const g of groups) { const e = Number.isInteger(value(g)) ? bare(b.expressions[value(g) - 1] ?? {}) : bare(b.expressions.find((x) => x.alias && g.column && !g.column.table && low(x.alias.alias) === low(g.column.name)) ?? g); for (const x of [g, e]) { by.add(shape(x)); if (x?.column) names.add(low(x.column.name)); } }
     const out = new Map(), named = new Set(b.expressions.filter((e) => e.alias).map((e) => low(e.alias.alias)));
+    // A column of the query around this one is fixed here.
+    const near = [...(b.from?.expressions ?? []), ...(b.joins ?? []).map((j) => j.this)].map(called), outer = (c) => c.table && near.every(Boolean) && !near.includes(low(c.table));
     const look = (n, own) => outside(n, (k, v, whole) => {
       if (by.has(shape(whole))) return whole;
       if (k === 'window_function') { look(v.over, own); look(Object.values(v.this ?? {}).map((x) => [x?.this, x?.args]), own); return whole; }
       if (isAggregate(whole)) return whole;
-      if (k === 'column' && !names.has(low(v.name)) && !(own && !v.table && named.has(low(v.name)))) out.set(shape(whole), whole);
+      if (k === 'column' && !outer(v) && !names.has(low(v.name)) && !(own && !v.table && named.has(low(v.name)))) out.set(shape(whole), whole);
       return undefined;
     });
     look(b.expressions, false); look([b.having?.this, b.order_by?.expressions], true);
@@ -675,6 +677,11 @@ export function wholeQueries(ast, ctx) {
 
   return rewrite(ast, (k, b) => {
     if (to === 'tsql') { const made = rowValues(k, b); if (made) return made; }
+    if (k === 'subscript' && source === PG && ['mysql', 'tsql', 'sqlite'].includes(to) && value(b.index) === 1) {
+      // The first of an ordered list, without making the list. NULLs in the order come last there.
+      const { array_agg: a } = kind(b.this) === 'paren' ? b.this.paren.this : b.this, [o] = a?.order_by ?? [];
+      return o && a.order_by.length === 1 && !a.distinct && !a.filter && !(o.nulls_first ?? o.desc) ? call('XQ_ARGMAX', a.this, o.this, o.desc ? 'DESC' : 'ASC', '') : undefined;
+    }
     if (k === 'function' && b.name.toUpperCase() === 'STUFF') {
       const made = value(b.args[1]) === 1 && value(b.args[3]) === '' && joinedText(b.args[0].subquery?.this, value(b.args[2]));
       return made ? made.value : undefined;

@@ -561,7 +561,7 @@ function sourceRules(from, to, say) {
         if (to === 'sqlite' && b.to.data_type === 'decimal' && (b.to.precision || b.to.scale) && !b.format) return b.to.scale ? fill('ROUND($1, $2)', 'postgresql', [b.this, num(b.to.scale)]) : fill('CAST(ROUND($1) AS INT)', 'postgresql', [b.this]);
         if (t === 'date') return isText(b.this) ? (/^\d{4}-\d\d-\d\d$/.test(b.this.literal.value) ? lit(b.this.literal.value, 'DATE') : undefined) : date(b.this);
         if (t === 'int' && !['int', 'text', 'timestamp'].includes(typeOf(b.this)) && !b.format) {
-          if (/SIGNED/i.test(b.to.name ?? '') || (rounds(from) && !rounds(to))) return X('INT', b.this);
+          if (/SIGNED/i.test(b.to.name ?? '') || (rounds(from) && !rounds(to))) return X('INT', b.this, ...(/^big_?int$/i.test(b.to.data_type) ? ['BIG'] : []));
           if (k === 'cast' && !rounds(from) && rounds(to)) {
             if (typeOf(b.this) === 'number') { const cut = X('CUT', b.this); return cut && { cast: { ...b, this: cut } }; }
             if (typeOf(b.this) !== 'bool') say(`${label(from)} cuts the decimals off when it turns a number into an integer, ${label(to)} rounds it.`);
@@ -1052,6 +1052,9 @@ const yesNoValues = (k, b) => {
   const yes = (x) => fill(typeOf(x) === 'bool' ? '$1 = 1' : '$1 <> 0', 'postgresql', [x]);
   const truth = (x) => (typeOf(x) !== 'bool' || ['column', 'boolean', 'alias', 'paren', 'cast', 'try_cast', 'case', 'function', 'min', 'max'].includes(kind(x)) && !/^XQ_(REGEX|ILIKE|ISNUM)$/.test(name(x)) ? x : fill(`CASE WHEN $1 THEN 1 ${['is_null', 'exists'].includes(kind(x)) ? 'ELSE 0' : 'WHEN NOT $1 THEN 0'} END`, 'postgresql', [x]));
   const test = (x) => (!x ? x : kind(x) === 'column' ? yes(x) : ['and', 'or'].includes(kind(x)) ? { [kind(x)]: { ...x[kind(x)], left: test(x[kind(x)].left), right: test(x[kind(x)].right) } } : ['not', 'paren'].includes(kind(x)) ? { [kind(x)]: { ...x[kind(x)], this: test(x[kind(x)].this) } } : x);
+  if (k === 'function' && name({ function: b }) === 'XQ_COALESCE') return { function: { ...b, args: b.args.map(truth) } };
+  if (k === 'coalesce') return { coalesce: { ...b, expressions: b.expressions.map(truth) } };
+  if (k === 'window_function' && b.over?.order_by?.length) return { window_function: { ...b, over: { ...b.over, order_by: b.over.order_by.map((o) => ({ ...o, this: truth(o.this) })) } } };
   if (k === 'case' && !b.operand) return { case: { ...b, whens: b.whens.map(([c, v]) => [test(c), truth(v)]) } };
   if (b.where_clause) b = { ...b, where_clause: { ...b.where_clause, this: test(b.where_clause.this) } };
   if (k === 'update' || k === 'delete') return { [k]: b };
@@ -1067,12 +1070,25 @@ const filtered = (k, b) => {
   return { [k]: b.args ? { ...b, filter: null, args: [only, ...b.args.slice(1)] } : { ...b, filter: null, star: false, this: only } };
 };
 
+/** NULLS LAST, or the CASE that stands in for it, has nothing to do where a value is never empty. */
+const neverEmpty = (must) => (k, b) => {
+  // `required` columns are never empty in their table; past an outer join or a subquery that is not known.
+  const plain = k === 'select' && b.from?.expressions.every((x) => x.table) && (b.joins ?? []).every((j) => j.this.table && !/Left|Right|Full|Outer/.test(j.kind));
+  const full = (x) => ['literal', 'count', 'is_null', 'exists', 'row_number', 'rank', 'dense_rank'].includes(kind(x)) || /^COUNT_BIG$/i.test(name(x))
+    || (kind(x) === 'column' && plain && must.has(x.column.name.name.toLowerCase()))
+    || (kind(x) === 'coalesce' && !!x.coalesce.expressions.at(-1).literal) || (kind(x) === 'window_function' && full(x.window_function.this))
+    || (kind(x) === 'paren' && full(x.paren.this)) || (kind(x) === 'case' && !!x.case.else_ && full(x.case.else_) && x.case.whens.every(([, v]) => full(v)));
+  // SQL Server takes no column twice, and the second time never decides anything.
+  const tidy = (list) => list.filter((o, i) => list.findIndex((x) => shape(x.this) === shape(o.this)) === i).filter((o) => { const c = o.this.case; return !(c?.whens.length === 1 && c.whens[0][0].is_null && full(c.whens[0][0].is_null.this) && value(c.whens[0][1]) === 1); })
+    .map((o) => (full(o.this) && typeof o.nulls_first === 'boolean' ? { ...o, nulls_first: null } : o));
+  if (k === 'select' && b.order_by) return { select: { ...b, order_by: { ...b.order_by, expressions: tidy(b.order_by.expressions) } } };
+  if (k === 'window_function' && b.over?.order_by?.length) return { window_function: { ...b, over: { ...b.over, order_by: tidy(b.over.order_by) } } };
+  return undefined;
+};
+
 /** MySQL has no NULLS LAST; the CASE that stands in for it may not sit over a grouped expression, but may use its name. */
 function mysqlOrder(k, b) {
   if (k !== 'select' || !b.order_by) return undefined;
-  // The CASE that puts empty values last has nothing to do where there are none.
-  const full = (x) => ['literal', 'count'].includes(kind(x)) || (kind(x) === 'coalesce' && !!x.coalesce.expressions.at(-1).literal);
-  b = { ...b, order_by: { ...b.order_by, expressions: b.order_by.expressions.filter((o) => !(o.this.case?.whens.length === 1 && o.this.case.whens[0][0].is_null && full(o.this.case.whens[0][0].is_null.this))) } };
   const names = new Map(b.expressions.filter((e) => e.alias).map((e) => [shape(e.alias.this), e.alias.alias]));
   const swap = (n) => {
     if (Array.isArray(n)) return n.map(swap);
@@ -1292,6 +1308,7 @@ export function translate(sql, from, to, given = {}) {
     // Of two tables with the same column name, only the one in the query counts.
     const words1 = JSON.stringify(ast).toLowerCase(), here = list.filter(([, , owner]) => !owner || words1.includes(`"name":${JSON.stringify(owner.toLowerCase())}`));
     columns = known(here);
+    const must = new Set(here.map(([c]) => c.toLowerCase()).filter((c) => here.every(([x, , , how]) => x.toLowerCase() !== c || how === 'required')));
     real = new Set(columns.keys());
     ast = tables(withoutHome(ast, ctx), ctx);
     if (f === 'oracle') ast = outerJoins(rownum(ast, say), say);
@@ -1317,7 +1334,8 @@ export function translate(sql, from, to, given = {}) {
           if (!op || op === 'AUTO') return undefined;   // AUTO is a column's business: numbering()
           const as = words[op](b.args.map(value), b.args.length, b.args.map(typeOf));
           if (!as) throw new Error(`${label(t)} cannot say this: ${op.toLowerCase()} ${b.args.map(value).filter((x) => typeof x === 'string').join(' ')}`.trim());
-          return fill(as, to, b.args);
+          const wide = op === 'INT' && value(b.args[1]) === 'BIG' && !['oracle', 'sqlite', 'mysql', 'bigquery', 'snowflake'].includes(t);
+          return fill(wide ? as.replace(/ AS INT(EGER)?\)$/, ' AS BIGINT)') : as, to, b.args);
         };
         // Read as T-SQL, a call that is a yes/no got `<> 0` behind it.
         tree = rewrite(tree, (k, b) => (k === 'neq' && value(b.right) === 0 && /^XQ_(ILIKE|REGEX|ISNUM)$/.test(name(b.left)) ? b.left : undefined));
@@ -1326,6 +1344,7 @@ export function translate(sql, from, to, given = {}) {
         if (t === 'tsql') tree = rewrite(tree, (k, b) => (k === 'window_function' && name(b.this) === 'XQ_PCTL' ? { window_function: { ...b, this: fill('PERCENTILE_CONT($2) WITHIN GROUP (ORDER BY $1)', to, b.this.function.args) } } : undefined));
         tree = rewrite(tree, spell);
         tree = rewrite(tree, (k, b) => statementRules(k, b, f, t, out, say, byTable));
+        tree = rewrite(tree, neverEmpty(must));
         if (t === 'mysql') tree = rewrite(tree, mysqlOrder);
         tree = quoteReserved(tree, t);
         if (!['tsql', 'redshift'].includes(t)) tree = JSON.parse(JSON.stringify(tree), (k, v) => (v?.data_type === 'custom' && /^N?VARCHAR ?\(MAX\)$/i.test(v.name) ? { data_type: 'text' } : v));
@@ -1340,6 +1359,7 @@ export function translate(sql, from, to, given = {}) {
     }
     if (f === 'tsql' && /\bHASHBYTES\s*\(/i.test(sql)) say.hint(`HASHBYTES gives bytes; ${label(t)} gives the same value as text in hexadecimal.`);
     for (const s of out) {
+      if (/\b_row_number\b/.test(s) && !/_row_number/.test(sql) && /SELECT \* FROM \(SELECT \*/i.test(s)) say.hint('The result has one more column, _row_number, which picks the rows.');
       if (/\bAPPROX|_APPROX\b/i.test(s) && !/APPROX/i.test(sql)) say(`${label(t)} gives an approximate value here.`);
       if (f === 'bigquery' && /_unnested_generate_series/.test(s)) say('The list of values made by GENERATE_ARRAY was read as dates. Check that part.');
       leftovers(s, t, f, say);

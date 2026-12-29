@@ -15,66 +15,29 @@
  * SQL Server is included on Windows with LocalDB. PostgreSQL, SQLite and DuckDB always are.
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import EmbeddedPostgres from 'embedded-postgres';
 import { cases, heldOut } from './translateCases.mjs';
 import { probes } from './translateProbes.mjs';
 import { exam } from './translateExam.mjs';
+import { servers, sleep } from './translateServers.mjs';
 const blind = existsSync(new URL('./translateBlind.mjs', import.meta.url)) ? (await import('./translateBlind.mjs')).blind : [];
 
 process.env.ALLOW_DB_WRITES = '1';
 const { executeQuery } = await import('../server/drivers.js');
 const { PLAIN, shapes, translate } = await import('../server/translate.js');
 const { parse } = await import('../server/translateTree.js');
-const mysql = createRequire(new URL('../server/index.js', import.meta.url))('mysql2/promise');
 
 const dir = mkdtempSync(join(tmpdir(), 'translate-'));
-const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const freePort = () => new Promise((ok, no) => { const s = createServer().on('error', no).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const stops = [];
+const { postgresql, mysqlServer, mssql } = servers(dir, stops);
 let failures = 0;
 process.on('exit', () => { if (failures) process.exitCode = 1; });
 
 /* ── the databases ───────────────────────────────────────────────────────── */
 
-async function postgresql() {
-  const port = await freePort();
-  const pg = new EmbeddedPostgres({ postgresFlags: ['-c', 'io_method=sync'], databaseDir: join(dir, 'pg'), user: 'v', password: 'v', port, persistent: false, onLog() {}, onError() {} });
-  await pg.initialise(); await pg.start();
-  stops.push(() => pg.stop());
-  await pg.createDatabase('t');
-  return { type: 'postgresql', host: '127.0.0.1', port, username: 'v', password: 'v', database: 't' };
-}
-async function mysqlServer() {
-  const bin = process.env.MYSQL_BIN_DIR && ['mysqld.exe', 'mysqld'].map((n) => join(process.env.MYSQL_BIN_DIR, 'bin', n)).find(existsSync);
-  if (!bin) return null;
-  const data = `--datadir=${join(dir, 'my')}`;
-  await new Promise((ok, no) => { spawn(bin, ['--no-defaults', '--initialize-insecure', data], { stdio: 'ignore' }).on('exit', (c) => (c ? no(new Error(`mysqld ${c}`)) : ok())); });
-  const port = await freePort();
-  const p = spawn(bin, ['--no-defaults', data, `--port=${port}`, '--bind-address=127.0.0.1', '--mysqlx=OFF', ...(process.platform === 'win32' ? ['--no-monitor'] : [`--socket=${join(dir, 's.sock')}`])], { stdio: 'ignore' });
-  const open = () => mysql.createConnection({ host: '127.0.0.1', port, user: 'root' });
-  stops.push(async () => { const gone = new Promise((r) => { p.on('exit', r); }); await open().then((c) => c.query('SHUTDOWN')).catch(() => p.kill()); await Promise.race([gone, sleep(10000)]); });
-  for (let i = 0; ; i++) { try { const c = await open(); await c.query("CREATE DATABASE t; ".trim().replace(/;$/, '')); await c.end(); break; } catch (e) { if (i > 100) throw e; await sleep(200); } }
-  return { type: 'mysql', host: '127.0.0.1', port, username: 'root', password: '', database: 't' };
-}
-async function mssql() {
-  const root = 'C:/Program Files/Microsoft SQL Server';
-  const exe = existsSync(root) && readdirSync(root).filter((v) => /^\d+$/.test(v)).sort((a, b) => b - a).map((v) => join(root, v, 'Tools/Binn/SqlLocalDB.exe')).find(existsSync);
-  if (!exe) return null;
-  const name = `plc_t${Math.random().toString(36).slice(2, 8)}`;
-  const run = (...a) => execFileSync(exe, a, { encoding: 'utf8' });
-  run('create', name);
-  stops.push(() => { run('stop', name, '-k'); run('delete', name); rmSync(join(process.env.LOCALAPPDATA, 'Microsoft/Microsoft SQL Server Local DB/Instances', name), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
-  run('start', name);
-  execFileSync('powershell', ['-NoProfile', '-Command', `$c = New-Object System.Data.SqlClient.SqlConnection 'Server=(localdb)\\${name};Integrated Security=true'; $c.Open(); $q = $c.CreateCommand(); $q.CommandText = "CREATE LOGIN t_sa WITH PASSWORD = 'Throwaway-1', CHECK_POLICY = OFF; ALTER SERVER ROLE sysadmin ADD MEMBER t_sa"; [void]$q.ExecuteNonQuery()`]);
-  return { type: 'mssql', host: run('info', name).match(/np:(\S+)/)[1], port: 1433, username: 't_sa', password: 'Throwaway-1', database: 'tempdb' };
-}
 const TYPES = { postgresql: ['timestamp', 'boolean'], mysql: ['datetime', 'boolean'], mssql: ['datetime2', 'bit'], sqlite: ['text', 'boolean'], duckdb: ['timestamp', 'boolean'] };
 const sets = (process.env.SET ?? 'main,held,blind,probes,exam,warehouse').split(',');
 const real = sets.join() !== 'warehouse';   // the warehouses need PostgreSQL only

@@ -2,8 +2,9 @@
  * Which language each engine in the catalogue speaks, for translating queries.
  *
  * Three kinds: engines the translator has a dialect for, engines that take
- * general SQL ('generic'), and engines that take no SQL at all, which only the
- * AI assistant can write for. Used by the Translate window and by the server.
+ * general SQL ('generic'), and engines that take no SQL at all. Of those, the
+ * translator knows the languages in BUILT, and the AI assistant has to write the
+ * others. Used by the Translate window and by the server.
  */
 import { CATALOG_BY_TYPE } from './engineCatalog.js';
 
@@ -28,18 +29,24 @@ const NOT_SQL_FORMS = {
   graphite: 'one Graphite target such as summarize(servers.*.cpu, "1h", "avg")',
 };
 
+/** Languages other than SQL that the server translates: from them, into them. */
+const BUILT = { mongodb: { reads: true, writes: true } };
+
 /** Engines whose translations were run on a real server and compared. */
-const RAN = new Set(['postgresql', 'mysql', 'mssql', 'sqlite', 'duckdb']);
+const RAN = new Set(['postgresql', 'mysql', 'mssql', 'sqlite', 'duckdb', 'mongodb']);
 
 /**
- * @returns {{dialect?: string, form?: string, ran: boolean} | undefined}
- *   `dialect` for SQL engines, `form` for the others, nothing for an unknown type
+ * @returns {{dialect?: string, form?: string, language?: string, reads?: boolean, writes?: boolean, ran: boolean} | undefined}
+ *   `dialect` for SQL engines, `form` and `language` for the others, nothing for an unknown type
  */
 export function dialectOf(type) {
   const engine = CATALOG_BY_TYPE[type];
   if (!engine) return undefined;
   const form = NOT_SQL_FORMS[engine.dialect];
-  if (form) return { form, ran: false };
+  if (form) return { form, language: engine.dialect, ...BUILT[engine.dialect], ran: RAN.has(type) };
   const dialect = AS[type] ?? (OWN.has(type) ? type : OWN.has(engine.dialect) ? engine.dialect : engine.dialect === 'mssql' ? 'tsql' : 'generic');
   return { dialect, ran: RAN.has(type) };
 }
+
+/** Can the server translate from one to the other, or is it a case for the assistant? */
+export const canTranslate = (from, to) => !!(from?.dialect || from?.reads) && !!(to?.dialect || to?.writes);

@@ -591,6 +591,30 @@ print. Oracle and the warehouses never ran.
   EXPECT: /mssql>mysql[\s\S]*^TRANSLATE OK\s*$/m
   EVIDENCE: automatic-evidence=v1; definition-sha256=6c08f2f4aff9cdb54ffd72244a68c864d93cbccb6504e1aeb1fd9ce45baba3d2; exit=0; EXPECT=matched; output-sha256=2b2143c047060ba945b48ceaf4cff0f7f8e676d840870301dcc7bca69dec1ac7; output-bytes=1336; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
 
+### Engines without SQL
+
+The same data in both, and both queries have to give the same rows. A
+translation may be refused by name; MIN keeps refusing from being a way to
+pass. First run of queries by an agent that had not seen the translator:
+
+| first run of | right | refused | wrong, with a warning or a hint | wrong without one |
+|---|---|---|---|---|
+| 60 PostgreSQL queries to MongoDB (2026-12-29) | 55 (92%) | 3 | 2 | 0 |
+| 58 MongoDB queries to PostgreSQL (2026-12-29) | 55 (95%) | 2 | 1 | 0 |
+
+Without the column types it is worse: 41 of those 60, and 50 to 52 of those 58,
+were right without a warning, and 2 or 3 of the 58 wrong without one.
+
+- [x] L12: PostgreSQL, MySQL, SQL Server, SQLite and DuckDB queries give the same rows in MongoDB, are refused by name, or carry a warning
+  CHECK: npx cross-env WAY=to MIN=780 QUIET=1 node scripts/verify-translate-other.mjs mongodb
+  EXPECT: /mssql to mongodb[\s\S]*^OTHER OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=ae9d1e642a7bba317326c7f96c5c48e7b2ed1d8e73ac6ee6ed826e3b7f020629; exit=0; EXPECT=matched; output-sha256=7552c7ce7c3aedf5ab4b9f97f22d6a92e4b5ce268bdd41058f3aee6b998b600d; output-bytes=1230; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
+- [x] L13: MongoDB queries give the same rows in those five databases, are refused by name, or carry a warning
+  CHECK: npx cross-env WAY=from MIN=740 QUIET=1 node scripts/verify-translate-other.mjs mongodb
+  EXPECT: /mongodb to mssql[\s\S]*^OTHER OK\s*$/m
+  EVIDENCE: automatic-evidence=v1; definition-sha256=4f5be08583c1c38901bcdad853b28aa032aa81ae0f0bd4f46d9cc4095ef845d4; exit=0; EXPECT=matched; output-sha256=da86c366c4a46835b6b92c9e0e4ef78756dfe144e514d08438a95951c5395ec5; output-bytes=1081; shell=C:\WINDOWS\system32\cmd.exe; cwd=C:\Users\tsuma\Downloads\csv - Copy\db\plc-schema-react; path=4420007ac400/79 entries
+
 ## Only on a Mac
 
 - [x] Z3: AppleScript started from a form's script on macOS, run on a Mac in GitHub’s runner

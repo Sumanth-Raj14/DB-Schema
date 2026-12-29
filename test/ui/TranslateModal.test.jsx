@@ -25,6 +25,15 @@ describe('TranslateModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('translates to an engine without SQL that the server knows, and leaves the text as it came', async () => {
+    const sql = `db.orders.aggregate([\n${'  { "$match": { "qty": 1 } },\n'.repeat(5)}])`;
+    const call = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql, notes: [], hints: [], level: 'ran' });
+    localStorage.setItem('translateTo', 'mongodb');
+    open({ tables: [{ name: 'orders', columns: [{ name: 'id', type: 'int', isPk: true }, { name: 'qty', type: 'int', nullable: false }, { name: 'x', type: 'text', nullable: true }] }] });
+    expect((await screen.findByTestId('translated')).textContent).toBe(sql);
+    expect(call.mock.calls[0][0].columns).toEqual([['id', 'int', 'orders', 'required'], ['qty', 'int', 'orders', 'required'], ['x', 'text', 'orders']]);
+  });
+
   it('says when a result was never tested on that engine, and remembers the target', async () => {
     vi.spyOn(api, 'translateQuery').mockImplementation(async ({ to }) => ({ success: true, sql: `for ${to}`, notes: [], level: 'rules' }));
     open();
@@ -46,7 +55,7 @@ describe('TranslateModal', () => {
   it('asks the assistant only when told to, and only with a key', async () => {
     const rules = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'x', notes: [] });
     const ai = vi.spyOn(api, 'aiChat').mockResolvedValue({ success: true, text: '```\ndb.orders.find({})\n```\n- No joins.' });
-    localStorage.setItem('translateTo', 'mongodb');
+    localStorage.setItem('translateTo', 'redis');
     open();
     expect(screen.getByText(/add your API key first/)).toBeTruthy();
     cleanup();

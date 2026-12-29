@@ -385,9 +385,18 @@ export function wordRules(t) {
           const off = -value(b.args[1]);
           return fn === 'RIGHT' ? call('SUBSTRING', b.args[0], off + 1) : cond('CASE WHEN LENGTH($1) > $2 THEN SUBSTRING($1, 1, LENGTH($1) - $2) WHEN $1 IS NOT NULL THEN $3 END', b.args[0], num(off), str(''));
         }
-        if (fn === 'REPLACE') return undefined;
+        if (fn === 'REPLACE') return b.args.length === 3 ? look('replace', { this: b.args[0], old: b.args[1], new: b.args[2] }) : undefined;
         const f = Object.hasOwn(own, fn) ? own[fn] : ANY[fn];
         return Object.hasOwn(own, fn) || Object.hasOwn(ANY, fn) ? f?.(b.args, b) || undefined : undefined;
+      }
+      case 'array_agg': {
+        // No lists in these: a JSON text of the values stands in for one.
+        if (!['sqlite', 'mysql', 'tsql'].includes(to) || b.order_by?.length > 1 || (to !== 'mysql' && b.filter)) return undefined;
+        if (to === 'mysql' && b.filter) say('MySQL also puts NULL into the list for the rows that FILTER leaves out.');
+        if (to === 'mysql' && b.order_by?.length) say('MySQL gives the list in no particular order.');
+        if (to === 'mysql' && b.distinct) say('MySQL keeps equal values in the list.');
+        const [o] = b.order_by ?? [];
+        return Y('LIST', b.filter ? cond('CASE WHEN $1 THEN $2 END', b.filter, b.this) : b.this, b.distinct ? 'DISTINCT ' : '', ...(o ? [o.this, o.desc ? ' DESC' : ''] : []));
       }
       case 'initcap': return Y('INITCAP', b.this);
       case 'overlay': return b.length && Y('STUFF', b.this, b.from, b.length, b.replacement);
@@ -408,7 +417,7 @@ export function wordRules(t) {
       case 'replace': case 'replace_func': {
         // REPLACE ignores case in SQL Server only.
         const [x, a, w] = [b.this, b.old ?? b.from ?? b.expression, b.new ?? b.to ?? b.replacement];
-        if (!x || !literal(a) || !w || (from === 'tsql') === (to === 'tsql')) return undefined;
+        if (!x || !literal(a) || !w || name(x) === 'XQ_CS' || (from === 'tsql') === (to === 'tsql')) return undefined;
         if (to === 'tsql') return has('CS') ? call('REPLACE', Y('CS', x), a, w) : undefined;
         return t.words?.REGREP && to !== 'sqlite' ? call('XQ_REGREP', x, value(a).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), w, 'all', 'i') : undefined;
       }
@@ -585,7 +594,7 @@ export const WORDS = {
     ARGMAX: (v) => `ARG_M${v[2] === 'DESC' ? 'AX' : 'IN'}($1, $2)`, MODE: () => 'MODE($1)', ANYVAL: () => 'ANY_VALUE($1)', TRY: (v) => `TRY_CAST($1 AS ${{ INT: 'INTEGER', NUMERIC: 'DOUBLE' }[v[1]] ?? v[1]})`, PCTL: (v, n, t) => `QUANTILE_${v[2]}(${v[2] === 'CONT' && !['date', 'timestamp'].includes(t[0]) ? 'CAST($1 AS DOUBLE)' : '$1'}, ${v[3] === 'DESC' ? 1 - v[1] : v[1]})`,
   },
   mysql: {
-    PAIR: () => `JSON_UNQUOTE(JSON_EXTRACT($1, CONCAT('$."', $2, '"')))`,
+    LIST: () => 'JSON_ARRAYAGG($1)', PAIR: () => `JSON_UNQUOTE(JSON_EXTRACT($1, CONCAT('$."', $2, '"')))`,
     HEAD: () => 'SUBSTRING_INDEX($1, $2, $3)', TAIL: () => 'SUBSTRING_INDEX($1, $2, -1)', REPEAT: PG.REPEAT, ASCII: () => 'ORD($1)', CHR: () => nullSafe('CHAR($1 USING utf8mb4)'), OCTETS: PG.OCTETS, TRANS: replaces('$1'), STUFF: () => 'INSERT($1, $2, $3, $4)', REGPOS: (v) => `REGEXP_INSTR($1, $2, 1, 1, 0, '${v[2] ?? 'c'}')`,
     TRIMC: (v) => (v[1]?.length === 1 ? `TRIM(${{ L: 'LEADING', R: 'TRAILING', B: 'BOTH' }[v[2]]} $2 FROM $1)` : charsIn(v) ? `REGEXP_REPLACE($1, ${quoted({ L: `^[${inBrackets(v[1])}]+`, R: `[${inBrackets(v[1])}]+$`, B: `^[${inBrackets(v[1])}]+|[${inBrackets(v[1])}]+$` }[v[2]])}, '', 1, 0, 'c')` : undefined),
     REGEXTRACT: (v) => (v[2] ? (typeof v[1] === 'string' ? `REGEXP_REPLACE(REGEXP_SUBSTR($1, $2, 1, 1, 'c'), ${quoted(`^(?:${v[1]})$`)}, '$${v[2]}', 1, 1, 'c')` : undefined) : "REGEXP_SUBSTR($1, $2, 1, 1, 'c')"), HEXT: () => 'HEX($1)', HEXN: () => 'HEX($1)', SD: PG.SD, VAR: PG.VAR, CORR: alike((x) => `STDDEV_POP(${x})`),
@@ -597,6 +606,7 @@ export const WORDS = {
     PCTL: down(percentile((i) => `SUBSTRING_INDEX(SUBSTRING_INDEX(${MLIST}, ',', ${i} + 1), ',', -1)`, 'COUNT($1)', (x) => `FLOOR(${x})`, (x) => `CEIL(${x})`)), ANYVAL: () => 'MIN($1)', CS: () => '$1 COLLATE utf8mb4_bin',
   },
   tsql: {
+    LIST: (v, n, t) => (v[1] || !t[0] ? undefined : `'[' + COALESCE(STRING_AGG(COALESCE(${/^(int|number)$/.test(t[0]) ? 'CAST($1 AS NVARCHAR(MAX))' : `'"' + STRING_ESCAPE(CAST($1 AS NVARCHAR(MAX)), 'json') + '"'`}, 'null'), ',')${n > 2 ? ` WITHIN GROUP (ORDER BY $3${v[3]})` : ''}, '') + ']'`),
     HEAD: () => `(SELECT STRING_AGG(value, $2) WITHIN GROUP (ORDER BY CAST([key] AS INT)) FROM OPENJSON('["' + REPLACE(STRING_ESCAPE($1, 'json'), $2, '","') + '"]') WHERE CAST([key] AS INT) < $3)`, TAIL: () => 'RIGHT($1, CHARINDEX(REVERSE($2), REVERSE($1) + REVERSE($2)) - 1)',
     MODE: () => `(SELECT TOP 1 value FROM OPENJSON('["' + STRING_AGG(STRING_ESCAPE(CAST($1 AS NVARCHAR(MAX)), 'json'), '","') + '"]') GROUP BY value ORDER BY COUNT(*) DESC, 1)`, JSONOBJ: (v, n) => (v.every((x, i) => i % 2 || typeof x === 'string') ? `(SELECT ${list(n / 2, (i) => `$${2 * i} AS [${v[2 * i - 2]}]`).join(', ')} FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES)` : undefined),
     REPEAT: () => 'REPLICATE($1, $2)', ASCII: () => 'UNICODE($1)', CHR: () => 'NCHAR($1)', OCTETS: () => 'DATALENGTH(CAST($1 AS VARCHAR(MAX)))', TRANS: replaces(`$1 ${BIN}`), STUFF: () => 'STUFF($1, $2, $3, $4)',
@@ -610,7 +620,7 @@ export const WORDS = {
     PCTL: (v, n, t) => `(SELECT TOP 1 PERCENTILE_${v[2]}($2) WITHIN GROUP (ORDER BY ${t[0] === 'text' ? 'value' : 'CAST(value AS FLOAT)'}${v[3] === 'DESC' ? ' DESC' : ''}) OVER () FROM OPENJSON('["' + STRING_AGG(${t[0] === 'text' ? "STRING_ESCAPE($1, 'json')" : 'CAST($1 AS NVARCHAR(MAX))'}, '","') + '"]'))`, ANYVAL: () => 'MIN($1)', CS: () => `$1 ${BIN}`,
   },
   sqlite: {
-    MOD: () => 'MOD($1, $2)',
+    MOD: () => 'MOD($1, $2)', LIST: (v, n) => (n > 2 || v[1] ? `JSON('[' || GROUP_CONCAT(${v[1]}JSON_QUOTE($1)${v[1] ? '' : ", ','"}${n > 2 ? ` ORDER BY $3${v[3]}` : ''}) || ']')` : 'JSON_GROUP_ARRAY($1)'),
     HEAD: () => `(SELECT GROUP_CONCAT(value, $2 ORDER BY key) FROM JSON_EACH('[' || REPLACE(JSON_QUOTE($1), $2, '","') || ']') WHERE key < $3)`, TAIL: () => `JSON_EXTRACT('[' || REPLACE(JSON_QUOTE($1), $2, '","') || ']', '$[#-1]')`,
     MODE: () => '(SELECT value FROM JSON_EACH(JSON_GROUP_ARRAY($1)) WHERE value IS NOT NULL GROUP BY value ORDER BY COUNT(*) DESC, 1 LIMIT 1)', REPEAT: (v) => (typeof v[1] === 'number' ? "REPLACE(HEX(ZEROBLOB($2)), '00', $1)" : "CASE WHEN $2 IS NOT NULL THEN REPLACE(HEX(ZEROBLOB($2)), '00', $1) END"), ASCII: () => 'UNICODE($1)', CHR: () => nullSafe('CHAR($1)'), TRIMC: (v) => `${v[2] === 'B' ? '' : v[2]}TRIM($1, $2)`, OCTETS: () => 'LENGTH(CAST($1 AS BLOB))', TRANS: replaces('$1'), STUFF: () => 'SUBSTR($1, 1, $2 - 1) || $4 || SUBSTR($1, $2 + $3)',
     REGEX: (v) => (typeof v[1] === 'string' ? matcher(v[1], v[2] === 'i', true) : undefined), REGPOS: (v) => { const p = typeof v[1] === 'string' && pieces(v[1], 0); return p && !(p.end && p.run) ? nullSafe(`(${PLACES} SELECT COALESCE(MIN(at_), 0) FROM places WHERE ${p.start ? 'at_ = 1 AND ' : ''}${v[2] === 'i' ? `LOWER(SUBSTR($1, at_)) GLOB ${quoted(glob(p).toLowerCase())}` : `SUBSTR($1, at_) GLOB ${quoted(glob(p))}`})`) : undefined; },
