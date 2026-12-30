@@ -282,7 +282,12 @@ router.post('/rows', async (req, res) => {
     // arbitrarily large statement.
     const sorted = terms.filter((t) => t && t.col).slice(0, 8)
       .map((t) => ({ col: String(t.col), dir: String(t.dir || '').toUpperCase() === 'DESC' ? 'DESC' : 'ASC' }));
-    if (sorted.length) order = ` ORDER BY ${sorted.map((t) => `${quoteIdent(kind, t.col)} ${t.dir}`).join(', ')}`;
+    // `tieBreak` is the table's key: rows that sort alike would otherwise change places
+    // between two pages, and one is read twice while another is never read.
+    const ties = [...new Set((Array.isArray(req.body.tieBreak) ? req.body.tieBreak : []).slice(0, 16).map(String))]
+      .filter((c) => c && !sorted.some((t) => t.col === c)).map((col) => ({ col, dir: 'ASC' }));
+    const all = [...sorted, ...ties];
+    if (all.length) order = ` ORDER BY ${all.map((t) => `${quoteIdent(kind, t.col)} ${t.dir}`).join(', ')}`;
 
     if (NOT_SQL.has(kind)) {
       const usable = (Array.isArray(filters) ? filters : []).filter((f) => f?.col)
