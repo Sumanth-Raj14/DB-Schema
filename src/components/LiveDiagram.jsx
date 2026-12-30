@@ -554,7 +554,9 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
 
   // Undo / redo (Ctrl+Z / Ctrl+Shift+Z by default — the same remappable edit.undo
   // and edit.redo the rest of the app uses) while the diagram has focus. Scoped
-  // to this component so it cannot steal the shortcut from a text field.
+  // to this component so it cannot steal the shortcut from a text field. The whole
+  // component, toolbar included: a button just clicked still holds the focus.
+  const rootRef = useRef(null);
   const keymap = useKeymap();
   useEffect(() => {
     const onKey = (e) => {
@@ -562,7 +564,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       if (command !== 'edit.undo' && command !== 'edit.redo') return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (!viewportRef.current?.contains(document.activeElement) && document.activeElement !== document.body) return;
+      if (!rootRef.current?.contains(document.activeElement) && document.activeElement !== document.body) return;
       e.preventDefault();
       (command === 'edit.redo' ? redoLayout : undoLayout)();
     };
@@ -1346,7 +1348,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   }
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} ref={rootRef}>
       {compareOverlay && (
         <div className={styles.compareBar} role="status">
           <span className={styles.compareDot} data-c="green" /> Only here

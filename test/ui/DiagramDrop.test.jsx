@@ -183,3 +183,17 @@ describe('B37 — dropping tables onto the ER diagram', () => {
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('nope'), 'error')
   })
 })
+
+describe('undo right after a toolbar button', () => {
+  it('still takes back the last layout change while the toolbar has the focus', async () => {
+    const model = { database: 'd', engine: 'sqlite', schemas: [{ name: 'main', system: false, tables: [tbl('main', 'a'), tbl('main', 'b')], views: [] }] }
+    render(<LiveDiagram model={model} toast={() => {}} connectionId={1} />)
+    const undo = screen.getByTitle(/^Undo/)
+    fireEvent.click(screen.getByTitle('Pack every table into a grid'))
+    await vi.waitFor(() => expect(undo.disabled).toBe(false))
+    const button = screen.getByTitle('Zoom out')
+    button.focus()
+    fireEvent.keyDown(button, { key: 'z', ctrlKey: true })
+    await vi.waitFor(() => expect(undo.disabled).toBe(true))
+  })
+})
