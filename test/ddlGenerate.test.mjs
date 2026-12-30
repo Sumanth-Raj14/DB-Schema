@@ -102,6 +102,7 @@ test('mssql: sp_rename for table and column, ALTER COLUMN for type', () => {
   assert.match(ddl, /ALTER COLUMN \[id\] bigint NOT NULL;/);
 });
 
+import Database from 'better-sqlite3';
 import { createTableDDL, schemaToSQL, dataQuery } from '../src/utils/ddlGenerate.js';
 
 const relModel = {
@@ -131,6 +132,16 @@ test('schemaToSQL emits all tables then FK ALTERs', () => {
   assert.match(sql, /CREATE TABLE "orders"/);
   assert.match(sql, /-- Foreign keys/);
   assert.match(sql, /ALTER TABLE "orders" ADD CONSTRAINT .* FOREIGN KEY \("customer_id"\) REFERENCES "customers" \("id"\) ON DELETE CASCADE;/);
+});
+
+test('schemaToSQL keeps the foreign keys on SQLite, which has no ALTER for them', () => {
+  // orders before customers: SQLite takes a reference to a table that comes later.
+  const model = { ...relModel, schemas: [{ ...relModel.schemas[0], tables: [...relModel.schemas[0].tables].reverse() }] };
+  const db = new Database(':memory:');
+  db.exec(schemaToSQL(model, 'sqlite'));
+  const [fk] = db.pragma('foreign_key_list(orders)');
+  assert.deepEqual([fk.table, fk.from, fk.to, fk.on_delete], ['customers', 'customer_id', 'id', 'CASCADE']);
+  db.close();
 });
 
 test('dataQuery paginates per dialect', () => {

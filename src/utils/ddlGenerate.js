@@ -164,6 +164,7 @@ export function createTableDDL(table, dialect = 'postgresql', opts = {}) {
   if (isQuest(dialect)) return createQuestTable(table, q);
   const lines = table.columns.map((c) => '  ' + colDef({ name: c.name, type: numberedType(c, dialect), nullable: c.nullable, default: c.default }, q));
   if (table.primaryKey?.length) lines.push(`  PRIMARY KEY (${table.primaryKey.map(q).join(', ')})`);
+  if (opts.foreignKeys) for (const fk of table.foreignKeys || []) lines.push(`  ${foreignKeyClause({ fromColumns: fk.columns, toTable: fk.refTable, toColumns: fk.refColumns, onDelete: fk.onDelete, onUpdate: fk.onUpdate }, q)}`);
   return `CREATE TABLE ${ref} (\n${lines.join(',\n')}\n);`;
 }
 
@@ -191,11 +192,12 @@ export function createIndexDDL(tableName, index, dialect = 'postgresql') {
   return `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${q(name)} ON ${q(tableName)} (${cols.map(q).join(', ')});`;
 }
 
-/** Full schema script: all CREATE TABLEs, then FK constraints as ALTERs. */
+/** Full schema script: all CREATE TABLEs, then FK constraints as ALTERs. SQLite
+ *  has no such ALTER; there they go inside the CREATE TABLE, in any order. */
 export function schemaToSQL(model, dialect = 'postgresql') {
   const multi = model.schemas.length > 1;
   const tables = allTables(model).filter((t) => t.kind === 'table');
-  const creates = tables.map((t) => createTableDDL(t, dialect, { multi }));
+  const creates = tables.map((t) => createTableDDL(t, dialect, { multi, foreignKeys: isSqlite(dialect) }));
   const fks = [];
   tables.forEach((t) => (t.foreignKeys || []).forEach((fk) => {
     const sql = foreignKeyDDL({ fromTable: t.name, fromColumns: fk.columns, toTable: fk.refTable, toColumns: fk.refColumns, onDelete: fk.onDelete, onUpdate: fk.onUpdate, name: fk.name }, dialect);
@@ -229,6 +231,13 @@ export function splitStatements(sql) {
     .filter((s) => s.length > 0 && !/^--/.test(s));
 }
 
+function foreignKeyClause({ fromColumns, toTable, toColumns, onDelete, onUpdate }, q) {
+  // SQLite allows REFERENCES without columns: the other table's primary key.
+  const to = (toColumns || []).filter(Boolean);
+  return `FOREIGN KEY (${fromColumns.map(q).join(', ')}) REFERENCES ${q(toTable)}${to.length ? ` (${to.map(q).join(', ')})` : ''}`
+    + `${onDelete ? ` ON DELETE ${onDelete}` : ''}${onUpdate ? ` ON UPDATE ${onUpdate}` : ''}`;
+}
+
 /**
  * Emit DDL for a new foreign key (relationship drag-to-create).
  * @param {Object} spec { fromTable, fromColumns:[], toTable, toColumns:[], name?, onDelete?, onUpdate? }
@@ -243,10 +252,5 @@ export function foreignKeyDDL(spec, dialect = 'postgresql') {
       `REFERENCES ${spec.toTable} (${spec.toColumns.join(', ')})` +
       `${spec.onDelete ? ` ON DELETE ${spec.onDelete}` : ''}${spec.onUpdate ? ` ON UPDATE ${spec.onUpdate}` : ''}.`;
   }
-  let s = `ALTER TABLE ${q(spec.fromTable)} ADD CONSTRAINT ${q(name)} ` +
-    `FOREIGN KEY (${spec.fromColumns.map(q).join(', ')}) ` +
-    `REFERENCES ${q(spec.toTable)} (${spec.toColumns.map(q).join(', ')})`;
-  if (spec.onDelete) s += ` ON DELETE ${spec.onDelete}`;
-  if (spec.onUpdate) s += ` ON UPDATE ${spec.onUpdate}`;
-  return s + ';';
+  return `ALTER TABLE ${q(spec.fromTable)} ADD CONSTRAINT ${q(name)} ${foreignKeyClause(spec, q)};`;
 }
