@@ -867,3 +867,13 @@ describe('B48 — multi-column layout', () => {
     expect(within(profile).getAllByRole('row').find((r) => /Column header/.test(r.textContent)).textContent).toMatch(/2×/)
   })
 })
+
+describe('a parameter in a calculated field of the quick report', () => {
+  it('has a box for its value, and the field fills in', async () => {
+    render(<ReportModal title="Stock" columns={['item', 'qty']} rows={[{ item: 'bolt', qty: 3 }]} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: /add calculated field/ }))
+    fireEvent.change(screen.getByPlaceholderText('e.g. round(qty * price, 2)'), { target: { value: 'qty * :price' } })
+    fireEvent.change(screen.getByLabelText(':price'), { target: { value: '7' } })
+    await waitFor(() => expect(screen.getByTitle(/preview/i).getAttribute('srcdoc')).toContain('>21<'))
+  })
+})

@@ -149,10 +149,14 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
 
   // Calculated fields are folded into the rows and column list before anything
   // is grouped or rendered, so a calc column can itself be grouped on or summed.
-  const derived = useMemo(
-    () => applyCalculated(rows, cols, calcFields),
-    [rows, cols, calcFields],
-  );
+  // The :names the calculated fields ask for, each with a box for its value.
+  const [calcParams, setCalcParams] = useState({});
+  const paramNames = [...new Set(calcFields.flatMap((f) => (f.expr ? checkExpr(f.expr).params : [])))];
+  const derived = useMemo(() => {
+    const typed = Object.entries(calcParams).filter(([, v]) => v !== '');
+    const values = Object.fromEntries(typed.map(([k, v]) => [k, Number.isNaN(Number(v)) ? v : Number(v)]));
+    return applyCalculated(rows, cols, calcFields, values);
+  }, [rows, cols, calcFields, calcParams]);
   const allColumns = derived.columns;
 
   const groupBySpec = () => {
@@ -190,7 +194,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
   const previewHtml = useMemo(
     () => (cols.length ? buildReportHtml({ ...spec(), rows: previewRows, stamp: previewStamp }) : ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cols, allColumns, derived.rows, previewRows, previewStamp, layout, groupBy, groupBy2, calcFields, aggregates, bcCol, bcFormat, qrCache,
+    [cols, allColumns, derived.rows, previewRows, previewStamp, layout, groupBy, groupBy2, calcFields, calcParams, aggregates, bcCol, bcFormat, qrCache,
       reportTitle, notes, pageSize, orientation],
   );
 
@@ -425,6 +429,19 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
                   onClick={() => setCalcFields((cur) => [...cur, { name: `calc${cur.length + 1}`, expr: '' }])}
                 >+ add calculated field</button>
               </div>
+
+              {paramNames.length > 0 && <div className={styles.fieldLabel}>Parameters</div>}
+              {paramNames.map((name) => (
+                <div key={name} className={styles.calcRow}>
+                  <span className={styles.calcName}>:{name}</span>
+                  <input
+                    className={`input ${styles.calcExpr}`}
+                    aria-label={`:${name}`}
+                    value={calcParams[name] ?? ''}
+                    onChange={(e) => setCalcParams((cur) => ({ ...cur, [name]: e.target.value }))}
+                  />
+                </div>
+              ))}
 
               <label className={styles.fieldLabel} htmlFor="rm-page">Page</label>
               <div className={styles.row}>
