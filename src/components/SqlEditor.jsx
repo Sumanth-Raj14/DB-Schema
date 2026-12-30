@@ -13,7 +13,8 @@ import { formatSql } from '../utils/sqlFormat';
 import { exportRowsToExcel } from '../utils/exportUtils';
 import { rowsToXml, rowsToParquet } from '../utils/rowExport';
 import { saveResponseToFile, canStreamToDisk, humanBytes } from '../utils/downloadStream';
-import { expand } from '../utils/snippets';
+import { expand, editorSnippet, snippetsFor, allSnippets } from '../utils/snippets';
+import { snippet, ifNotIn } from '@codemirror/autocomplete';
 import SnippetPicker from './SnippetPicker';
 import { dialectOf, functionsFor, groupFunctions, snippetFor } from '../utils/sqlFunctions';
 import { lookupError } from '../utils/errorLookup';
@@ -894,6 +895,20 @@ export default function SqlEditor() {
     return options.length ? { from, options } : null;
   }, [linkModel, activeConnection]);
 
+  // Snippets by their shortcut: the word their form calls "Type this".
+  const engine = activeConnection?.type || null;
+  const snippetCompletion = useMemo(() => ifNotIn(['String', 'QuotedIdentifier', 'LineComment', 'BlockComment'], (ctx) => {
+    const word = ctx.matchBefore(/[\w$]+/);
+    if (!word || ctx.state.sliceDoc(word.from - 1, word.from) === '.') return null;
+    return {
+      from: word.from,
+      validFor: /^[\w$]*$/,
+      options: snippetsFor(engine, allSnippets()).map((s) => ({
+        label: s.prefix, detail: s.label, type: 'text', apply: snippet(editorSnippet(s.body)),
+      })),
+    };
+  }), [engine]);
+
   const extensions = useMemo(() => {
     const sqlLang = sql({ dialect, upperCaseKeywords: true });
     return [
@@ -901,6 +916,7 @@ export default function SqlEditor() {
     sqlLang.language.data.of({ autocomplete: aliasCompletion }),
     sqlLang.language.data.of({ autocomplete: identifierCompletion }),
     sqlLang.language.data.of({ autocomplete: joinCompletion }),
+    sqlLang.language.data.of({ autocomplete: snippetCompletion }),
     EditorView.lineWrapping,
     EditorView.updateListener.of((u) => {
       if (!u.selectionSet && !u.docChanged) return;
@@ -919,7 +935,7 @@ export default function SqlEditor() {
       { key: 'Shift-Alt-ArrowDown', preventDefault: true, run: () => { moveStmtRef.current(1); return true; } },
     ])),
     ];
-  }, [dialect, editorKeys, aliasCompletion, identifierCompletion, joinCompletion]);
+  }, [dialect, editorKeys, aliasCompletion, identifierCompletion, joinCompletion, snippetCompletion]);
 
   // The editor is the single source of truth for the ACTIVE tab's text.
   const readDoc = useCallback(() => viewRef.current?.state.doc.toString() ?? '', []);
@@ -1122,20 +1138,18 @@ export default function SqlEditor() {
    * throw away the statement above it.
    */
   const [snippetsOpen, setSnippetsOpen] = useState(false);
-  const insertSnippet = useCallback((snippet, values) => {
-    const { text, caret } = expand(snippet.body, values);
+  const insertSnippet = useCallback((chosen, values) => {
     const view = viewRef.current;
     // No editor view yet (a tab that has not mounted): append rather than lose
     // the snippet entirely.
-    if (!view) { setEditor(readDoc() ? `${readDoc()}\n\n${text}` : text); return; }
+    if (!view) {
+      const { text } = expand(chosen.body, values);
+      setEditor(readDoc() ? `${readDoc()}\n\n${text}` : text);
+      return;
+    }
     const at = view.state.selection.main;
-    view.dispatch({
-      changes: { from: at.from, to: at.to, insert: text },
-      // The caret goes where the snippet said, which is usually inside the
-      // statement rather than after it.
-      selection: { anchor: at.from + caret },
-      scrollIntoView: true,
-    });
+    // The first blank is selected and Tab moves to the next.
+    snippet(editorSnippet(chosen.body, values))(view, null, at.from, at.to);
     view.focus();
     setSnippetsOpen(false);
   }, [readDoc, setEditor]);

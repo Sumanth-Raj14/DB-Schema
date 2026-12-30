@@ -138,6 +138,29 @@ export function expand(template, values = {}) {
   return { text, caret: caret === null ? text.length : caret };
 }
 
+/**
+ * The same template in CodeMirror's snippet syntax, so Tab moves between the blanks. A blank
+ * the picker already filled with something else is plain text; the rest stay blanks, in the
+ * order parsePlaceholders gives, and the caret ($0, or the end) comes last.
+ */
+export function editorSnippet(template, values = {}) {
+  const order = parsePlaceholders(template).placeholders;
+  const literal = (s) => s.replace(/[{}]/g, '\\$&');
+  const end = '${999}';
+  let out = '';
+  let caret = false;
+  for (const t of tokens(template)) {
+    if (t.kind === 'text') { out += literal(t.text); continue; }
+    if (t.kind === 'caret') { if (!caret) out += end; caret = true; continue; }
+    const i = order.findIndex((p) => p.name === t.name);
+    const fallback = order[i].default;   // the first default given serves every copy
+    const given = values[t.name];
+    if ((given != null && given !== fallback) || /[{}]/.test(fallback)) out += literal(String(given ?? fallback));
+    else out += `\${${i + 1}:${fallback || (order[i].numbered ? '' : t.name)}}`;
+  }
+  return caret ? out : out + end;
+}
+
 /** The values a snippet would use with nothing supplied. */
 export function defaultValues(template) {
   const out = {};
