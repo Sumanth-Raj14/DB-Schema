@@ -10,7 +10,8 @@ const __dirname = dirname(__filename);
 // 0600 file alongside the database so secrets are never at rest in plaintext.
 // This protects against someone reading connections.db on its own; it is not a
 // substitute for OS-level disk encryption.
-const KEY_PATH = join(__dirname, 'data', 'secret.key');
+// An installed app sets APP_DATA_DIR: an update replaces the install folder, and with it the key.
+const KEY_PATH = join(process.env.APP_DATA_DIR || join(__dirname, 'data'), 'secret.key');
 const ENC_PREFIX = 'enc:v1:';
 
 let key;

@@ -1,0 +1,31 @@
+# The Windows installer: npm run desktop:build (scripts/pack-desktop.mjs).
+appId: local.database-workbench
+productName: Database Workbench
+directories:
+  output: dist-electron
+extraMetadata:
+  main: electron/main.js
+  author: Database Workbench
+# An allow-list: nothing else from this folder goes into the installer.
+files:
+  - dist/**
+  - electron/**
+  - server/**
+  - src/**/*.{js,json}
+  - "!server/data/**"
+  - "!server/node_modules/**"
+  - "!**/*.{db,db-wal,db-shm,key,log}"
+# The Node the installed modules were built for.
+extraResources:
+  - from: dist-electron/node-runtime
+    to: .
+asar: false
+npmRebuild: false
+win:
+  target: nsis
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Database-Workbench-Setup-${version}.${ext}

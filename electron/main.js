@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, session } from 'elect
 import { fork, spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { existsSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { type as osType, release, version, arch } from 'os';
 import { createPrintReport } from './printReport.js';
 import { createProcessHost } from './processes.js';
@@ -10,7 +10,7 @@ import { createProcessHost } from './processes.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const isDev = process.env.NODE_ENV !== 'production';
+const isDev = !app?.isPackaged && process.env.NODE_ENV !== 'production';
 let serverProcess = null;
 let mainWindow = null;
 
@@ -39,13 +39,14 @@ export function wireServerProcess(child, { log = console.log, logError = console
 // current child's exit clears the handle — otherwise the live fork is forgotten
 // and never killed on quit.
 export function launchServerProcess(serverPath, {
+  home = { node: 'node', env: {} },
   spawnFn = spawn,
   forkFn = fork,
   onChange = () => {},
   log = console.log,
   logError = console.error,
 } = {}) {
-  const options = { env: { ...process.env, PORT: '3042' }, stdio: 'pipe' };
+  const options = { env: { ...process.env, ...home.env, PORT: '3042' }, stdio: 'pipe', ...(home.cwd && { cwd: home.cwd }) };
   let current = null;
   const adopt = (child) => {
     current = child;
@@ -64,7 +65,7 @@ export function launchServerProcess(serverPath, {
 
   let child;
   try {
-    child = spawnFn('node', [serverPath], options);
+    child = spawnFn(home.node, [serverPath], options);
   } catch {
     return startFork();
   }
@@ -79,13 +80,33 @@ export function launchServerProcess(serverPath, {
   return adopt(child);
 }
 
+// An installed app carries its own Node (the one its native modules were built for), and keeps
+// everything it writes in the user's folder: an update replaces the install folder.
+export function serverHome({ isPackaged, userData, resources }) {
+  if (!isPackaged) return { node: 'node', env: {} };
+  return {
+    node: join(resources, process.platform === 'win32' ? 'node.exe' : 'node'),
+    cwd: userData,
+    env: {
+      NODE_ENV: 'production',
+      APP_DATA_DIR: userData,
+      DB_PATH: join(userData, 'connections.db'),
+      JDBC_DRIVERS_DIR: join(userData, 'jdbc-drivers'),
+      VCS_REPO_DIR: join(userData, 'sql-repo'),
+    },
+  };
+}
+
 function startServer() {
   const serverPath = join(__dirname, '..', 'server', 'index.js');
   if (!existsSync(serverPath)) {
     console.error('Server not found at', serverPath);
     return;
   }
+  const userData = app.isPackaged ? app.getPath('userData') : '';
+  if (userData) mkdirSync(userData, { recursive: true });
   launchServerProcess(serverPath, {
+    home: serverHome({ isPackaged: app.isPackaged, userData, resources: process.resourcesPath }),
     onChange: (child) => { serverProcess = child; },
   });
 }

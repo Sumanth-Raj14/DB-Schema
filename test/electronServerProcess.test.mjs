@@ -30,7 +30,7 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const { launchServerProcess, wireServerProcess } = await import('../electron/main.js');
+const { launchServerProcess, wireServerProcess, serverHome } = await import('../electron/main.js');
 
 function fakeChild({ pid } = {}) {
   const child = new EventEmitter();
@@ -136,4 +136,17 @@ test('wireServerProcess tolerates a child without stdio pipes', () => {
   wireServerProcess(child, { log: () => {}, onExit: (c, code) => { exited = { c, code }; } });
   child.emit('exit', 3);
   assert.deepEqual(exited, { c: child, code: 3 });
+});
+
+test('an installed app runs its own Node and keeps its files in the user folder', () => {
+  const home = serverHome({ isPackaged: true, userData: 'USER', resources: 'RES' });
+  assert.match(home.node, /^RES[\\/]node(\.exe)?$/);
+  for (const name of ['APP_DATA_DIR', 'DB_PATH', 'JDBC_DRIVERS_DIR', 'VCS_REPO_DIR']) assert.match(home.env[name], /^USER/, name);
+  let ran, options;
+  launchServerProcess('server/index.js', { home, spawnFn: (node, args, o) => { ran = node; options = o; return fakeChild({ pid: 1 }); }, log: () => {}, logError: () => {} });
+  assert.deepEqual([ran, options.cwd, options.env.DB_PATH, options.env.PORT], [home.node, 'USER', home.env.DB_PATH, '3042']);
+});
+
+test('run from the source folder, nothing changes', () => {
+  assert.deepEqual(serverHome({ isPackaged: false }), { node: 'node', env: {} });
 });

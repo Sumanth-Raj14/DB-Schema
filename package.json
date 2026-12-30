@@ -59,6 +59,7 @@
     "dev:all": "concurrently -n web,api -c blue,green \"vite\" \"node server/index.js\"",
     "lan": "node scripts/lan.mjs",
     "electron": "cross-env NODE_ENV=production electron electron/main.js",
+    "desktop:build": "node scripts/pack-desktop.mjs",
     "electron:dev": "concurrently -n vite,electron -c blue,magenta \"vite\" \"cross-env NODE_ENV=development electron electron/main.js\"",
     "start": "npm run dev:all",
     "jdbc:build": "javac --release 8 -d server/jdbc server/jdbc/Bridge.java"
