@@ -82,10 +82,12 @@ function ownLanOrigin(origin) {
 }
 // Single sign-on names the app's public address, which a browser there sends as its Origin.
 const PUBLIC_ORIGIN = (() => { try { return new URL(process.env.OIDC_REDIRECT_URI).origin; } catch { return ''; } })();
+// One rule for the HTTP API and the collaboration socket, which CORS does not cover.
+const originAllowed = (origin) => !origin || FILE_ORIGIN.has(origin) || LOCAL_ORIGIN.test(origin)
+  || (authEnabled() && (ownLanOrigin(origin) || origin === PUBLIC_ORIGIN));
 app.use(cors({
   origin(origin, cb) {
-    if (!origin || FILE_ORIGIN.has(origin) || LOCAL_ORIGIN.test(origin)) return cb(null, true);
-    if (authEnabled() && (ownLanOrigin(origin) || origin === PUBLIC_ORIGIN)) return cb(null, true);
+    if (originAllowed(origin)) return cb(null, true);
     return cb(Object.assign(new Error('Origin not allowed'), { status: 403, expose: true }));
   },
 }));
@@ -214,7 +216,7 @@ httpServer.listen(PORT, HOST, () => {
   // open WebSocket that nothing uses is just a surface.
   if (process.env.COLLAB === '1') {
     import('./collabSocket.js')
-      .then(({ attachCollabAsync }) => attachCollabAsync(httpServer))
+      .then(({ attachCollabAsync }) => attachCollabAsync(httpServer, { originAllowed, apiToken: API_TOKEN }))
       .then((c) => console.log(c.enabled
         ? `Collaboration on ws://${HOST}:${PORT}${c.path}`
         : `Collaboration unavailable: ${c.reason}`))

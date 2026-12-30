@@ -95,6 +95,7 @@ export function createDoc(site, initial = '') {
   let counter = 0;
   const clock = new Map();          // site -> highest counter seen
   const pending = new Map();        // parent id -> inserts waiting for it
+  let held = 0;                     // how many inserts are waiting, over all parents
 
   const doc = {
     site,
@@ -106,6 +107,11 @@ export function createDoc(site, initial = '') {
     },
     /** Every id in order, for tests and cursor mapping. */
     ids() { return order.map((c) => c.id); },
+    /** What the document keeps: every character, deleted ones included, and inserts still waiting. */
+    get size() { return chars.size - 1 + held; },
+    get held() { return held; },
+    has(id) { return chars.has(id); },
+    placed(id) { return isPlaced(id); },
 
     /** Local insert at a visible index. Returns the op to broadcast. */
     insert(index, ch) {
@@ -142,7 +148,7 @@ export function createDoc(site, initial = '') {
         // it until the parent lands, then drain.
         if (op.after && op.after !== ROOT && !isPlaced(op.after)) {
           const waiting = pending.get(op.after) || [];
-          if (!waiting.some((w) => w.id === op.id)) waiting.push(op);
+          if (!waiting.some((w) => w.id === op.id)) { waiting.push(op); held++; }
           pending.set(op.after, waiting);
           return true;
         }
@@ -179,7 +185,11 @@ export function createDoc(site, initial = '') {
   }
 
   function insertChar(op) {
-    const c = { id: op.id, ch: op.ch, after: op.after, deleted: false };
+    // Depth in the insertion tree; ROOT is 0.
+    const depth = (chars.get(op.after)?.depth ?? 0) + 1;
+    // The id's two halves are kept, so the loop below splits no strings.
+    const [n, from] = String(op.id).split('@');
+    const c = { id: op.id, ch: op.ch, after: op.after, deleted: false, depth, n: Number(n), from };
     // An orphan tombstone means a delete for this character already arrived.
     const existing = chars.get(op.id);
     if (existing?.orphan) c.deleted = true;
@@ -199,17 +209,17 @@ export function createDoc(site, initial = '') {
     // end up with different text ("142ase3" vs "124ase3"). The whole point of
     // the CRDT is that this cannot happen, so a winning sibling's entire
     // subtree has to be skipped.
+    // `order` lists a parent before its whole subtree, so depth alone says where
+    // each element sits: deeper than a child of the parent is inside a sibling we
+    // just skipped, shallower is outside the parent. Walking up each element's
+    // chain instead made one insert quadratic, which stalls the server.
     while (at < order.length) {
       const e = order[at];
-      if (e.after === op.after) {
-        // A direct sibling. Ids are compared identically on every peer, which
-        // is what makes the resulting order the same everywhere.
-        if (idLess(e.id, op.id)) { at++; continue; }
-        break;
-      }
-      // Not a sibling: it is inside the subtree of a sibling we just skipped.
-      if (isUnder(e, op.after)) { at++; continue; }
-      break;   // we have left the parent's subtree entirely
+      if (e.depth < depth) break;   // we have left the parent's subtree entirely
+      // A direct sibling. Ids are compared identically on every peer (the order
+      // of idLess), which is what makes the resulting order the same everywhere.
+      if (e.depth === depth && !(e.n > c.n || (e.n === c.n && e.from > c.from))) break;
+      at++;
     }
     order.splice(at, 0, c);
   }
@@ -220,31 +230,25 @@ export function createDoc(site, initial = '') {
     return !!c && !c.orphan;
   }
 
-  /** Apply anything that was waiting for `id` to arrive, recursively. */
+  /** Apply anything that was waiting for `id` to arrive, and whatever waited for that. */
   function drainPending(id) {
-    const waiting = pending.get(id);
-    if (!waiting) return;
-    pending.delete(id);
-    for (const op of waiting) {
-      if (chars.has(op.id) && !chars.get(op.id).orphan) continue;
-      insertChar(op);
-      drainPending(op.id);
+    // A list, not recursion: a long chain received backwards overflowed the stack.
+    const landed = [id];
+    while (landed.length) {
+      const parent = landed.pop();
+      const waiting = pending.get(parent);
+      if (!waiting) continue;
+      pending.delete(parent);
+      held -= waiting.length;
+      for (const op of waiting) {
+        if (chars.has(op.id) && !chars.get(op.id).orphan) continue;
+        insertChar(op);
+        landed.push(op.id);
+      }
     }
   }
 
-  /** Is `node` anywhere beneath `ancestorId` in the insertion tree? */
-  function isUnder(node, ancestorId) {
-    let cur = node;
-    // Bounded by the number of characters, and guarded against a cycle that a
-    // malformed op could otherwise turn into an infinite loop.
-    for (let i = 0; cur && cur.after && i <= chars.size; i++) {
-      if (cur.after === ancestorId) return true;
-      cur = chars.get(cur.after);
-    }
-    return false;
-  }
-
-  order.push({ id: ROOT, ch: '', after: null, deleted: true });
+  order.push({ id: ROOT, ch: '', after: null, deleted: true, depth: 0 });
   chars.set(ROOT, order[0]);
   for (const ch of initial) doc.insert(doc.text().length, ch);
 
@@ -281,6 +285,9 @@ export function createRoom(name) {
       return docs.get(key);
     },
     hasDoc(key) { return docs.has(key); },
+    get docCount() { return docs.size; },
+    /** Characters kept across this room's documents. */
+    get size() { let n = 0; for (const d of docs.values()) n += d.size; return n; },
     /** Broadcast payload for a peer joining a document mid-session. */
     snapshot(key) {
       const d = docs.get(key);
