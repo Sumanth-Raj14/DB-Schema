@@ -877,3 +877,18 @@ describe('a parameter in a calculated field of the quick report', () => {
     await waitFor(() => expect(screen.getByTitle(/preview/i).getAttribute('srcdoc')).toContain('>21<'))
   })
 })
+
+describe('grouping levels in the quick report', () => {
+  it('goes three deep, and picking a column for the top level takes it out of the lower ones', async () => {
+    const rows = [{ site: 'north', line: 'a', item: 'bolt', qty: 3 }]
+    render(<ReportModal title="Stock" columns={['site', 'line', 'item', 'qty']} rows={rows} onClose={() => {}} />)
+    const preview = () => screen.getByTitle(/preview/i).getAttribute('srcdoc')
+    fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'site' } })
+    fireEvent.change(screen.getAllByLabelText('Then by')[0], { target: { value: 'line' } })
+    fireEvent.change(screen.getAllByLabelText('Then by')[1], { target: { value: 'item' } })
+    await waitFor(() => expect(preview()).toContain('grouped by site › line › item'))
+    expect(preview()).toContain('item: bolt')
+    fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'line' } })
+    await waitFor(() => expect(preview()).toContain('grouped by line › item'))
+  })
+})

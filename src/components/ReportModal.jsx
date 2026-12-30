@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, Fragment } from 'react';
 import { FileText, Printer, Download, X, Loader2, LayoutTemplate, ScrollText } from 'lucide-react';
 import {
   buildReportHtml, reportFileName, cellText, AGGREGATES, PAGE_SIZES, applyCalculated,
@@ -38,7 +38,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
   const [selected, setSelected] = useState(() => new Set(columns));
   const [layout, setLayout] = useState('table');       // table | labels
   const [groupBy, setGroupBy] = useState('');
-  const [groupBy2, setGroupBy2] = useState('');        // second grouping level
+  const [thenBy, setThenBy] = useState([]);            // grouping levels under it, in order
   const [calcFields, setCalcFields] = useState([]);    // [{ name, expr }]
   const [aggregates, setAggregates] = useState({});    // { column: 'sum' | … }
   const [pageSize, setPageSize] = useState('A4');
@@ -160,9 +160,9 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
   const allColumns = derived.columns;
 
   const groupBySpec = () => {
-    const levels = [groupBy, groupBy2].filter(Boolean);
+    const levels = groupBy ? [groupBy, ...thenBy] : [];
     // A single level stays a STRING so the well-worn single-group renderer runs
-    // unchanged; two levels become an array for the nested renderer.
+    // unchanged; more levels become an array for the nested renderer.
     return levels.length > 1 ? levels : (levels[0] || '');
   };
 
@@ -194,7 +194,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
   const previewHtml = useMemo(
     () => (cols.length ? buildReportHtml({ ...spec(), rows: previewRows, stamp: previewStamp }) : ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cols, allColumns, derived.rows, previewRows, previewStamp, layout, groupBy, groupBy2, calcFields, calcParams, aggregates, bcCol, bcFormat, qrCache,
+    [cols, allColumns, derived.rows, previewRows, previewStamp, layout, groupBy, thenBy, calcFields, calcParams, aggregates, bcCol, bcFormat, qrCache,
       reportTitle, notes, pageSize, orientation],
   );
 
@@ -235,7 +235,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
 
   const printReport = () => printHtml(buildHtml(), {
     source: 'table', pageSize, orientation, layout,
-    groupBy: [groupBy, groupBy2].filter(Boolean).join(' > '),
+    groupBy: (groupBy ? [groupBy, ...thenBy] : []).join(' > '),
     columns: allColumns.length, rows: rows.length,
   });
 
@@ -370,25 +370,33 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
                     id="rm-group"
                     className={`select ${styles.control}`}
                     value={groupBy}
-                    onChange={(e) => setGroupBy(e.target.value)}
+                    onChange={(e) => { setGroupBy(e.target.value); setThenBy((cur) => cur.filter((c) => c !== e.target.value)); }}
                   >
                     <option value="">No grouping</option>
                     {allColumns.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
-                  {groupBy && (
-                    <>
-                      <label className={styles.fieldLabel} htmlFor="rm-group2">Then by</label>
-                      <select
-                        id="rm-group2"
-                        className={`select ${styles.control}`}
-                        value={groupBy2}
-                        onChange={(e) => setGroupBy2(e.target.value)}
-                      >
-                        <option value="">—</option>
-                        {allColumns.filter((c) => c !== groupBy).map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </>
-                  )}
+                  {/* One select per further level, and an empty one to add the next. */}
+                  {groupBy && [...thenBy, ''].map((value, i) => {
+                    const used = [groupBy, ...thenBy.slice(0, i)];
+                    const rest = allColumns.filter((c) => !used.includes(c));
+                    if (!value && !rest.length) return null;
+                    return (
+                      <Fragment key={i}>
+                        <label className={styles.fieldLabel} htmlFor={`rm-group${i + 2}`}>Then by</label>
+                        <select
+                          id={`rm-group${i + 2}`}
+                          className={`select ${styles.control}`}
+                          value={value}
+                          onChange={(e) => setThenBy((cur) => (e.target.value
+                            ? [...cur.slice(0, i), e.target.value, ...cur.slice(i + 1).filter((c) => c !== e.target.value)]
+                            : cur.slice(0, i)))}
+                        >
+                          <option value="">—</option>
+                          {rest.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </Fragment>
+                    );
+                  })}
                 </>
               )}
 
