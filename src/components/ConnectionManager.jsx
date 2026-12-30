@@ -48,7 +48,8 @@ const HOST_LABELS = { snowflake: 'Account identifier', databricks: 'Server hostn
 const DEFAULT_SCHEMA = { snowflake: 'PUBLIC', databricks: 'default' };
 const SNOWFLAKE_INIT = "ALTER SESSION SET QUERY_TAG = 'workbench';";
 const NOT_FOR_WAREHOUSES = { sshEnabled: false, proxyType: '', sslMode: '', sslCert: '', sslKey: '' };
-// One column holds a group for most engines and the setting above for each warehouse.
+// The `subsystem` column holds the setting above for each warehouse. Other engines only keep what
+// an earlier version saved there; grouping in the list is by workspace.
 const kindOf = (wire) => (wire in SETTING_LABELS ? wire : '');
 // Role and schema are saved as driver properties, the only ones these engines take.
 const readProps = (text) => { try { return JSON.parse(text) || {}; } catch { return {}; } };
@@ -479,12 +480,6 @@ export default function ConnectionManager() {
               </label>
             </div>
             <div className={styles.formRow}>
-              {!warehouse && (
-                <label className={styles.formField}>
-                  <span className={styles.formLabel}>Group / Folder</span>
-                  <input className={styles.formInput} placeholder="e.g. Production, QA" value={form.subsystem} onChange={e => updateField('subsystem', e.target.value)} />
-                </label>
-              )}
               <label className={styles.formField}>
                 <span className={styles.formLabel}>
                   Engine <span className={styles.engineCount}>{DB_TYPES.length} engines · {NATIVE_COUNT} need no install</span>

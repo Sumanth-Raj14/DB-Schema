@@ -93,14 +93,13 @@ describe('warehouse connections', () => {
     expect(await save()).toMatchObject({ subsystem: 'Production', sshEnabled: false, proxyType: '' })
   })
 
-  it('a group does not turn into a warehouse setting when the engine changes', async () => {
-    await newConnection()
-    type('Group / Folder', 'Production')
+  it('an old group does not turn into a warehouse setting when the engine changes', async () => {
+    await edit({ type: 'postgresql', host: 'db', subsystem: 'Production' })
     engine('snowflake')
     expect(field('Warehouse').value).toBe('')
     type('Warehouse', 'WH')
     engine('postgresql')   // each engine keeps its own
-    expect(field('Group / Folder').value).toBe('Production')
+    expect((await save()).subsystem).toBe('Production')
   })
 
   it('trying another engine and going back loses nothing that was saved', async () => {
@@ -119,9 +118,9 @@ describe('warehouse connections', () => {
 })
 
 describe('what is offered where it works', () => {
-  it('PostgreSQL keeps the group, and has AWS but not Entra', async () => {
+  it('PostgreSQL has no box that groups nothing, and has AWS but not Entra', async () => {
     await newConnection()
-    expect(field('Group / Folder')).not.toBeNull()
+    expect(field('Group / Folder')).toBeNull()
     expect(authChoices()).toEqual(['aws-iam'])
   })
 
