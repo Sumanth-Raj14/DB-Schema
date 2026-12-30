@@ -150,11 +150,11 @@ test('an unknown provider is reported, not thrown', () => {
 });
 
 test('a missing SDK is a clear result with the install command', async () => {
-  const r = await listProvider('aws');
-  assert.equal(r.success, false);
-  if (r.code === 'SDK_MISSING') {
-    assert.match(r.error, /@aws-sdk\/client-rds/, 'the message should name the package');
-  }
+  // A stand-in: the real library, when installed, would sign in to whatever account this computer has.
+  const missing = async (pkg) => { throw Object.assign(new Error(`Run: npm install ${pkg}`), { code: 'SDK_MISSING' }); };
+  const r = await listProvider('aws', {}, missing);
+  assert.deepEqual([r.success, r.code], [false, 'SDK_MISSING']);
+  assert.match(r.error, /@aws-sdk\/client-rds/, 'the message should name the package');
 });
 
 test('GCP and Azure say which identifier they need', async () => {

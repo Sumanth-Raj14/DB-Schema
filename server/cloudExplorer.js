@@ -88,11 +88,11 @@ export function engineToConnectionType(engine) {
 
 /* ── AWS ───────────────────────────────────────────────────────────────── */
 
-export async function listAws(opts = {}) {
+export async function listAws(opts = {}, loader = load) {
   const region = opts.region || process.env.AWS_REGION || 'us-east-1';
   const out = [];
 
-  const rds = await load(SDKS.aws.rds, 'aws');
+  const rds = await loader(SDKS.aws.rds, 'aws');
   const RDSClient = rds.RDSClient || rds.default?.RDSClient;
   const DescribeDBInstancesCommand = rds.DescribeDBInstancesCommand || rds.default?.DescribeDBInstancesCommand;
   // Credentials come from the SDK's own chain — env, shared profile, or the
@@ -205,10 +205,10 @@ export async function availableProviders() {
 }
 
 /** List one provider, returning a result object rather than throwing. */
-export async function listProvider(provider, opts = {}) {
+export async function listProvider(provider, opts = {}, loader = load) {
   try {
     switch (provider) {
-      case 'aws': return { success: true, provider, instances: await listAws(opts) };
+      case 'aws': return { success: true, provider, instances: await listAws(opts, loader) };
       case 'gcp': return { success: true, provider, instances: await listGcp(opts) };
       case 'azure': {
         const instances = await listAzure(opts);
