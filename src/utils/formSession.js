@@ -7,6 +7,7 @@
  * read-only switch, roles and parameter binding apply to forms unchanged.
  */
 import { bindParams, findParams } from './sqlParams.js';
+import { confirmProduction } from './environment.js';
 import { ddlKind } from './objectDdl.js';
 
 export const FILTER_OPS = ['=', '!=', '<', '<=', '>', '>=', 'like', 'is null', 'is not null'];
@@ -264,6 +265,9 @@ export class FormSession {
     if (await this.fire('beforeSave', { values: { ...this.draft }, adding: this.adding }) === false) return stop(this.error || 'A script stopped this record from being saved.');
     const conn = this.connection;
     if (!conn) return stop('This form has no connection.');
+    // A production connection asks for its name once for each open form.
+    if (!this.confirmed && !await confirmProduction(conn, `edit records in ${this.target().table}`)) return false;
+    this.confirmed = true;
     const adding = this.adding;
     const values = { ...this.draft };        // after beforeSave, which may have changed it
     const at = this.position;
@@ -290,6 +294,7 @@ export class FormSession {
     const conn = this.connection;
     const key = this.editable && this.record ? this.keyOf(this.record) : null;
     if (!conn || !key) { this.error = this.record ? this.whyReadOnly() : 'There is no record to delete.'; this.changed(); return false; }
+    if (!await confirmProduction(conn, `delete a record from ${this.target().table}`)) return false;
     const at = this.position;
     if (!await this.write(() => this.api.deleteRow(conn.id, { ...this.target(), pk: key }))) return false;
     this.draft = {};

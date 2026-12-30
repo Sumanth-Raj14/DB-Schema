@@ -564,6 +564,7 @@ export default function LiveTableEditor() {
           connectionId={conn?.id}
           database={db || undefined}
           multi={(live?.model?.schemas || []).length > 1}
+          connections={connections}
           onOpenTable={(name, filter) => {
             // Follow a foreign key without leaving the grid, exactly as the
             // Databases tab does — the same modal must not behave differently

@@ -25,6 +25,8 @@ import { ddlKind } from '../utils/objectDdl';
 import { CATALOG_BY_TYPE, NOT_SQL } from '../utils/engines';
 import styles from './DataModal.module.css';
 import { askText, askConfirm } from '../utils/dialogs';
+import { confirmProduction } from '../utils/environment';
+import { backdrop } from '../utils/backdrop';
 import { BULK_SCOPES, scopeRows, scopeCount, checkFilteredScope, describeBulkScope } from '../utils/bulkScope';
 import { parseClipboardTable, looksLikeTable, planPaste, describePaste } from '../utils/clipboardTable';
 import { FORMATS, formatCell, alignsRight, loadFormats, saveFormat } from '../utils/cellFormat';
@@ -200,6 +202,17 @@ export default function DataModal({ table, engine, connectionId, database, multi
   const txnRef = useRef(null); txnRef.current = txn;
   const sessionId = txn?.sessionId;
   const bumpPending = () => setTxn((t) => (t ? { ...t, pending: t.pending + 1 } : t));
+
+  // A production connection asks for its name: once per table for single edits,
+  // and every time for deletes and changes to many rows.
+  const conn = connections?.find((c) => c.id === connectionId);
+  const editsOk = useRef(null);
+  const allow = (what) => confirmProduction(conn, `${what} ${table.name}`);
+  const allowEdit = async () => {
+    const key = `${database}.${table.schema}.${table.name}`;
+    if (editsOk.current !== key && await allow('edit rows in')) editsOk.current = key;
+    return editsOk.current === key;
+  };
   const [showAgg, setShowAgg] = useState(false); // calc/aggregate panel (current page)
   const [viewerCell, setViewerCell] = useState(null); // { value, col, rowIndex } for CellViewer
   // Reverse FK navigation: which row's "referenced by" menu is open.
@@ -510,15 +523,24 @@ export default function DataModal({ table, engine, connectionId, database, multi
     if (t) api.txnEnd(t.sessionId, 'rollback').catch(() => {});
   }, []);
 
-  const escState = useRef({ edit, inserting, onClose });
-  escState.current = { edit, inserting, onClose };
+  // Every way out goes through here, so uncommitted work is asked about.
+  const requestClose = async () => {
+    const n = txnRef.current?.pending;
+    if (n && !await askConfirm({ title: 'Discard uncommitted changes?', message: `${n} change(s) made in this grid are not committed and will be rolled back.`, confirmLabel: 'Discard', danger: true })) return;
+    onClose();
+  };
+  const childOpen = showImport || showTransfer || showMock || showCompare || showReport || viewerCell != null;
+
+  const escState = useRef({});
+  escState.current = { edit, inserting, childOpen, requestClose };
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
       const s = escState.current;
+      // A question or a window opened from here has the key, and closes only itself.
+      if (e.key !== 'Escape' || e.defaultPrevented || s.childOpen || document.querySelector('[aria-modal="true"]')) return;
       if (s.edit) { setEdit(null); return; }
       if (s.inserting) { setInserting(false); setInsertDraft({}); return; }
-      s.onClose();
+      s.requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -596,6 +618,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
       isEditable: (c) => !pkCols.includes(c.name),
     });
     if (!plan.cells) { toast?.(describePaste(plan), 'warn'); return; }
+    if (!await allow(`paste over ${plan.updates.length} row(s) of`)) return;
 
     const rid = reqRef.current;
     const before = rows;
@@ -615,9 +638,12 @@ export default function DataModal({ table, engine, connectionId, database, multi
       else if (sessionId) bumpPending();
     }
     if (rid !== reqRef.current) return;
-    if (failed) {
-      setRows(before);                       // all-or-nothing: a half-pasted grid is worse
+    if (failed === plan.updates.length) {
+      setRows(before);
       toast?.(`Paste failed on ${failed} row${failed === 1 ? '' : 's'} — nothing was changed`, 'error');
+    } else if (failed) {
+      reload();                              // the other rows are written: show what is there
+      toast?.(`Paste failed on ${failed} of ${plan.updates.length} rows; the others were changed`, 'error');
     } else {
       toast?.(describePaste(plan), 'success');
     }
@@ -667,7 +693,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
    */
   const setCellValue = async (rowIndex, col, newVal) => {
     const row = rows[rowIndex];
-    if (!row || !canEdit) return;
+    if (!row || !canEdit || !await allowEdit()) return;
     const rid = reqRef.current;
     const pk = buildPk(row);
     setRows((rs) => { const c = rs.slice(); c[rowIndex] = { ...row, [col]: newVal }; return c; });
@@ -695,6 +721,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
     let newVal = value;
     if (newVal === '' && meta?.nullable) newVal = null;
     if (String(row[col] ?? '') === String(newVal ?? '')) return; // no change
+    if (!await allowEdit()) return;
 
     // Row indices only mean anything within one epoch — a reset replaces the whole
     // buffer, so anything that resolves after one must not write back into it.
@@ -719,7 +746,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
   const doDelete = async (rowIndex) => {
     const row = rows[rowIndex];
     setConfirmDelete(null);
-    if (!row) return;
+    if (!row || !await allow('delete a row from')) return;
     const rid = reqRef.current;
     setRows((rs) => rs.filter((_, i) => i !== rowIndex)); // optimistic (functional: keeps appends)
     const res = await api.deleteRow(connectionId, {
@@ -741,7 +768,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
   // ── Bulk delete (selected rows) ────────────────────────────────────────────────
   const bulkDelete = async () => {
     const targets = rows.filter((r) => { const k = rowKey(r); return k && selected.has(k); });
-    if (!targets.length) return;
+    if (!targets.length || !await allow(`delete ${targets.length} row(s) from`)) return;
     const rid = reqRef.current;
     setBulkBusy(true);
     let ok = 0;
@@ -824,6 +851,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
     if (!col) return;
     const meta = colByName[col];
     const value = (bulkSet.value === '' && meta?.nullable) ? null : bulkSet.value;
+    if (!await allow('change many rows of')) return;
 
     if (bulkScope === 'filtered') return bulkUpdateFiltered(col, value);
 
@@ -950,6 +978,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
       values[c.name] = v;
     }
     if (Object.keys(values).length === 0) { toast?.('Enter at least one value', 'warn'); return; }
+    if (!await allowEdit()) return;
     setBusy(true);
     const res = await api.insertRow(connectionId, {
       database, schema: table.schema, table: table.name, values, sessionId,
@@ -988,7 +1017,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
   // guard behave identically; only the shape of the input differs.
   const formSave = async (changes) => {
     const row = rows[recordIndex];
-    if (!row) return false;
+    if (!row || !await allowEdit()) return false;
     const rid = reqRef.current;
     setBusy(true);
     const res = await api.updateRow(connectionId, {
@@ -1006,6 +1035,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
   };
 
   const formInsert = async (values) => {
+    if (!await allowEdit()) return false;
     setBusy(true);
     const res = await api.insertRow(connectionId, {
       database, schema: table.schema, table: table.name, values, sessionId,
@@ -1117,7 +1147,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
 
   return (
     <>
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={styles.overlay} {...backdrop(requestClose)}>
       <div className={styles.modal} role="dialog" aria-label={`Data — ${table.name}`}>
         {/* Header */}
         <div className={styles.header}>
@@ -1331,7 +1361,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
             </>
           )}
           <button className={styles.iconBtn} onClick={() => reload()} title="Reload"><RefreshCw size={14} className={loading ? styles.spin : ''} /></button>
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button className={styles.iconBtn} onClick={requestClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Editing-disabled notice */}
@@ -1837,7 +1867,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
     {showImport && (
       <ImportDataModal
         connectionId={connectionId} database={database}
-        table={table} columns={columns}
+        table={table} columns={columns} connection={conn}
         onClose={() => { setShowImport(false); reload(); }} toast={toast}
       />
     )}

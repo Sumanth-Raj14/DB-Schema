@@ -6,6 +6,7 @@ import {
   editorFor, readOnlyReason, parseArrayLiteral, formatArrayLiteral,
   enumValues as allowedEnumValues, looksLikeImage, editorValue, applyEditorValue, isUuid,
 } from '../utils/cellTypes.js';
+import { backdrop } from '../utils/backdrop';
 import styles from './CellViewer.module.css';
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -472,7 +473,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
   };
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={styles.overlay} {...backdrop(onClose)}>
       <div
         className={styles.modal} role="dialog" aria-label={`Value viewer${columnName ? `: ${columnName}` : ''}`}
         onDragOver={onReplace ? (e) => e.preventDefault() : undefined}

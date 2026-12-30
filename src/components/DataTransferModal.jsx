@@ -4,6 +4,8 @@ import {
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { buildRelationalSchema, allTables } from '../utils/relationalModel';
+import { confirmProduction } from '../utils/environment';
+import { backdrop } from '../utils/backdrop';
 import styles from './DataTransferModal.module.css';
 
 /** Normalize a name for auto-matching source columns to target columns. */
@@ -137,7 +139,7 @@ export default function DataTransferModal({
 
   // Escape closes (unless a transfer is in flight).
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !running) onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !running) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, running]);
@@ -156,6 +158,7 @@ export default function DataTransferModal({
     if (!targetTable) { toast?.('Pick a target table first', 'warn'); return; }
     if (!mappedCount) { toast?.('Map at least one column', 'warn'); return; }
     const lim = Number(limit);
+    if (!await confirmProduction(targetConn, truncate ? `empty ${targetTable.name} and copy rows into it` : `copy rows into ${targetTable.name}`)) return;
     setRunning(true); setResult(null);
     try {
       const res = await api.transferData({
@@ -195,7 +198,7 @@ export default function DataTransferModal({
   };
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget && !running) onClose(); }}>
+    <div className={styles.overlay} {...backdrop(() => { if (!running) onClose(); })}>
       <div className={styles.modal} role="dialog" aria-label={`Transfer data from ${srcName}`}>
         {/* Header */}
         <div className={styles.header}>

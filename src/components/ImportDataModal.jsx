@@ -12,6 +12,8 @@ import {
   mappingScope, fromNamedMapping, saveMapping, loadMappings, deleteMapping, describeMapping,
 } from '../utils/importMappings';
 import { askText } from '../utils/dialogs';
+import { confirmProduction } from '../utils/environment';
+import { backdrop } from '../utils/backdrop';
 
 const PREVIEW_ROWS = 20;
 const CHUNK = 1000;               // rows per bulk-insert request (drives the progress bar)
@@ -91,7 +93,7 @@ function parseJSON(text) {
  *   onClose      : () => void
  *   toast        : (msg, kind?) => void
  */
-export default function ImportDataModal({ connectionId, database, table, columns, onClose, toast }) {
+export default function ImportDataModal({ connectionId, database, table, columns, connection, onClose, toast }) {
   const tableName = table?.name || '';
   const tableSchema = table?.schema;
 
@@ -214,7 +216,7 @@ export default function ImportDataModal({ connectionId, database, table, columns
 
   // Escape closes (unless mid-import).
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !importing) onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !importing) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, importing]);
@@ -346,6 +348,7 @@ export default function ImportDataModal({ connectionId, database, table, columns
     if (!dataRows.length) { toast?.('No data rows to import', 'warn'); return; }
     const colNames = mappedTargets.map((c) => c.name);
     const values = dataRows.map((r) => mappedTargets.map((c) => coerce(r[Number(mapping[c.name])])));
+    if (!await confirmProduction(connection, `import ${values.length} row(s) into ${tableName}`)) return;
 
     setImporting(true);
     setProgress({ done: 0, total: values.length });
@@ -381,7 +384,7 @@ export default function ImportDataModal({ connectionId, database, table, columns
   const previewData = dataRows.slice(0, PREVIEW_ROWS);
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget && !importing) onClose(); }}>
+    <div className={styles.overlay} {...backdrop(() => { if (!importing) onClose(); })}>
       <div className={styles.modal} role="dialog" aria-label={`Import data into ${tableName}`}>
         {/* Header */}
         <div className={styles.header}>
