@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { getDb } from '../db.js';
 import { hashPassword, verifyPassword, createSession, destroySession, destroyUserSessions, getSessionUser, authEnabled, bearer, directoryRole, canAdmin } from '../auth.js';
 import { loginLimit } from '../loginLimit.js';
+import { recordAudit } from '../audit.js';
 import { availableProviders, ldapAuthenticate, ldapConfig, oidcConfig, validateOidcConfig, oidcStart, oidcFinish, roleFromClaims, allowedByClaims } from '../ssoAuth.js';
 
 const router = Router();
@@ -43,6 +44,7 @@ router.post('/register', (req, res) => {
       const r = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?,?,?)')
         .run(String(username), hashPassword(password), role);
       const token = createSession(r.lastInsertRowid);
+      req.user = { username };   // so the audit log says who
       res.json({ success: true, token, user: { id: r.lastInsertRowid, username, role } });
     } catch (e) {
       if (/UNIQUE/i.test(e.message)) return res.status(409).json({ success: false, error: 'Username already taken' });
@@ -68,6 +70,7 @@ router.post('/login', loginLimit, (req, res) => {
       return res.status(401).json({ success: false, error: 'Invalid credentials' });
     }
     const token = createSession(u.id);
+    req.user = u;   // so the audit log says who
     res.json({ success: true, token, user: { id: u.id, username: u.username, role: u.role } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -124,6 +127,7 @@ router.post('/login/ldap', loginLimit, async (req, res) => {
     }
 
     const token = createSession(u.id);
+    req.user = u;
     res.json({
       success: true,
       token,
@@ -226,9 +230,11 @@ router.get('/oidc/start', async (req, res) => {
 router.get('/oidc/callback', async (req, res) => {
   const cfg = usableOidc(res);
   if (!cfg) return;
+  let ours = false;
   try {
     const flow = take(started, String(req.query.state || ''));
     if (!flow || flow.browser !== cookie(req, 'sso_flow')) throw new Error('this sign-in was not started by this browser, or took too long');
+    ours = true;
     const claims = await oidcFinish(req.originalUrl.slice(req.originalUrl.indexOf('?')), flow, cfg);
     const ticket = randomBytes(24).toString('base64url');
     keep(tickets, ticket, { userId: singleSignOnUser(getDb(), cfg, claims), until: Date.now() + 60_000 });
@@ -237,6 +243,9 @@ router.get('/oidc/callback', async (req, res) => {
     res.redirect(appPage(cfg, 'done'));
   } catch (err) {
     console.error(`Single sign-on failed: ${err.message}${err.cause?.message ? ` (${err.cause.message})` : ''}`);
+    // A refusal arrives by GET, which the middleware skips. Only sign-ins started here are
+    // recorded, so a stranger cannot fill the log.
+    if (ours) recordAudit({ action: 'GET /api/auth/oidc/callback refused', status: 403, reason: err.message });
     res.redirect(appPage(cfg, 'failed'));
   }
 });
@@ -246,6 +255,7 @@ router.post('/oidc/finish', (req, res) => {
   const user = waiting && getDb().prepare('SELECT id, username, role FROM users WHERE id=?').get(waiting.userId);
   if (!user) return res.status(401).json({ success: false, error: 'No single sign-on is waiting for this browser.' });
   res.clearCookie('sso_ticket', cookieOptions(oidcConfig()));
+  req.user = user;
   res.json({ success: true, token: createSession(user.id), user, via: 'oidc' });
 });
 

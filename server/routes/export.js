@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
+import { recordAudit } from '../audit.js';
 import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd, streamMssql } from '../drivers.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 import { decryptConnSecrets } from '../crypto.js';
@@ -57,6 +58,17 @@ router.get('/stream', async (req, res) => {
   if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
   const kind = resolveKind(conn.type);
   const target = database ? { ...conn, database } : conn;
+
+  // A read, so the audit middleware skips it, but data leaving is worth a line in the trail.
+  // On 'close', not 'finish': a cancelled download has still handed rows out. The query
+  // itself is left out because it can hold values.
+  let writer = null;
+  let cut = false;
+  res.on('close', () => recordAudit({
+    actor: req.user?.username,
+    action: `EXPORT ${fmt} from "${conn.name}"${table ? ` ${table}` : ''}: ${writer?.rows ?? 0} rows${cut || !writer || !res.writableFinished ? ', cut short' : ''}`,
+    status: res.statusCode,
+  }));
 
   // Validate the paging wrapper BEFORE any header goes out. Once the response
   // has started there is no way to send a clean error — the browser has already
@@ -122,7 +134,7 @@ router.get('/stream', async (req, res) => {
   // about consistency can check rather than assume.
   res.setHeader('X-Export-Snapshot', reader ? 'one-query' : snapshot ? 'repeatable-read' : 'none');
 
-  const writer = makeWriter(fmt, { fields: first.fields || [], table: table || 'exported', kind });
+  writer = makeWriter(fmt, { fields: first.fields || [], table: table || 'exported', kind });
 
   /** Write, and wait when the socket's buffer is full — otherwise memory grows. */
   const write = (text) => new Promise((resolve) => {
@@ -153,6 +165,7 @@ router.get('/stream', async (req, res) => {
         // The response is already open, so the error cannot be an HTTP status.
         // Writing it into the file is the only way to say the export is
         // incomplete rather than letting it end and look finished.
+        cut = true;
         await write(`\n-- EXPORT FAILED after ${writer.rows} rows: ${String(page?.error).replace(/\r?\n/g, ' ')}\n`);
         break;
       }
@@ -169,6 +182,7 @@ router.get('/stream', async (req, res) => {
       res.destroy();
     }
   } catch (err) {
+    cut = true;
     if (!res.writableEnded) {
       try { res.write(`\n-- EXPORT FAILED: ${err.message}\n`); } catch { /* socket gone */ }
       res.end();

@@ -11,6 +11,7 @@ import { checkSsl } from '../sslConfig.js';
 import { buildExport, parseImport, planImport, missingPaths, describePlan } from '../connectionPortability.js';
 import { ddlKind } from '../../src/utils/objectDdl.js';
 import { authEnabled, canAdmin } from '../auth.js';
+import { recordAudit } from '../audit.js';
 
 const router = Router();
 
@@ -204,6 +205,11 @@ router.post('/:id/duplicate', (req, res) => {
 router.get('/export', (req, res) => {
   try {
     const includeSecrets = String(req.query.secrets || '') === '1';
+    res.on('close', () => recordAudit({
+      actor: req.user?.username,
+      action: `EXPORT saved connections${includeSecrets ? ' with passwords' : ''}`,
+      status: res.statusCode,
+    }));
     // With sign-in on, decrypted passwords go to administrators only.
     if (includeSecrets && authEnabled() && !canAdmin(req.user?.role)) {
       return res.status(403).json({ success: false, error: 'Only an administrator can export saved passwords.' });
