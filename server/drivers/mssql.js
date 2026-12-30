@@ -115,14 +115,36 @@ function names(columns) {
 }
 const record = (columns, fields) => Object.fromEntries(columns.map((c, i) => [fields[i], c.value]));
 
+/**
+ * How to sign in. A user typed as DOMAIN\name is a Windows account (a SQL login cannot hold a
+ * backslash). 'entra' is Microsoft Entra ID: an application's id@tenant and its secret or, left
+ * empty, whoever the computer running this app is signed in to Azure as.
+ */
+export function signIn(conn) {
+  const userName = String(conn.username ?? '');
+  const password = conn.password ?? '';
+  if ((conn.auth_mode ?? conn.authMode) === 'entra') {
+    if (!userName && !password) return { type: 'azure-active-directory-default', options: {} };
+    const at = userName.lastIndexOf('@');
+    if (at < 1 || !password) throw new Error('For Microsoft Entra ID, leave both fields empty, or enter CLIENT_ID@TENANT_ID and the client secret.');
+    return { type: 'azure-active-directory-service-principal-secret', options: { clientId: userName.slice(0, at), tenantId: userName.slice(at + 1), clientSecret: password } };
+  }
+  const slash = userName.indexOf('\\');
+  if (slash > 0) return { type: 'ntlm', options: { domain: userName.slice(0, slash), userName: userName.slice(slash + 1), password } };
+  return { type: 'default', options: { userName: conn.username, password } };
+}
+
 /** A connection: { query(sql, params), stream(sql, size), cancel(), end(), on(event, fn) }. `options` are tedious's own. */
 export async function openMssql(conn, options = {}) {
   const { Connection, Request, TYPES } = load();
   const at = address(conn);
+  const authentication = signIn(conn);
+  // A token must not cross the network unprotected, and Azure refuses it anyway.
+  const protect = authentication.type.startsWith('azure-') && !options.encrypt && { encrypt: true, trustServerCertificate: false };
   const connection = new Connection({
     server: at.server,
-    authentication: { type: 'default', options: { userName: conn.username, password: conn.password ?? '' } },
-    options: { database: conn.database || undefined, requestTimeout: 0, maxRetriesOnTransientErrors: 0, ...options, ...at.options },
+    authentication,
+    options: { database: conn.database || undefined, requestTimeout: 0, maxRetriesOnTransientErrors: 0, ...options, ...protect, ...at.options },
   });
   // A connection the server drops while nothing runs would otherwise stop the whole app.
   connection.on('error', () => {});

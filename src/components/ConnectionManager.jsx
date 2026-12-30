@@ -34,6 +34,7 @@ const DATABASE_LABELS = { influxdb: 'Database or bucket', prometheus: 'Path pref
 const USER_LABELS = { influxdb: 'User or organisation', prometheus: 'User or tenant' };
 const PASSWORD_LABELS = { influxdb: 'Password or token', prometheus: 'Password or token', elasticsearch: 'Password or API key' };
 const SIGN_IN_HINTS = {
+  mssql: 'For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.',
   influxdb: 'InfluxDB 1: the user and password, if sign-in is on. InfluxDB 2: the organisation and an API token. InfluxDB 3: only a token.',
   prometheus: 'Leave these empty if the server has no sign-in. A password alone is sent as a token, a user alone names the tenant. Grafana Mimir and Cortex need the path prefix "prometheus".',
 };
@@ -504,6 +505,7 @@ export default function ConnectionManager() {
                 >
                   <option value="password">Password / SSH</option>
                   <option value="aws-iam">AWS IAM (RDS / Aurora token)</option>
+                  {formWire === 'mssql' && <option value="entra">Microsoft Entra ID</option>}
                 </select>
                 {form.authMode === 'aws-iam' && (
                   <div className={styles.sslFiles}>

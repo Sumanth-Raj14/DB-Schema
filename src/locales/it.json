@@ -4437,5 +4437,7 @@
  "Single sign-on is configured but will not work:": "L’accesso unico è configurato ma non funzionerà:",
  "Single sign-on (OpenID Connect)": "Accesso unico (OpenID Connect)",
  "Sign in → Sign in with single sign-on": "Accedi → Accedi con l’accesso unico",
- "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "Impostare REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET e OIDC_REDIRECT_URI, che termina con /api/auth/oidc/callback. OIDC_ALLOW_CLAIM e OIDC_ALLOW_VALUE limitano chi può accedere."
+ "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "Impostare REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET e OIDC_REDIRECT_URI, che termina con /api/auth/oidc/callback. OIDC_ALLOW_CLAIM e OIDC_ALLOW_VALUE limitano chi può accedere.",
+ "For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.": "Per un account Windows, immettere l’utente come DOMAIN\\user. Per Microsoft Entra ID, selezionarlo qui sotto e lasciare vuoti entrambi i campi per usare l’accesso Azure del computer che esegue questa app, oppure immettere CLIENT_ID@TENANT_ID e il segreto client.",
+ "Microsoft Entra ID": "Microsoft Entra ID"
 }

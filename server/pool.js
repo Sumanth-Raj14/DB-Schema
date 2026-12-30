@@ -22,7 +22,7 @@ const registry = new Map(); // key → { value, idleTimer }
  */
 export function poolKey(conn) {
   const rest = createHash('sha256').update(JSON.stringify([conn.password, conn.ssl, conn.ssl_mode, conn.ssl_reject_unauthorized,
-    conn.ssl_ca, conn.ssl_cert, conn.ssl_key, conn.ssl_key_password, conn.ssl_server_name, conn.keep_alive ?? conn.keepAlive, conn.driver_props ?? conn.driverProps])).digest('hex');
+    conn.ssl_ca, conn.ssl_cert, conn.ssl_key, conn.ssl_key_password, conn.ssl_server_name, conn.keep_alive ?? conn.keepAlive, conn.driver_props ?? conn.driverProps, conn.auth_mode ?? conn.authMode])).digest('hex');
   return [conn.type, conn.host, conn.port, conn.database, conn.username, rest].join('|');
 }
 
