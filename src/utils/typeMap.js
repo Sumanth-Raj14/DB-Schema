@@ -349,6 +349,13 @@ export function mapTable(table, toEngine, fromEngine) {
     const same = (table.columns || []).map((c) => ({ ...c, sourceType: c.type, type: c.type === 'rowversion' ? 'binary(8)' : c.isAutoIncrement ? `${c.type} IDENTITY(1,1)` : c.type }));
     return { table: { ...table, columns: same }, losses };
   }
+  // No type table for this target: every type goes over as the source spells it.
+  if (!TARGET[toEngine]) {
+    if (toEngine !== fromEngine) {
+      losses.push({ column: '*', from: fromEngine || '', to: toEngine, note: 'Column types are not converted for this target: each is written as the source names it. Check them before creating the table.', unknown: true });
+    }
+    return { table: { ...table, columns: (table.columns || []).map((c) => ({ ...c, sourceType: c.type })) }, losses };
+  }
   if (toEngine === 'questdb' && table.primaryKey?.length) {
     losses.push({ column: table.primaryKey.join(', '), from: 'PRIMARY KEY', to: '', note: 'QuestDB has no primary keys. A second copy of a row is kept, unless the key has the time column in it.', unknown: false });
   }

@@ -317,3 +317,14 @@ test('QuestDB: its own types are understood, and what it cannot keep is said', (
   assert.match(into.losses[0].note, /no primary keys/);
   assert.equal(coerceValue(true, 'questdb'), true);
 });
+
+test('copying into an engine with no type table says the types were not converted', () => {
+  const table = { columns: [{ name: 'a', type: 'character varying' }, { name: 'b', type: 'jsonb' }] };
+  for (const to of ['duckdb', 'snowflake', 'bigquery', 'databricks', 'odbc', 'jdbc']) {
+    const { table: same, losses } = mapTable(table, to, 'postgres');
+    assert.deepEqual(same.columns.map((c) => c.type), ['character varying', 'jsonb'], to);
+    assert.equal(losses.length, 1, to);
+    assert.match(losses[0].note, /not converted/);
+  }
+  assert.equal(mapTable(table, 'duckdb', 'duckdb').losses.length, 0, 'the same engine needs no conversion');
+});
