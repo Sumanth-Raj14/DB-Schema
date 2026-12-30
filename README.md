@@ -119,4 +119,4 @@ npm run electron       # desktop shell
 
 ## License
 
-MIT © Blackbox Factories
+MIT
