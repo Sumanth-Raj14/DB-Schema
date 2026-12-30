@@ -670,7 +670,7 @@ async function main() {
     await click('Remove 1');
     await sleep(800);
     const queue = await redis.lRange('queue', 0, -1);
-    check('redis-types', 'a list element was removed by position (LSET marker + LREM)', JSON.stringify(queue) === '["a","c"]', JSON.stringify(queue));
+    check('redis-types', 'a list element was removed by position', JSON.stringify(queue) === '["a","c"]', JSON.stringify(queue));
     const pos1 = await page.$eval('[aria-label="Value of 1"]', (e) => e.value);
     check('redis-types', 'after the delete, position 1 shows the value that is really there', pos1 === 'c', pos1);
 

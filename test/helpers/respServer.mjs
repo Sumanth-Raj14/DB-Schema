@@ -191,6 +191,16 @@ export function startRespServer(data = new Map(), opts = {}) {
         e.value[i] = args[3];
         return simple('OK');
       }
+      // Only the one script the workbench sends: change a list item while it still holds what was read.
+      case 'EVAL': {
+        if (!args[1].includes('LINDEX')) return err('unknown script');
+        const [key, i, old, next, mode] = args.slice(3);
+        const e = data.get(key);
+        if (!e || e.type !== 'list' || e.value[Number(i)] !== old) return num(0);
+        if (mode === 'remove') e.value.splice(Number(i), 1);
+        else e.value[Number(i)] = next;
+        return num(1);
+      }
       case 'LREM': {
         const e = data.get(args[1]);
         if (!e || e.type !== 'list') return num(0);
