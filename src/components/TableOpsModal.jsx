@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { X, AlertTriangle, Eraser, CopyPlus, PenLine, Trash2 } from 'lucide-react';
 import { api } from '../utils/api';
+import { backdrop } from '../utils/backdrop';
+import { confirmProduction } from '../utils/environment';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
 
@@ -42,11 +44,15 @@ export default function TableOpsModal({ request, connection, database, onClose, 
   const nameOk = !needsName || (newName.trim() && newName.trim() !== table);
   const ready = !busy && nameOk && (!meta.destructive || confirm === table) && !result?.success;
   const qualified = schema ? `${schema}.${table}` : table;
+  // While it runs the window stays, or a failure goes unnoticed.
+  const close = () => { if (!busy) onClose(); };
 
   const run = async () => {
     setBusy(true);
     setResult(null);
     try {
+      // No connection, no way to know it is not production: nothing runs.
+      if (!connection || !await confirmProduction(connection, `${op} the table ${qualified}`)) return;
       const r = await api.tableOp({
         connectionId: connection.id,
         database,
@@ -75,14 +81,14 @@ export default function TableOpsModal({ request, connection, database, onClose, 
 
   const Icon = meta.icon;
   return (
-    <div className={base.backdrop} onClick={onClose}>
+    <div className={base.backdrop} {...backdrop(close)}>
       <div className={base.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={meta.title}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Icon size={17} /> {meta.title}</h2>
             <p className={base.sub}><strong>{qualified}</strong> on <strong>{connection?.name}</strong>. {meta.blurb}</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button className={base.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>
@@ -139,7 +145,7 @@ export default function TableOpsModal({ request, connection, database, onClose, 
           <button className={meta.destructive ? base.btnDanger : extra.btnPrimary} disabled={!ready} onClick={run}>
             {busy ? 'Working…' : meta.verb}
           </button>
-          <button className={base.btnGhost} onClick={onClose}>{result?.success ? 'Close' : 'Cancel'}</button>
+          <button className={base.btnGhost} onClick={close} disabled={busy}>{result?.success ? 'Close' : 'Cancel'}</button>
         </div>
       </div>
     </div>

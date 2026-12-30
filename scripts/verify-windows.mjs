@@ -197,6 +197,11 @@ try {
     }
     report(tabs.length === 5 && counts.every(Boolean), `Server info on SQLite: ${tabs.map((t, i) => `${t} ${counts[i]}`).join(', ')}`);
 
+    // Selecting text in a window and letting go outside it is not a click outside it.
+    const at = await (await page.$(`${info} td`)).boundingBox();
+    await page.mouse.move(at.x + 4, at.y + 4); await page.mouse.down(); await page.mouse.move(4, 4, { steps: 4 }); await page.mouse.up(); await sleep(250);
+    report(!!(await page.$(info)), 'a drag that ends outside a window leaves it open');
+
     // The data grid with a real keyboard and mouse: each way out of it, and what each one keeps.
     await closeAll();
     await press('[data-tour="tab-database"]');

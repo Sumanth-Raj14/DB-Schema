@@ -79,13 +79,22 @@ function parseStream(raw) {
   });
 }
 
+// A list position changed only while it still holds what was read there. A script runs alone on the
+// server, so nothing can be pushed or popped between the look and the change. A delete marks the
+// item and removes the mark: removing by value would take the first of two equal items.
+const LIST_ITEM_IF_SAME = `if redis.call('LINDEX', KEYS[1], ARGV[1]) ~= ARGV[2] then return 0 end
+redis.call('LSET', KEYS[1], ARGV[1], ARGV[3])
+if ARGV[4] == 'remove' then redis.call('LREM', KEYS[1], 1, ARGV[3]) end
+return 1`;
+
 /**
  * The commands to apply one edit, per type.
  *
  * `edit` shape depends on the type:
  *   string  { value }
  *   hash    { field, value }  or { field, remove:true }
- *   list    { index, value }  or { push:'left'|'right', value }
+ *   list    { index, value }  or { push:'left'|'right', value }; with `old`, the value
+ *           read at `index`, the one command answers 0 and changes nothing if it has moved
  *   set     { member, remove?:true }
  *   zset    { member, score } or { member, remove:true }
  *
@@ -106,11 +115,13 @@ export function editCommands(type, key, edit) {
       // Editing in place: a list element's identity is its position, so LSET.
       // There is no "delete element i"; the Redis idiom is a sentinel + LREM,
       // which is surprising, so it is spelled out rather than hidden.
-      if (edit.remove) {
-        const marker = `__DELETED__${Date.now()}`;   // ponytail: caller passes a fixed marker in tests
-        return [['LSET', key, idx(edit.index), edit.marker || marker], ['LREM', key, '1', edit.marker || marker]];
+      const marker = edit.marker || `__DELETED__${Date.now()}`;   // ponytail: caller passes a fixed marker in tests
+      const next = edit.remove ? marker : str(edit.value);
+      if (edit.old !== undefined) {
+        return [['EVAL', LIST_ITEM_IF_SAME, '1', key, idx(edit.index), str(edit.old), next, edit.remove ? 'remove' : 'set']];
       }
-      return [['LSET', key, idx(edit.index), str(edit.value)]];
+      const set = ['LSET', key, idx(edit.index), next];
+      return edit.remove ? [set, ['LREM', key, '1', marker]] : [set];
     }
     case 'set':
       if (edit.remove) return [['SREM', key, str(edit.member)]];

@@ -73,16 +73,16 @@ export const GENERATORS = {
   list: { label: 'Pick from list', params: [{ key: 'items', kind: 'text', label: 'a, b, c', def: '', wide: true }], fn: (i, p) => { const arr = String(p.items || '').split(',').map((s) => s.trim()).filter(Boolean); return arr.length ? pick(arr) : null; } },
   constant: { label: 'Constant', params: [{ key: 'value', kind: 'text', label: 'value', def: '', wide: true }], fn: (i, p) => (p.value === undefined ? '' : p.value) },
   // A value shaped like a regex — a SKU, an order reference, a postcode. The
-  // pattern is compiled ONCE per generation (see genCell) rather than on every
-  // cell, and a bad pattern is caught before the run rather than throwing
-  // thousands of times mid-insert.
+  // compiled form is kept on the params, so a 100k-row run parses the text once,
+  // and with the text it came from: an edited params object is a copy, cache and
+  // all. A pattern that cannot be used throws, for the caller to show.
   pattern: {
     label: 'Pattern (regex)',
     params: [{ key: 'regex', kind: 'text', label: 'e.g. [A-Z]{3}-[0-9]{4}', def: '', wide: true }],
     fn: (i, p) => {
-      // Fallback path if a per-run compile was not set up; the modal's genCell
-      // installs `p.__compiled` so this is not hit in the hot loop.
-      try { return compilePattern(String(p.regex || '')).generate(); } catch { return null; }
+      const src = String(p.regex || '');
+      if (p.__compiled?.src !== src) p.__compiled = { src, ...compilePattern(src) };
+      return p.__compiled.generate();
     },
   },
   null: { label: 'Null', fn: () => null },
@@ -150,15 +150,5 @@ export function genCell(col, i, cfg) {
   }
   if (genId === 'null') return null;
   const g = GENERATORS[genId];
-  // A regex pattern is compiled once and cached on the params object, so a
-  // 100k-row run parses the pattern once rather than 100k times.
-  if (genId === 'pattern') {
-    const p = params || {};
-    if (!p.__compiled) {
-      try { p.__compiled = compilePattern(String(p.regex || '')); }
-      catch { p.__compiled = { generate: () => null }; }
-    }
-    return p.__compiled.generate();
-  }
   return g && g.fn ? g.fn(i, params || {}, col) : null;
 }

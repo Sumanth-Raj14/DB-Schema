@@ -7,6 +7,7 @@ import {
 } from '../utils/snippets';
 import styles from './SnippetPicker.module.css';
 import { loadPrefs, setPref } from '../utils/appPrefs';
+import { backdrop } from '../utils/backdrop';
 
 /**
  * SnippetPicker — pick a live template, fill it in, insert it.
@@ -89,7 +90,7 @@ export default function SnippetPicker({ onClose, onInsert, toast, engine = null 
   };
 
   return (
-    <div className={styles.backdrop} onClick={onClose}>
+    <div className={styles.backdrop} {...backdrop(onClose)}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Snippets">
         <div className={styles.head}>
           <h2 className={styles.title}><Code2 size={16} /> Snippets</h2>

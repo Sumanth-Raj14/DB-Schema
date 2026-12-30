@@ -3,6 +3,7 @@ import {
   X, RefreshCw, Loader2, ShieldCheck, UserPlus, KeyRound, Trash2, Lock, AlertTriangle, Check,
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { backdrop } from '../utils/backdrop';
 import styles from './DbRolesModal.module.css';
 
 /**
@@ -143,11 +144,13 @@ export default function DbRolesModal({ open, onClose, connection, toast }) {
   const canExecute = !!pending && !busy && (!dropNeedsConfirm || confirmName === pending.name);
 
   if (!open) return null;
+  // While a statement runs the window stays, or a failure goes unnoticed.
+  const close = () => { if (!busy) onClose(); };
 
   const unsupported = !state.loading && !state.roles.length && /no user or role system/i.test(state.error || '');
 
   return (
-    <div className={styles.backdrop} onClick={onClose}>
+    <div className={styles.backdrop} {...backdrop(close)}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database users and privileges">
         <div className={styles.head}>
           <div>
@@ -162,7 +165,7 @@ export default function DbRolesModal({ open, onClose, connection, toast }) {
             <button className={styles.iconBtn} onClick={load} title="Reload" aria-label="Reload">
               {state.loading ? <Loader2 size={16} className={styles.spin} /> : <RefreshCw size={16} />}
             </button>
-            <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+            <button className={styles.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
           </div>
         </div>
 

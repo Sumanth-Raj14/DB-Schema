@@ -4,6 +4,8 @@ import { api } from '../utils/api';
 import { buildSqlDump, dumpMessage } from '../utils/sqlDumpExport';
 import { downloadBlob } from '../utils/exportUtils';
 import { askConfirm } from '../utils/dialogs';
+import { backdrop } from '../utils/backdrop';
+import { confirmProduction } from '../utils/environment';
 import { splitScript } from '../utils/splitScript';
 import { CATALOG_BY_TYPE } from '../utils/engines';
 import styles from './RestoreModal.module.css';
@@ -96,6 +98,8 @@ export default function RestoreModal({ open, onClose, connection, database, getM
     setBusy(true);
     setResult(null);
     try {
+      // No connection, no way to know it is not production: nothing runs.
+      if (!connection || !await confirmProduction(connection, `restore ${stats.count} statements into ${database || connection.database || connection.name}`)) return;
       const r = await api.restoreDump({
         connectionId: connection.id, sql, dumpId, database, confirm, continueOnError,
       });
@@ -112,16 +116,19 @@ export default function RestoreModal({ open, onClose, connection, database, getM
       toast?.(e.message, 'error');
     } finally {
       setBusy(false);
+      setConfirm('');   // one typed name, one run
     }
   };
 
   if (!open) return null;
+  // While it runs the window stays, or a failure goes unnoticed.
+  const close = () => { if (!busy) onClose(); };
 
   const target = database || connection?.database || connection?.name;
   const ready = !!sql && !!stats?.count && confirm === connection?.name && !busy;
 
   return (
-    <div className={styles.backdrop} onClick={onClose}>
+    <div className={styles.backdrop} {...backdrop(close)}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Restore a dump">
         <div className={styles.head}>
           <div>
@@ -132,7 +139,7 @@ export default function RestoreModal({ open, onClose, connection, database, getM
               unless the dump drops them itself.
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button className={styles.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={styles.body}>
@@ -229,7 +236,7 @@ export default function RestoreModal({ open, onClose, connection, database, getM
           <button className={styles.btnDanger} disabled={!ready} onClick={run}>
             {busy ? 'Restoring…' : 'Restore'}
           </button>
-          <button className={styles.btnGhost} onClick={onClose}>Cancel</button>
+          <button className={styles.btnGhost} onClick={close} disabled={busy}>Cancel</button>
         </div>
       </div>
     </div>

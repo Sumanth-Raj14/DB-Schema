@@ -33,7 +33,9 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
       if (!r.success) {
         setError(r.code === 'READ_ONLY'
           ? 'The server is read-only. Restart it with ALLOW_DB_WRITES=1 to edit keys.'
-          : r.error || 'The Redis command failed.');
+          : r.code === 'CHANGED'
+            ? 'The list changed since it was read, so nothing was changed. These are its items now.'
+            : r.error || 'The Redis command failed.');
       }
       return r;
     } catch (e) {
@@ -54,13 +56,12 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
     if (r.success) setCurrent(r);
   };
 
-  const edit = async (e) => {
+  // `old` is what a list position held when it was read; the server changes it only if it still does.
+  const edit = async (e, old) => {
     if (!current) return;
-    const r = await call({ op: 'edit', key: current.key, edit: e });
-    if (r.success) {
-      setCurrent((c) => ({ ...c, value: r.value, type: r.type }));
-      toast?.(`${current.key} updated`, 'success');
-    }
+    const r = await call({ op: 'edit', key: current.key, edit: e, ...(old === undefined ? {} : { old }) });
+    if (r.success || r.code === 'CHANGED') setCurrent((c) => ({ ...c, value: r.value, type: r.type }));
+    if (r.success) toast?.(`${current.key} updated`, 'success');
   };
 
   const setTtl = async (seconds) => {
@@ -227,7 +228,7 @@ function ValueEditor({ type, value, onEdit, busy }) {
 
   const rows = {
     hash: (value || []).map((e) => ({ k: e.field, v: e.value, edit: (v) => ({ field: e.field, value: v }), remove: { field: e.field, remove: true } })),
-    list: (value || []).map((v, i) => ({ k: String(i), v, edit: (nv) => ({ index: i, value: nv }), remove: { index: i, remove: true } })),
+    list: (value || []).map((v, i) => ({ k: String(i), v, old: v, edit: (nv) => ({ index: i, value: nv }), remove: { index: i, remove: true } })),
     set: (value || []).map((m) => ({ k: m, v: null, remove: { member: m, remove: true } })),
     zset: (value || []).map((e) => ({ k: e.member, v: String(e.score), edit: (s) => ({ member: e.member, score: s }), remove: { member: e.member, remove: true } })),
   }[type] || [];
@@ -273,10 +274,10 @@ function EditableRow({ row, withValue, onEdit, busy }) {
       {withValue && (
         <td>
           <input value={v} onChange={(e) => setV(e.target.value)} aria-label={`Value of ${row.k}`} />
-          {changed && <button className={base.btnGhost} disabled={busy} onClick={() => onEdit(row.edit(v))}>Save</button>}
+          {changed && <button className={base.btnGhost} disabled={busy} onClick={() => onEdit(row.edit(v), row.old)}>Save</button>}
         </td>
       )}
-      <td><button className={base.btnGhost} disabled={busy} onClick={() => onEdit(row.remove)} aria-label={`Remove ${row.k}`}><Trash2 size={12} /></button></td>
+      <td><button className={base.btnGhost} disabled={busy} onClick={() => onEdit(row.remove, row.old)} aria-label={`Remove ${row.k}`}><Trash2 size={12} /></button></td>
     </tr>
   );
 }

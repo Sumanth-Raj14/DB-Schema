@@ -2,10 +2,14 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { X, Loader2, Wand2, Eye, Play, TriangleAlert } from 'lucide-react';
 import { api } from '../utils/api';
 import { GENERATORS, GEN_ORDER, defaultParams, defaultGen, genCell, num } from '../utils/mockGen';
+import { confirmProduction } from '../utils/environment';
 import styles from './MockDataModal.module.css';
 
 const MAX_ROWS = 100000;
 const PREVIEW_ROWS = 5;
+const BATCH_ROWS = 1000;
+// JSON characters per request. A character is at most 3 bytes on the wire, so this stays under 10 MB.
+const BATCH_CHARS = 2_000_000;
 
 
 /** Render a generated value for the preview grid. */
@@ -46,7 +50,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
 
   // Esc closes.
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose?.(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !busy) onClose?.(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, busy]);
@@ -60,48 +64,63 @@ export default function MockDataModal({ table, columns, connectionId, database, 
 
   const clamped = Math.max(1, Math.min(MAX_ROWS, num(count, 1)));
 
-  // Build `rows` for the payload. ponytail: synchronous generation, fine to ~100k
-  // rows; move to a chunked/worker loop if row cap ever grows past that.
-  const buildRows = useCallback((n) => {
-    const rows = new Array(n);
-    for (let i = 0; i < n; i++) {
-      rows[i] = activeCols.map((c) => genCell(c, i, cfg[c.name] || { gen: 'auto', params: {} }));
-    }
-    return rows;
-  }, [activeCols, cfg]);
+  // One generated row. A generator that cannot work (a bad pattern) says for which column.
+  const buildRow = useCallback((i) => activeCols.map((c) => {
+    try { return genCell(c, i, cfg[c.name] || { gen: 'auto', params: {} }); }
+    catch (e) { throw new Error(`${c.name}: ${e.message}`); }
+  }), [activeCols, cfg]);
 
   // Preview — first few rows, recomputed on config/count change.
-  const preview = useMemo(() => buildRows(Math.min(PREVIEW_ROWS, clamped)), [buildRows, clamped]);
+  const preview = useMemo(() => {
+    try { return { rows: Array.from({ length: Math.min(PREVIEW_ROWS, clamped) }, (_, i) => buildRow(i)) }; }
+    catch (e) { return { rows: [], error: e.message }; }
+  }, [buildRow, clamped]);
 
   async function run() {
     if (!activeCols.length) { toast?.('All columns skipped — nothing to insert', 'warn'); return; }
     if (connectionId == null) { toast?.('No connection', 'error'); return; }
+    // Busy from here, so that a second click cannot start a second run.
     setBusy(true);
     setResult(null);
+    let inserted = 0;
+    const errs = [];
+    const setProblem = (why) => {   // a name the translator knows, so the texts given to it are translated
+      const msg = inserted ? `${why} — ${inserted} of ${clamped} rows had already been inserted.` : why;
+      toast?.(msg, 'error');
+      setResult({ kind: 'error', msg, errors: errs });
+    };
     try {
-      const payload = {
-        database,
-        schema: table?.schema,
-        table: table?.name,
-        columns: activeCols.map((c) => c.name),
-        rows: buildRows(clamped),
-      };
-      const res = await api.bulkInsert(connectionId, payload);
-      const errs = Array.isArray(res?.errors) ? res.errors : [];
-      if (res && res.success) {
-        const inserted = res.inserted ?? clamped;
-        toast?.(`Inserted ${inserted}`, errs.length ? 'warn' : 'success');
-        setResult(errs.length
-          ? { kind: 'warn', msg: `Inserted ${inserted} with ${errs.length} error${errs.length === 1 ? '' : 's'}.`, errors: errs }
-          : { kind: 'success', msg: `Inserted ${inserted} row${inserted === 1 ? '' : 's'} into ${table?.name}.` });
-      } else {
-        const msg = res?.error || 'Bulk insert failed';
-        toast?.(msg, 'error');
-        setResult({ kind: 'error', msg, errors: errs });
+      // The table window hands over only an id. The connection is read now, and nothing is
+      // inserted when it cannot be: an unknown connection may be the production one.
+      const conn = (await api.getConnections()).connections?.find((c) => String(c.id) === String(connectionId));
+      if (!conn) { setProblem('This connection could not be checked, so nothing was inserted.'); return; }
+      if (!await confirmProduction(conn, `insert ${clamped} generated rows into ${table?.name}`)) return;
+
+      // In batches: one request has a size limit (10 MB), and building 100k rows at once freezes the window.
+      for (let from = 0; from < clamped;) {
+        const rows = [];
+        for (let size = 0; from < clamped && rows.length < BATCH_ROWS && size < BATCH_CHARS; from++) {
+          const row = buildRow(from);
+          rows.push(row);
+          size += JSON.stringify(row).length;
+        }
+        const res = await api.bulkInsert(connectionId, {
+          database,
+          schema: table?.schema,
+          table: table?.name,
+          columns: activeCols.map((c) => c.name),
+          rows,
+        });
+        errs.push(...(Array.isArray(res?.errors) ? res.errors : []));
+        inserted += res?.inserted ?? (res?.success ? rows.length : 0);
+        if (!res?.success) { setProblem(res?.error || 'Bulk insert failed'); return; }
       }
+      toast?.(`Inserted ${inserted}`, errs.length ? 'warn' : 'success');
+      setResult(errs.length
+        ? { kind: 'warn', msg: `Inserted ${inserted} with ${errs.length} error${errs.length === 1 ? '' : 's'}.`, errors: errs }
+        : { kind: 'success', msg: `Inserted ${inserted} row${inserted === 1 ? '' : 's'} into ${table?.name}.` });
     } catch (e) {
-      toast?.(e.message, 'error');
-      setResult({ kind: 'error', msg: e.message });
+      setProblem(e.message);
     } finally {
       setBusy(false);
     }
@@ -207,8 +226,14 @@ export default function MockDataModal({ table, columns, connectionId, database, 
 
           {/* Preview */}
           <div className={styles.sectionLabel} style={{ padding: '10px 14px 0', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Eye size={12} /> Preview <span className={styles.previewHint}>first {preview.length} of {clamped.toLocaleString()}</span>
+            <Eye size={12} /> Preview <span className={styles.previewHint}>first {preview.rows.length} of {clamped.toLocaleString()}</span>
           </div>
+          {preview.error && (
+            <div role="alert" className={`${styles.resultBar} ${styles.resErr}`}>
+              <TriangleAlert size={13} className={styles.resIcon} />
+              <div>{preview.error}</div>
+            </div>
+          )}
           <div className={styles.previewWrap}>
             {activeCols.length === 0 ? (
               <div className={styles.previewEmpty}>All columns skipped — the DB will fill defaults / auto-increment.</div>
@@ -218,7 +243,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
                   <tr>{activeCols.map((c) => <th key={c.name}>{c.name}</th>)}</tr>
                 </thead>
                 <tbody>
-                  {preview.map((row, ri) => (
+                  {preview.rows.map((row, ri) => (
                     <tr key={ri}>{row.map((v, ci) => <td key={ci}>{previewCell(v)}</td>)}</tr>
                   ))}
                 </tbody>
@@ -250,7 +275,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
           </span>
           <div className={styles.spacer} />
           <button className="btn" onClick={() => !busy && onClose?.()} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" onClick={run} disabled={busy || activeCols.length === 0}>
+          <button className="btn btn-primary" onClick={run} disabled={busy || activeCols.length === 0 || !!preview.error}>
             {busy ? <Loader2 size={13} className={styles.spin} /> : <Play size={13} />}
             {busy ? 'Inserting…' : 'Generate & insert'}
           </button>

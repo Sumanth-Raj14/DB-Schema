@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
+import { Buffer } from 'node:buffer'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import CellViewer from '../../src/components/CellViewer.jsx'
 import { api } from '../../src/utils/api.js'

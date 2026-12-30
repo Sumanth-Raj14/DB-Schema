@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import { planSeed, totalRows } from '../utils/seedPlan';
 import { genCell } from '../utils/mockGen';
 import { quoteId, qualify, literal } from '../utils/rowSql';
+import { confirmProduction } from '../utils/environment';
 import { ddlKind } from '../utils/objectDdl';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
@@ -84,6 +85,8 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
     setSummary(null);
     const warnings = [];
     try {
+      // No connection, no way to know it is not production: nothing runs.
+      if (!connection || !await confirmProduction(connection, `insert test data into ${chosen.length} tables`)) return;
       // 1. Offsets past existing rows, for every single integer key.
       const offsets = new Map();
       for (const t of chosen) {

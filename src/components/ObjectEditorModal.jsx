@@ -3,6 +3,7 @@ import {
   X, Eye, FunctionSquare, Zap, Hash, Plus, Trash2, Play, Loader2, AlertTriangle, RefreshCw,
 } from 'lucide-react';
 import { api } from '../utils/api';
+import { backdrop } from '../utils/backdrop';
 import {
   replaceSql, dropSql, wrapView, supportedTypes, replaceMode, sourceSql, createSequenceSql,
   ddlKind, objectsFromSchema, pickSource,
@@ -130,7 +131,8 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
       for (const sql of plan.statements) {
         // Sequential on purpose: the DROP must complete before the CREATE, and
         // a failure must stop everything after it.
-        const r = await exec(sql, true);
+        // A request that never answers is a failed statement too, not a silent one.
+        const r = await exec(sql, true).catch((e) => ({ success: false, error: e.message }));
         out.push({ sql, ok: !!r.success, error: r.error || null });
         if (!r.success) break;
       }
@@ -169,10 +171,12 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
   const dropReady = !plan?.isDrop || confirmDrop === selected?.name;
 
   if (!open) return null;
+  // While the statements run the window stays, or a failure goes unnoticed.
+  const close = () => { if (!running) onClose(); };
 
   if (!types.length) {
     return (
-      <div className={styles.backdrop} onClick={onClose}>
+      <div className={styles.backdrop} {...backdrop(onClose)}>
         <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
           <div className={styles.head}>
             <h2 className={styles.title}>Objects</h2>
@@ -187,7 +191,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
   }
 
   return (
-    <div className={styles.backdrop} onClick={onClose}>
+    <div className={styles.backdrop} {...backdrop(close)}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database objects">
         <div className={styles.head}>
           <div>
@@ -197,7 +201,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
               Every change is shown as SQL before it runs.
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button className={styles.iconBtn} onClick={close} disabled={running} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={styles.body}>

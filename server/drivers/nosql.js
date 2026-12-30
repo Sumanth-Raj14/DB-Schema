@@ -277,11 +277,26 @@ export async function redisTypeOp(conn, body = {}, readOnly = true) {
         case 'edit': {
           if (!key) throw new Error('A key is required.');
           let type = String(await send(['TYPE', key]));
+          // A list position means nothing on its own, as items move: the change says what was
+          // there (body.old) and is made only if it still is.
+          const byPosition = body.edit?.index !== undefined;
+          if (byPosition && typeof body.old !== 'string') throw new Error('Reload the key: a list item is changed only together with the value it had.');
+          const changed = async () => {
+            const now = String(await send(['TYPE', key]));
+            const kept = now === 'none' ? 'list' : now;
+            return {
+              success: false, code: 'CHANGED', error: 'The list changed since it was read, so nothing was changed.',
+              key, type: kept, value: now === 'none' ? [] : t.parseValue(now, await send(t.readCommand(now, key))),
+            };
+          };
+          if (byPosition && type !== 'list') return changed();
           if (type === 'none') type = body.type;           // a brand-new key
           if (!type || type === 'none') throw new Error('New keys need a type.');
           // Sequential, not Promise.all: a list delete is LSET-marker then LREM,
           // and running them concurrently can remove before the marker is set.
-          for (const cmd of t.editCommands(type, key, body.edit || {})) await send(cmd);
+          for (const cmd of t.editCommands(type, key, { ...body.edit, old: byPosition ? body.old : undefined })) {
+            if (await send(cmd) === 0 && byPosition) return changed();
+          }
           return { success: true, key, type, value: t.parseValue(type, await send(t.readCommand(type, key))) };
         }
         case 'ttl': {

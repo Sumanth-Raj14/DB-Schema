@@ -42,6 +42,7 @@ import styles from './SqlEditor.module.css';
 import { useKeymap } from '../hooks/useKeymap';
 import { chordFor, toCodeMirrorKey } from '../utils/keymap';
 import { askText, askConfirm } from '../utils/dialogs';
+import { confirmProduction } from '../utils/environment';
 import {
   Play, Zap, Copy, Trash2, Download, FileJson, FileText, Database, RefreshCw, Code2,
   ChevronRight, ChevronDown, Loader, AlertTriangle, Clock, Search,
@@ -222,18 +223,22 @@ function blankTab(id, text = '') {
   };
 }
 
-// Restore this connection's tab documents (text only — results never persist).
+// Said once per page load: the editor is mounted again on every visit to its tab.
+let toldTabsNotSaved = false;
+
+// Restore this connection's tab documents (the text, and which saved script it is —
+// results never persist). A tab that is no saved script is stored as plain text.
 function loadTabs(connId) {
-  let texts = [];
+  let docs = [];
   try {
     const raw = connId == null ? null : localStorage.getItem(TABS_KEY + connId);
     const arr = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(arr)) texts = arr.filter((s) => typeof s === 'string').slice(0, MAX_TABS);
+    if (Array.isArray(arr)) docs = arr.map((d) => (typeof d === 'string' ? { sql: d } : d)).filter((d) => typeof d?.sql === 'string').slice(0, MAX_TABS);
   } catch {
-    texts = [];
+    docs = [];
   }
-  if (!texts.length) texts = [''];
-  const tabs = texts.map((s, i) => blankTab(i + 1, s));
+  if (!docs.length) docs = [{ sql: '' }];
+  const tabs = docs.map((d, i) => ({ ...blankTab(i + 1, d.sql), scriptId: d.scriptId ?? null, name: d.name ?? null }));
   return { tabs, activeId: tabs[0].id, nextId: tabs.length + 1 };
 }
 
@@ -377,11 +382,18 @@ export default function SqlEditor() {
      sqlBlob is a string, so this only fires when the text actually changed.
      ponytail: writes on every edit — debounce only if huge scripts make
      typing janky (a timer here would drop the last keystrokes on unmount). */
-  const sqlBlob = useMemo(() => JSON.stringify(tabs.map((t) => t.sql)), [tabs]);
+  const sqlBlob = useMemo(
+    () => JSON.stringify(tabs.map((t) => (t.scriptId ? { sql: t.sql, scriptId: t.scriptId, name: t.name } : t.sql))),
+    [tabs],
+  );
   useEffect(() => {
     if (connId == null) return;
-    try { localStorage.setItem(TABS_KEY + connId, sqlBlob); } catch { /* quota — session only */ }
-  }, [connId, sqlBlob]);
+    try { localStorage.setItem(TABS_KEY + connId, sqlBlob); } catch {
+      if (toldTabsNotSaved) return;
+      toldTabsNotSaved = true;
+      toast?.('Editor tabs are not being saved: browser storage is full or blocked', 'error');
+    }
+  }, [connId, sqlBlob, toast]);
 
   /* ── load the server-side database list (non-sqlite) ── */
   useEffect(() => {
@@ -570,6 +582,9 @@ export default function SqlEditor() {
   );
   const [cellEdit, setCellEdit] = useState(null);   // { rowIndex, col, value }
   const [savingCell, setSavingCell] = useState(false);
+  // For a production connection: the table whose name was already given, and whether it is being asked.
+  const editsOk = useRef(null);
+  const askingEdit = useRef(false);
   const paramsKey = params.map((p) => p.name).join(',');
   useEffect(() => {
     setParamValues((prev) => reconcile(findParams(active.sql), prev));
@@ -945,6 +960,16 @@ export default function SqlEditor() {
     const value = coerceValue(raw);
     if (String(row[col] ?? '') === String(value ?? '')) { setCellEdit(null); return; }
 
+    // The question takes the focus from the cell, which would save a second time.
+    if (askingEdit.current) return;
+    const key = `${activeConnection.id}.${dbArg}.${editability.schema}.${editability.table}`;
+    if (editsOk.current !== key) {
+      askingEdit.current = true;
+      const ok = await confirmProduction(activeConnection, `edit rows in ${editability.table}`);
+      askingEdit.current = false;
+      if (!ok) { setCellEdit(null); return; }
+      editsOk.current = key;
+    }
     setSavingCell(true);
     try {
       const r = await api.updateRow(activeConnection.id, {
@@ -994,11 +1019,13 @@ export default function SqlEditor() {
     view.focus();
   }, []);
 
-  // Replace the active tab's document. `clean` marks the text as saved/loaded
-  // (no dirty dot) — used by script/history loads and Clear.
+  // Replace the active tab's document. `clean` marks the text as loaded from
+  // somewhere else (script, history, file, table peek): no dirty dot, and the tab
+  // is no longer the saved script it was — only `meta` can say which it is now,
+  // or Save would write this text over that script.
   const setEditor = useCallback((text, clean, meta) => {
     setDoc(text);
-    updateTab(activeId, { ...(clean ? { sql: text, baseSql: text } : { sql: text }), ...(meta || {}) });
+    updateTab(activeId, { ...(clean ? { sql: text, baseSql: text, scriptId: null, name: null } : { sql: text }), ...(meta || {}) });
   }, [setDoc, updateTab, activeId]);
 
   /* ── editor commands (src/utils/editorCommands.js does the deciding) ── */
@@ -1399,18 +1426,34 @@ Run against "${activeConnection.name}" anyway?`,
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
-  const saveCurrentScript = async () => {
+  // A tab that came from a saved script is saved back into it (the server keeps the
+  // old text as a version); `asCopy` asks for a name and leaves that script alone.
+  const saveCurrentScript = async (asCopy) => {
     const sqlNow = readDoc();
     if (!sqlNow.trim()) { toast('Nothing to save — editor is empty', 'error'); return; }
-    const name = await askText({ title: 'Save script as', placeholder: 'e.g. Monthly revenue', confirmLabel: 'Save' });
-    if (!name || !name.trim()) return;
-    const r = await api.saveScript({ name: name.trim(), sql: sqlNow, connectionId: activeConnection?.id });
-    if (r.success) {
+    const done = (r, patch) => {
+      if (!r.success) { toast(r.error || 'Save failed', 'error'); return; }
       toast('Script saved', 'success');
       setScriptsOpen(false);
-      updateTab(activeId, { baseSql: sqlNow, scriptId: r.id ?? null, name: name.trim() });
+      updateTab(activeId, { baseSql: sqlNow, ...patch });
       loadScripts();
-    } else toast(r.error || 'Save failed', 'error');
+    };
+    try {
+      if (!asCopy && active.scriptId) {
+        // Looked up now, and by name too: it may have been deleted, or the number may be
+        // another server's (tabs travel with a workspace). Then it is not this tab's to change.
+        const list = await api.listScripts(activeConnection?.id);
+        if (!list.success) { done(list); return; }
+        if (list.scripts.some((s) => s.id === active.scriptId && s.name === active.name)) {
+          done(await api.updateScript(active.scriptId, { sql: sqlNow }));
+          return;
+        }
+      }
+      const name = await askText({ title: 'Save script as', placeholder: 'e.g. Monthly revenue', confirmLabel: 'Save' });
+      if (!name || !name.trim()) return;
+      const r = await api.saveScript({ name: name.trim(), sql: sqlNow, connectionId: activeConnection?.id });
+      done(r, { scriptId: r.id ?? null, name: name.trim() });
+    } catch (e) { toast(e.message, 'error'); }
   };
 
   const loadScript = (s) => {
@@ -1442,6 +1485,7 @@ Run against "${activeConnection.name}" anyway?`,
     updateTab(activeId, {
       sql: '', baseSql: '', result: null, explainResult: null,
       error: null, cancelNote: null, stmtResults: null, outputTab: 'results',
+      scriptId: null, name: null,
     });
   };
 
@@ -1976,9 +2020,14 @@ ${memoryNote}`)) return;
               </button>
               {scriptsOpen && (
                 <div className={styles.scriptsMenu}>
-                  <button type="button" className={styles.scriptSave} onClick={saveCurrentScript}>
-                    <Save size={13} /> Save to the app database…
+                  <button type="button" className={styles.scriptSave} onClick={() => saveCurrentScript()}>
+                    <Save size={13} /> {active.scriptId ? `Save changes to “${active.name}”` : 'Save to the app database…'}
                   </button>
+                  {active.scriptId && (
+                    <button type="button" className={styles.scriptSave} onClick={() => saveCurrentScript(true)}>
+                      <Copy size={13} /> Save as a new script…
+                    </button>
+                  )}
                   <label className={styles.scriptSave} title="Open a .sql file from disk">
                     <FolderOpen size={13} /> Open a .sql file…
                     <input type="file" accept=".sql,text/plain" style={{ display: 'none' }}
@@ -2429,7 +2478,8 @@ Double-click to edit`
           </div>
         )}
 
-        {verHistory && (
+        {/* Only in the tab that holds that script: restored elsewhere and saved, it would overwrite another. */}
+        {verHistory && verHistory.scriptId === active.scriptId && (
           <div className={styles.refactor}>
             <div className={styles.refactorHead}>
               <strong>Local history</strong>

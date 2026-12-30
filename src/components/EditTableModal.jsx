@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { X, Plus, Trash2, Copy, KeyRound, Play, Loader2, Link2 } from 'lucide-react';
 import { diffTableToDDL, dropForeignKeyDDL, createTableDDL, createIndexDDL } from '../utils/ddlGenerate';
 import { applyMigration } from '../utils/applyMigration';
+import { backdrop } from '../utils/backdrop';
 import styles from './EditTableModal.module.css';
 
 /**
@@ -23,7 +24,8 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
   const [indexes, setIndexes] = useState([]); // [{ name, columns:[colName], unique }]
 
   const before = useMemo(
-    () => ({ name: table.name, columns: table.columns.map((c) => ({ ...c, nullable: c.nullable !== false })) }),
+    // With the schema: a bare name alters whichever table of that name the server finds first.
+    () => ({ schema: table.schema, name: table.name, columns: table.columns.map((c) => ({ ...c, nullable: c.nullable !== false })) }),
     [table]
   );
   const ddl = useMemo(() => {
@@ -39,13 +41,13 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
     } else {
       stmts.push(...diffTableToDDL(before, { name, columns }, dialect));
       (table.foreignKeys || []).forEach((fk) => {
-        if (droppedFks.has(fk.name)) stmts.push(dropForeignKeyDDL({ fromTable: name, name: fk.name }, dialect));
+        if (droppedFks.has(fk.name)) stmts.push(dropForeignKeyDDL({ fromSchema: before.schema, fromTable: name, name: fk.name }, dialect));
       });
     }
     // Index definitions apply in both modes (skipped when they have no columns).
     if (name.trim()) {
       indexes.forEach((ix) => {
-        const s = createIndexDDL(name, { name: ix.name, columns: ix.columns, unique: ix.unique }, dialect);
+        const s = createIndexDDL(name, { name: ix.name, columns: ix.columns, unique: ix.unique }, dialect, create ? '' : before.schema);
         if (s) stmts.push(s);
       });
     }
@@ -71,18 +73,25 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
   const doApply = async () => {
     if (!confirmApply) { setConfirmApply(true); return; }
     setApplying(true);
-    const res = await applyMigration(connectionId, ddl.join('\n'), toast);
-    setApplying(false);
-    setConfirmApply(false);
-    if (res.ok) onClose();
+    try {
+      const res = await applyMigration(connectionId, ddl.join('\n'), toast);
+      if (res.ok) onClose();
+    } catch (e) {
+      toast?.(e.message, 'error');
+    } finally {
+      setApplying(false);
+      setConfirmApply(false);
+    }
   };
+  // While it applies the window stays, or a failure goes unnoticed.
+  const close = () => { if (!applying) onClose(); };
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={styles.overlay} {...backdrop(close)}>
       <div className={styles.modal}>
         <div className={styles.header}>
           <span className={styles.title}>{create ? 'New table' : 'Edit table'}</span>
-          <button className={styles.closeBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button className={styles.closeBtn} onClick={close} disabled={applying} aria-label="Close"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>
