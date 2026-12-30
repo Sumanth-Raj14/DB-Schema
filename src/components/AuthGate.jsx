@@ -1,5 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api, auth } from '../utils/api';
+
+// Back from a single sign-on provider: the session is waiting for this browser to collect it.
+async function collectSingleSignOn() {
+  const back = new URLSearchParams(window.location.search).get('sso');
+  if (!back) return null;
+  window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+  if (back !== 'done') return 'failed';
+  try {
+    const res = await api.ssoFinish();
+    if (res?.success) { auth.setToken(res.token); return 'done'; }
+  } catch { /* said on the sign-in screen */ }
+  return 'failed';
+}
 
 // Gates the app behind authentication when the server enforces it (REQUIRE_AUTH=1).
 // When auth is not required, renders children immediately — the default desktop flow.
@@ -13,9 +26,12 @@ export default function AuthGate({ children }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sso, setSso] = useState(null);             // null = not offered, else { ok, problems }
+  const ssoReturn = useRef(null);                   // collected once, even if React runs the effect twice
 
   const check = useCallback(async () => {
     try {
+      const back = await (ssoReturn.current ??= collectSingleSignOn());
       const res = await api.me();
       if (!res.authRequired) { setStatus('authed'); return; }
       if (res.user) { setStatus("authed"); return; }
@@ -29,7 +45,9 @@ export default function AuthGate({ children }) {
       try {
         const p = await api.authProviders();
         if (p?.success && p.providers?.ldap) setLdap(p.providers.ldap);
+        if (p?.success && p.providers?.oidc) setSso(p.providers.oidc);
       } catch { /* local sign-in still works */ }
+      if (back === 'failed') setError('Single sign-on did not complete. Try again, or ask an administrator.');
       setStatus('login');
     } catch {
       // Server unreachable — fall through to the app (offline desktop / dev).
@@ -110,6 +128,14 @@ export default function AuthGate({ children }) {
           <button type="submit" disabled={busy || !username || !password} style={primaryBtn}>
             {busy ? '…' : (mode === 'register' ? 'Create account' : 'Sign in')}
           </button>
+          {sso?.ok && (
+            <a href={sso.start} style={{ ...primaryBtn, textAlign: 'center', textDecoration: 'none', background: 'transparent', color: 'var(--text-main)', border: '1px solid var(--border-color)' }}>Sign in with single sign-on</a>
+          )}
+          {sso && !sso.ok && (
+            <div role="note" style={{ color: 'var(--tint-orange-text)', fontSize: 12 }}>
+              Single sign-on is configured but will not work: {(sso.problems || []).join(' ')}
+            </div>
+          )}
           {mode !== 'ldap' && !signupOpen && (
             <div role="note" style={{ color: 'var(--text-muted)', fontSize: 12 }}>
               {needsOwner

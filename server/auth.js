@@ -114,7 +114,7 @@ const ADMIN_ROUTES = [
 // route belongs here only if it takes its right to write from writesAllowed().
 const VIEWER_POSTS = new RegExp('^/api/(' + [
   'query(/(cancel|translate|explain))?', 'data/(rows|mongo|redis)', 'schema/(introspect|databases)', 'search',
-  'export/estimate', 'history', 'admin/(catalog|dependencies|pg-objects)', 'connections/test/[^/]+', 'vcs/diff',
+  'export/estimate', 'history', 'admin/(catalog|dependencies|pg-objects|metrics)', 'connections/test/[^/]+', 'vcs/diff',
   'learn/query', 'sandbox/grade',
 ].join('|') + ')/?$', 'i');
 

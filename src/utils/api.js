@@ -462,6 +462,7 @@ export const api = {
   login: (username, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
   // Which sign-in methods this server offers: { local, ldap: false|{ok,problems}, oidc }.
   authProviders: () => request('/auth/providers', { allowFailure: true }),
+  ssoFinish: () => request('/auth/oidc/finish', { method: 'POST', allowFailure: true }),
   loginLdap: (username, password) =>
     request('/auth/login/ldap', { method: 'POST', body: JSON.stringify({ username, password }), allowFailure: true }),
   logout: () => request('/auth/logout', { method: 'POST' }),

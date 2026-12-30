@@ -153,6 +153,9 @@ export function getDb() {
         created_at TEXT DEFAULT (datetime('now'))
       )
     `);
+    // Who a single sign-on account is at its provider (issuer and subject). Empty for the others.
+    try { db.exec('ALTER TABLE users ADD COLUMN external_id TEXT'); } catch { /* exists */ }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_external_id ON users(external_id)');
     db.exec(`
       CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY,

@@ -34,7 +34,10 @@ before(async () => {
     LDAP_URL: ldap.url, LDAP_BASE_DN: ldap.baseDn, LDAP_BIND_DN: ldap.serviceDn, LDAP_BIND_PASSWORD: ldap.servicePassword,
     LDAP_ADMIN_GROUP: ADMINS, LDAP_WRITER_GROUP: '', LDAP_USER_FILTER: '(uid={username})',
   });
+  const early = await signIn('bob');   // no administrator yet, and bob would not be one
+  assert.equal(early.status, 409, JSON.stringify(early.body));
   owner = (await call('/auth/register', { body: { username: 'own', password: 'password123' } })).body.token;
+  assert.ok(owner);
 });
 after(async () => {
   srv?.kill();
@@ -58,6 +61,13 @@ test('the admin group decides who is an administrator, and other roles stay as s
   assert.equal((await signIn('bob')).body.user.role, 'editor');
   await call(`/users/${bob.id}/role`, { token: owner, method: 'PUT', body: { role: 'admin' } });
   assert.equal((await signIn('bob')).body.user.role, 'viewer', 'not in the admin group, so not an admin');
+});
+
+test('no password opens a directory account', async () => {
+  await signIn('alice');
+  for (const password of ['no such user', 'alice-secret']) {
+    assert.equal((await call('/auth/login', { body: { username: 'alice', password } })).status, 401);
+  }
 });
 
 test('which role a directory user ends up with', () => {

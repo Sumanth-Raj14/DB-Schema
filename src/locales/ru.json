@@ -4431,5 +4431,11 @@
  "The target connection is no longer available": "Целевое подключение больше недоступно",
  "Editor tabs are not being saved: browser storage is full or blocked": "Вкладки редактора не сохраняются: хранилище браузера переполнено или заблокировано",
  "Save changes to “{0}”": "Сохранить изменения в «{0}»",
- "Save as a new script…": "Сохранить как новый скрипт…"
+ "Save as a new script…": "Сохранить как новый скрипт…",
+ "Single sign-on did not complete. Try again, or ask an administrator.": "Единый вход не завершён. Повторите попытку или обратитесь к администратору.",
+ "Sign in with single sign-on": "Войти через единый вход",
+ "Single sign-on is configured but will not work:": "Единый вход настроен, но работать не будет:",
+ "Single sign-on (OpenID Connect)": "Единый вход (OpenID Connect)",
+ "Sign in → Sign in with single sign-on": "Вход → Войти через единый вход",
+ "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "Задайте REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET и OIDC_REDIRECT_URI, который заканчивается на /api/auth/oidc/callback. OIDC_ALLOW_CLAIM и OIDC_ALLOW_VALUE ограничивают, кто может войти."
 }

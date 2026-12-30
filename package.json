@@ -98,6 +98,7 @@
     "mysql2": "^3.14.1",
     "neo4j-driver": "^6.3.2",
     "odbc": "^2.5.0",
+    "openid-client": "^6.9.1",
     "oracledb": "^7.0.1",
     "pg": "^8.14.1",
     "pyodide": "^314.0.8",

@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
+import { StrictMode } from 'react'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
 vi.mock('../../src/utils/api', () => ({
-  api: { me: vi.fn(), authProviders: vi.fn(), login: vi.fn(), register: vi.fn(), loginLdap: vi.fn() },
+  api: { me: vi.fn(), authProviders: vi.fn(), login: vi.fn(), register: vi.fn(), loginLdap: vi.fn(), ssoFinish: vi.fn() },
   auth: { setToken: vi.fn(), getToken: vi.fn(() => '') },
 }))
 import { api, auth } from '../../src/utils/api'
@@ -75,5 +76,35 @@ describe('directory sign-in', () => {
     open()
     await screen.findByText('the app')
     expect(api.authProviders).not.toHaveBeenCalled()
+  })
+})
+
+describe('single sign-on', () => {
+  const offered = () => api.authProviders.mockResolvedValue({ success: true, providers: { local: true, ldap: false, oidc: { ok: true, problems: [], start: 'https://app.example.com/api/auth/oidc/start' } } })
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('is offered when the server has a provider configured', async () => {
+    offered()
+    open()
+    expect(await screen.findByRole('link', { name: 'Sign in with single sign-on' })).toHaveAttribute('href', 'https://app.example.com/api/auth/oidc/start')
+    expect(api.ssoFinish).not.toHaveBeenCalled()
+  })
+
+  it('collects the session once on the way back, and cleans the address', async () => {
+    window.history.replaceState(null, '', '/?sso=done')
+    api.ssoFinish.mockResolvedValue({ success: true, token: 'tok-sso' })
+    api.me.mockResolvedValue({ success: true, authRequired: true, user: { id: 9, username: 'ada', role: 'viewer' } })
+    render(<StrictMode><AuthGate><div>the app</div></AuthGate></StrictMode>)
+    await screen.findByText('the app')
+    expect(api.ssoFinish).toHaveBeenCalledTimes(1)
+    expect(auth.setToken).toHaveBeenCalledWith('tok-sso')
+    expect(window.location.search).toBe('')
+  })
+
+  it('says so when it did not go through', async () => {
+    window.history.replaceState(null, '', '/?sso=failed')
+    offered()
+    open()
+    expect(await screen.findByText(/Single sign-on did not complete/)).toBeInTheDocument()
   })
 })

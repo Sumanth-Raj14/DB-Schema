@@ -103,6 +103,11 @@ command line, `dbwb query --write` is the equivalent opt-in for that one process
 
 Other useful env: `PORT` / `HOST` (API bind), `API_TOKEN` (bearer auth), `REQUIRE_AUTH=1` (login + roles + audit log).
 
+Signing in with accounts you already have (both need `REQUIRE_AUTH=1`; create the owner account first, on the server PC):
+
+- **Directory (LDAP / Active Directory):** `LDAP_URL`, `LDAP_BASE_DN`; `LDAP_ADMIN_GROUP` and `LDAP_WRITER_GROUP` decide roles, `LDAP_USER_FILTER` narrows who may sign in.
+- **Single sign-on (OpenID Connect):** `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` (ends in `/api/auth/oidc/callback`); `OIDC_ADMIN_VALUE` / `OIDC_WRITER_VALUE` match the `OIDC_ADMIN_CLAIM` claim (default `groups`); `OIDC_ALLOW_CLAIM` and `OIDC_ALLOW_VALUE` limit who may sign in. Google and Microsoft Entra accept a plain `http://` redirect address only for localhost.
+
 ```bash
 npm test               # unit and integration tests (node:test)
 npm run lint           # eslint — clean

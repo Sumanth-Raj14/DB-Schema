@@ -31,6 +31,7 @@ export const FEATURE_GROUPS = [
       { name: 'Cloud discovery (AWS / GCP / Azure)', path: 'Databases → Cloud… → pick a provider (when connected: Databases → Manage → Cloud…)', tab: 'database', note: 'Lists managed databases and turns one into a connection. Read-only: it can never change a cloud resource.' },
       { name: 'Export / import connections', path: 'Databases → Export… / Import…', tab: 'database', note: 'Exports carry no passwords unless you ask. An import is previewed first, and flags files (a SQLite database, a CA certificate) that are not on this machine.' },
       { name: 'Directory sign-in (LDAP / Active Directory)', entry: 'server', path: 'Sign in → Use directory account', note: 'Set REQUIRE_AUTH=1, LDAP_URL and LDAP_BASE_DN. LDAP_ADMIN_GROUP and LDAP_WRITER_GROUP name the groups that decide roles.' },
+      { name: 'Single sign-on (OpenID Connect)', entry: 'server', path: 'Sign in → Sign in with single sign-on', note: 'Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.' },
       { name: 'SSH tunnel', path: 'Databases → New connection → SSH tunnel', tab: 'database' },
       { name: 'Proxy (SOCKS5 / SOCKS4 / HTTP)', path: 'Databases → New connection → Proxy', tab: 'database' },
       { name: 'SSL and connection pooling', path: 'Databases → New connection → SSL / Connection pooling', tab: 'database' },

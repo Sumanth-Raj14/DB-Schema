@@ -4431,5 +4431,11 @@
  "The target connection is no longer available": "ターゲット接続は利用できなくなりました",
  "Editor tabs are not being saved: browser storage is full or blocked": "エディタのタブは保存されていません：ブラウザの保存領域がいっぱいか、ブロックされています",
  "Save changes to “{0}”": "“{0}” への変更を保存",
- "Save as a new script…": "新しいスクリプトとして保存…"
+ "Save as a new script…": "新しいスクリプトとして保存…",
+ "Single sign-on did not complete. Try again, or ask an administrator.": "シングルサインオンが完了しませんでした。もう一度試すか、管理者に相談してください。",
+ "Sign in with single sign-on": "シングルサインオンでサインイン",
+ "Single sign-on is configured but will not work:": "シングルサインオンは設定されていますが、動作しません：",
+ "Single sign-on (OpenID Connect)": "シングルサインオン（OpenID Connect）",
+ "Sign in → Sign in with single sign-on": "サインイン → シングルサインオンでサインイン",
+ "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "REQUIRE_AUTH=1、OIDC_ISSUER、OIDC_CLIENT_ID、OIDC_CLIENT_SECRET、OIDC_REDIRECT_URI（末尾は /api/auth/oidc/callback）を設定してください。 OIDC_ALLOW_CLAIM と OIDC_ALLOW_VALUE で、サインインできる人を限定します。"
 }

@@ -80,10 +80,12 @@ function ownLanOrigin(origin) {
   return Object.values(networkInterfaces()).flat()
     .some((a) => a && (a.family === 'IPv4' || a.family === 4) && a.address === url.hostname);
 }
+// Single sign-on names the app's public address, which a browser there sends as its Origin.
+const PUBLIC_ORIGIN = (() => { try { return new URL(process.env.OIDC_REDIRECT_URI).origin; } catch { return ''; } })();
 app.use(cors({
   origin(origin, cb) {
     if (!origin || FILE_ORIGIN.has(origin) || LOCAL_ORIGIN.test(origin)) return cb(null, true);
-    if (authEnabled() && ownLanOrigin(origin)) return cb(null, true);
+    if (authEnabled() && (ownLanOrigin(origin) || origin === PUBLIC_ORIGIN)) return cb(null, true);
     return cb(Object.assign(new Error('Origin not allowed'), { status: 403, expose: true }));
   },
 }));

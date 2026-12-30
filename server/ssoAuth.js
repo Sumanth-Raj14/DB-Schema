@@ -104,11 +104,14 @@ export function ldapConfig(env = process.env) {
   };
 }
 
+// An address on this machine, by its host name: "localhost.example.com" is somewhere else.
+const onThisMachine = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
+
 export function validateLdapConfig(cfg) {
   const problems = [];
   if (!cfg.url) problems.push('LDAP_URL is required.');
   else if (!/^ldaps?:\/\//i.test(cfg.url)) problems.push(`LDAP_URL must start with ldap:// or ldaps:// — got "${cfg.url}".`);
-  else if (/^ldap:\/\//i.test(cfg.url) && !/localhost|127\.0\.0\.1/.test(cfg.url)) {
+  else if (/^ldap:\/\//i.test(cfg.url) && !onThisMachine(cfg.url)) {
     // Plain ldap:// sends the password in clear text over the network.
     problems.push('LDAP_URL uses ldap:// to a remote host, which sends passwords in clear text. Use ldaps://.');
   }
@@ -262,13 +265,26 @@ export function oidcConfig(env = process.env) {
     adminClaim: env.OIDC_ADMIN_CLAIM || 'groups',
     adminValue: env.OIDC_ADMIN_VALUE || '',
     writerValue: env.OIDC_WRITER_VALUE || '',
+    // Who may sign in at all: a claim and the values it must have (comma separated).
+    allowClaim: env.OIDC_ALLOW_CLAIM || '',
+    allowValue: env.OIDC_ALLOW_VALUE || '',
   };
+}
+
+// Providers where anyone with an account can reach a sign-in, not only your own people.
+const OPEN_TO_ALL = /^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com\/(common|organizations|consumers))(\/|$)/i;
+
+/** May this person sign in here at all? */
+export function allowedByClaims(claims, cfg) {
+  if (!cfg.allowClaim) return true;
+  const wanted = String(cfg.allowValue).split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
+  return [claims?.[cfg.allowClaim]].flat().some((v) => wanted.includes(String(v).toLowerCase()));
 }
 
 export function validateOidcConfig(cfg) {
   const problems = [];
   if (!cfg.issuer) problems.push('OIDC_ISSUER is required.');
-  else if (!/^https:\/\//i.test(cfg.issuer) && !/localhost|127\.0\.0\.1/.test(cfg.issuer)) {
+  else if (!/^https:\/\//i.test(cfg.issuer) && !(/^http:/i.test(cfg.issuer) && onThisMachine(cfg.issuer))) {
     problems.push('OIDC_ISSUER must be https:// — the token exchange carries credentials.');
   }
   if (!cfg.clientId) problems.push('OIDC_CLIENT_ID is required.');
@@ -276,6 +292,10 @@ export function validateOidcConfig(cfg) {
   else if (!/^https?:\/\//i.test(cfg.redirectUri)) problems.push('OIDC_REDIRECT_URI must be an absolute URL.');
   if (!String(cfg.scope).split(/\s+/).includes('openid')) {
     problems.push('OIDC_SCOPE must include "openid".');
+  }
+  if (!cfg.allowClaim !== !cfg.allowValue) problems.push('OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE are set together.');
+  else if (OPEN_TO_ALL.test(cfg.issuer) && !cfg.allowClaim) {
+    problems.push('This provider signs in anyone who has an account with it. Set OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE to say who may come in.');
   }
   return { ok: problems.length === 0, problems };
 }
@@ -289,12 +309,9 @@ export function roleFromClaims(claims, cfg) {
   return 'viewer';
 }
 
-/**
- * Begin the authorization-code flow.
- * Returns the URL to send the browser to, plus the state and PKCE verifier the
- * caller must keep to complete it.
- */
-export async function oidcAuthorizationUrl(cfg = oidcConfig(), deps = {}) {
+// The provider's own description of itself is read once per configuration, not at every sign-in.
+let known = null;
+async function oidcProvider(cfg) {
   const check = validateOidcConfig(cfg);
   if (!check.ok) {
     const err = new Error(`OIDC is not configured correctly: ${check.problems.join(' ')}`);
@@ -302,33 +319,55 @@ export async function oidcAuthorizationUrl(cfg = oidcConfig(), deps = {}) {
     throw err;
   }
   const client = await load('oidc');
-  const random = deps.random || ((n) => import('node:crypto').then((c) => c.randomBytes(n).toString('base64url')));
+  const key = [cfg.issuer, cfg.clientId, cfg.clientSecret].join(' ');
+  if (known?.key !== key) {
+    const config = client.discovery(new URL(cfg.issuer), cfg.clientId, undefined,
+      cfg.clientSecret ? client.ClientSecretPost(cfg.clientSecret) : client.None(),
+      // Plain http passes validation only for a provider on this machine.
+      /^http:/i.test(cfg.issuer) ? { execute: [client.allowInsecureRequests] } : undefined,
+    ).then((found) => { client.enableNonRepudiationChecks(found); return found; });   // the ID token's signature too
+    config.catch(() => { known = null; });
+    known = { key, config };
+  }
+  return { client, config: await known.config };
+}
 
-  const state = await random(24);
-  const verifier = await random(32);
-  const challenge = (client.calculatePKCECodeChallenge || client.default?.calculatePKCECodeChallenge)
-    ? await (client.calculatePKCECodeChallenge || client.default.calculatePKCECodeChallenge)(verifier)
-    : verifier;
+/**
+ * Begin the authorization-code flow: the address to send the browser to, and what
+ * the caller keeps to check the answer (state, nonce and the PKCE verifier).
+ */
+export async function oidcStart(cfg = oidcConfig()) {
+  const { client, config } = await oidcProvider(cfg);
+  const verifier = client.randomPKCECodeVerifier();
+  const state = client.randomState();
+  const nonce = client.randomNonce();
+  const url = client.buildAuthorizationUrl(config, {
+    redirect_uri: cfg.redirectUri, scope: cfg.scope, state, nonce,
+    code_challenge: await client.calculatePKCECodeChallenge(verifier), code_challenge_method: 'S256',
+  });
+  return { url: url.href, state, nonce, verifier };
+}
 
-  const url = new URL('/authorize', cfg.issuer.replace(/\/$/, '') + '/');
-  url.searchParams.set('client_id', cfg.clientId);
-  url.searchParams.set('redirect_uri', cfg.redirectUri);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', cfg.scope);
-  url.searchParams.set('state', state);
-  url.searchParams.set('code_challenge', challenge);
-  url.searchParams.set('code_challenge_method', 'S256');
-
-  return { url: url.toString(), state, verifier };
+/** Trade the code the provider sent back for an ID token, check all of it, and return its claims. */
+export async function oidcFinish(query, pending, cfg = oidcConfig()) {
+  const { client, config } = await oidcProvider(cfg);
+  const returned = new URL(cfg.redirectUri);
+  returned.search = query;
+  const tokens = await client.authorizationCodeGrant(config, returned, {
+    pkceCodeVerifier: pending.verifier, expectedState: pending.state, expectedNonce: pending.nonce, idTokenExpected: true,
+  });
+  return tokens.claims();
 }
 
 /** Which providers are available, for the login screen. */
 export function availableProviders(env = process.env) {
   const ldap = ldapConfig(env);
   const oidc = oidcConfig(env);
+  const sso = oidc.enabled ? validateOidcConfig(oidc) : null;
   return {
     local: true,
     ldap: ldap.enabled ? { ok: validateLdapConfig(ldap).ok, problems: validateLdapConfig(ldap).problems } : false,
-    oidc: oidc.enabled ? { ok: validateOidcConfig(oidc).ok, problems: validateOidcConfig(oidc).problems } : false,
+    // `start` is on the address the provider returns to, so the browser that leaves is the one that comes back.
+    oidc: sso ? { ...sso, ...(sso.ok ? { start: new URL('start', oidc.redirectUri).href } : {}) } : false,
   };
 }

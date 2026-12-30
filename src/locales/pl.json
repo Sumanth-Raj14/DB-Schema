@@ -4431,5 +4431,11 @@
  "The target connection is no longer available": "Połączenie docelowe nie jest już dostępne",
  "Editor tabs are not being saved: browser storage is full or blocked": "Karty edytora nie są zapisywane: pamięć przeglądarki jest pełna lub zablokowana",
  "Save changes to “{0}”": "Zapisz zmiany w „{0}”",
- "Save as a new script…": "Zapisz jako nowy skrypt…"
+ "Save as a new script…": "Zapisz jako nowy skrypt…",
+ "Single sign-on did not complete. Try again, or ask an administrator.": "Logowanie jednokrotne nie zostało ukończone. Spróbuj ponownie lub poproś administratora.",
+ "Sign in with single sign-on": "Zaloguj się przez logowanie jednokrotne",
+ "Single sign-on is configured but will not work:": "Logowanie jednokrotne jest skonfigurowane, ale nie będzie działać:",
+ "Single sign-on (OpenID Connect)": "Logowanie jednokrotne (OpenID Connect)",
+ "Sign in → Sign in with single sign-on": "Logowanie → Zaloguj się przez logowanie jednokrotne",
+ "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "Ustaw REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET i OIDC_REDIRECT_URI, który kończy się na /api/auth/oidc/callback. OIDC_ALLOW_CLAIM i OIDC_ALLOW_VALUE ograniczają, kto może się zalogować."
 }
