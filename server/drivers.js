@@ -2125,7 +2125,9 @@ async function browseMongo(conn, { table, filters, terms, limit, offset }) {
     const client = await mongoConnect(conn);
     try {
       const coll = client.db(conn.database).collection(table);
-      const docs = await coll.find(query).sort(terms.map((t) => [t.col, t.dir === 'DESC' ? -1 : 1])).skip(offset).limit(limit).toArray();
+      // By _id when nothing is asked for: without an order, two pages can share a document and miss another.
+      const sort = terms.length ? terms.map((t) => [t.col, t.dir === 'DESC' ? -1 : 1]) : [['_id', 1]];
+      const docs = await coll.find(query).sort(sort).skip(offset).limit(limit).toArray();
       const rows = docs.map((d) => toPlain(d));
       return { success: true, rows, fields: fieldsOf(rows), rowCount: rows.length, total: where.length ? await coll.countDocuments(query) : await coll.estimatedDocumentCount() };
     } finally { await client.close(); }

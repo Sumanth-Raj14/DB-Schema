@@ -16,7 +16,7 @@ const asBytes = (v) => {
   if (Array.isArray(v.data)) return Buffer.from(v.data);
   return typeof v.base64 === 'string' ? Buffer.from(v.base64, 'base64') : v;
 };
-const TAKES_BYTES = new Set(['sqlite', 'postgres', 'mysql', 'mssql', 'oracle']);
+const TAKES_BYTES = new Set(['sqlite', 'postgres', 'mysql', 'mssql', 'oracle', 'bigquery']);
 
 /**
  * A fresh parameter list and a `bind(value)` that appends to it and returns the
@@ -32,8 +32,9 @@ export function makeBinder(kind) {
     if (kind === 'mssql' && value == null) return 'NULL';
     const i = params.length;
     const bytes = asBytes(value);
-    // The others would store some text in their place.
-    if (Buffer.isBuffer(bytes) && !TAKES_BYTES.has(kind)) throw new Error(`A binary value cannot be written to ${kind} from here.`);
+    // The others would store some text in place of what the browser sent. (Bytes that a copy
+    // read from another database are already bytes, and go on as they always did.)
+    if (bytes !== value && !TAKES_BYTES.has(kind)) throw new Error(`A binary value cannot be written to ${kind} from here.`);
     params.push(bytes);
     switch (kind) {
       case 'questdb':

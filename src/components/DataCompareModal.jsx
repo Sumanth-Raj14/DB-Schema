@@ -4,7 +4,7 @@ import {
   Database, ArrowRight, Plus, Minus, Pencil, Ban,
 } from 'lucide-react';
 import { api } from '../utils/api';
-import { nPrefix } from '../utils/rowSql';
+import { nPrefix, literal } from '../utils/rowSql';
 import { readAllRows } from '../utils/sqlDumpExport';
 import { confirmProduction } from '../utils/environment';
 import { backdrop } from '../utils/backdrop';
@@ -56,6 +56,7 @@ function sqlLiteral(v, dialect) {
     if (dialect === 'mysql' || dialect === 'sqlite' || dialect === 'mssql') return v ? '1' : '0';
     return v ? 'TRUE' : 'FALSE';
   }
+  if (v?.type === 'Buffer' && Array.isArray(v.data)) return literal(dialect, v);
   const raw = typeof v === 'object' ? JSON.stringify(v) : String(v);
   // MySQL/MariaDB treat backslash as an escape char inside string literals (unless
   // NO_BACKSLASH_ESCAPES is set), so a trailing `\` would escape our closing quote
@@ -69,7 +70,8 @@ function sqlLiteral(v, dialect) {
 }
 
 /** null-safe stringy equality used for CHANGED detection. */
-const norm = (v) => (v === null || v === undefined ? null : String(v));
+// Binary and JSON values arrive as objects, which String() would all turn into the same text.
+const norm = (v) => (v === null || v === undefined ? null : typeof v === 'object' ? JSON.stringify(v) : String(v));
 const eq = (a, b) => norm(a) === norm(b);
 
 /** Short display for a pk value in the diff list. */

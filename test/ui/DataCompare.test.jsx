@@ -75,3 +75,13 @@ describe('Data compare', () => {
     expect(api.applyMigration).not.toHaveBeenCalled()
   })
 })
+
+describe('Data compare and binary columns', () => {
+  it('writes the bytes into the SQL, not a description of them', async () => {
+    const blob = (n) => ({ type: 'Buffer', data: [0, n] })
+    await compare([{ id: 1, v: blob(255) }], [{ id: 1, v: blob(1) }])
+    const sql = document.querySelector('pre').textContent
+    expect(sql).toContain("X'00ff'")
+    expect(sql).not.toContain('Buffer')
+  })
+})

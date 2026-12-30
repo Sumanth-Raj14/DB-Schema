@@ -26,6 +26,7 @@ async function open(extra = {}) {
   const onClose = vi.fn()
   render(<><PromptHost /><DataModal table={table} engine="postgres" connectionId={1} onClose={onClose} toast={vi.fn()} {...extra} /></>)
   await screen.findByText('Ada')
+  expect(api.fetchRows.mock.calls[0][1]).toMatchObject({ orderBy: 'id', orderDir: 'ASC', tieBreak: ['id'] })
   return onClose
 }
 const escape = () => fireEvent.keyDown(document.body, { key: 'Escape' })

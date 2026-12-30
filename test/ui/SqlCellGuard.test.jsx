@@ -49,3 +49,21 @@ describe('Editing a query result on a production connection', () => {
     expect(screen.queryByRole('dialog', { name: title })).toBeNull()
   })
 })
+
+describe('Editing a sorted query result', () => {
+  it('writes to the row that was edited, not the one that was there before sorting', async () => {
+    render(<><PromptHost /><SqlEditor /></>)
+    await waitFor(() => expect(api.introspectSchema).toHaveBeenCalled())
+    await act(async () => { const view = EditorView.findFromDOM(document.querySelector('.cm-editor')); view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'SELECT id, name FROM t' } }) })
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /^Run/ })[0]) })
+    const header = screen.getByRole('columnheader', { name: /^name/ })
+    fireEvent.click(header); fireEvent.click(header)
+    expect([...document.querySelectorAll('tbody tr')].map((r) => r.cells[2].textContent)).toEqual(['Lin', 'Ada'])
+
+    await change('Lin', 'Lu')
+    fireEvent.change(screen.getByRole('textbox', { name: title }), { target: { value: 'live' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /proceed/i })) })
+    expect(api.updateRow.mock.calls[0][1].pk).toEqual({ id: 2 })
+    expect([...document.querySelectorAll('tbody tr')].map((r) => r.cells[2].textContent)).toEqual(['Lu', 'Ada'])
+  })
+})

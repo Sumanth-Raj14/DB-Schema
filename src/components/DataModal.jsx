@@ -405,7 +405,9 @@ export default function DataModal({ table, engine, connectionId, database, multi
         // LIMIT/OFFSET across separate statements is only stable under an ORDER BY that
         // no two rows share, so the key settles every tie. (table.primaryKey, not the
         // pkCols memo: that derives from `fields`, which this very function sets.)
-        ...(sortList.length ? { orderBy: sortCol, orderDir: sortDir, orderList: sortList } : {}),
+        // Unsorted, the first key column is still asked for: the non-SQL drivers take no tieBreak.
+        ...(sortList.length ? { orderBy: sortCol, orderDir: sortDir, orderList: sortList }
+          : table.primaryKey?.[0] ? { orderBy: table.primaryKey[0], orderDir: 'ASC' } : {}),
         tieBreak: table.primaryKey,
         // The server's COUNT(*) is a second full query. It only changes on a reset,
         // so appends opt out instead of paying for it once per scroll chunk.

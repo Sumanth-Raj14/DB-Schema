@@ -580,7 +580,7 @@ export default function SqlEditor() {
     () => resultEditability(active.sql, active.result?.fields || [], schemaTables),
     [active.sql, active.result, schemaTables],
   );
-  const [cellEdit, setCellEdit] = useState(null);   // { rowIndex, col, value }
+  const [cellEdit, setCellEdit] = useState(null);   // { row, col, value }
   const [savingCell, setSavingCell] = useState(false);
   // For a production connection: the table whose name was already given, and whether it is being asked.
   const editsOk = useRef(null);
@@ -946,13 +946,13 @@ export default function SqlEditor() {
    * patches the local buffer rather than re-running the query — re-running
    * would reorder or drop the row under the user mid-edit.
    */
-  const saveCell = useCallback(async (rowIndex, col, raw) => {
+  // Given the row itself: its place on screen is not its place in the result once the result is sorted.
+  const saveCell = useCallback(async (row, col, raw) => {
     const tabId = activeId;
     // The grid only renders for the ACTIVE tab, so its result is the right one.
     const tab = active;
     const rows = tab?.result?.rows;
-    const row = rows?.[rowIndex];
-    if (!row || !editability.editable) { setCellEdit(null); return; }
+    if (!row || !rows?.includes(row) || !editability.editable) { setCellEdit(null); return; }
 
     const pk = pkFor(row, editability.pkCols);
     if (!pk) { toast('That row has no usable primary key value', 'error'); setCellEdit(null); return; }
@@ -981,7 +981,7 @@ export default function SqlEditor() {
       });
       if (r?.success) {
         const next = rows.slice();
-        next[rowIndex] = { ...row, [col]: value };
+        next[rows.indexOf(row)] = { ...row, [col]: value };
         updateTab(tabId, { result: { ...tab.result, rows: next } });
         toast('Row updated', 'success');
       } else {
@@ -2319,7 +2319,7 @@ ${memoryNote}`)) return;
                             const txt = cellText(row[f]);
                             const canEditCell = editability.editable
                               && editableColumns(result.fields, editability.pkCols).includes(f);
-                            const editing = cellEdit && cellEdit.rowIndex === i && cellEdit.col === f;
+                            const editing = cellEdit && cellEdit.row === row && cellEdit.col === f;
 
                             if (editing) {
                               return (
@@ -2330,9 +2330,9 @@ ${memoryNote}`)) return;
                                     value={cellEdit.value}
                                     disabled={savingCell}
                                     onChange={(e) => setCellEdit((c) => ({ ...c, value: e.target.value }))}
-                                    onBlur={() => saveCell(i, f, cellEdit.value)}
+                                    onBlur={() => saveCell(row, f, cellEdit.value)}
                                     onKeyDown={(e) => {
-                                      if (e.key === 'Enter') { e.preventDefault(); saveCell(i, f, cellEdit.value); }
+                                      if (e.key === 'Enter') { e.preventDefault(); saveCell(row, f, cellEdit.value); }
                                       if (e.key === 'Escape') { e.preventDefault(); setCellEdit(null); }
                                     }}
                                   />
@@ -2349,7 +2349,7 @@ Double-click to edit`
                                   : (txt == null ? 'NULL' : txt)}
                                 className={canEditCell ? styles.editableCell : undefined}
                                 onDoubleClick={canEditCell
-                                  ? () => setCellEdit({ rowIndex: i, col: f, value: row[f] == null ? '' : String(row[f]) })
+                                  ? () => setCellEdit({ row, col: f, value: row[f] == null ? '' : String(row[f]) })
                                   : undefined}
                               >
                                 {txt == null ? <span className={styles.nullCell}>NULL</span> : txt}
