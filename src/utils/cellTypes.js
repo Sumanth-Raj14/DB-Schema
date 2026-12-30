@@ -19,6 +19,7 @@
 
 import { parseType } from './typeMap.js';
 import { readGroup } from './sqlInspect.js';
+import { parseGeometry } from './geometry.js';
 
 /* ── Which editor ──────────────────────────────────────────────────────────── */
 
@@ -292,4 +293,13 @@ export function applyEditorValue(raw, editor, next) {
 export function isUuid(text) {
   const s = String(text ?? '').trim().replace(/^\{|\}$/g, '');
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+}
+
+/** Whether a short value is still worth opening in the viewer: JSON, XML, a map shape or a picture. */
+export function worthViewing(text) {
+  const s = String(text).trim();
+  if (/^data:image\//i.test(s)) return true;
+  if (s[0] === '{' || s[0] === '[') { try { return typeof JSON.parse(s) === 'object'; } catch { return false; } }
+  if (s[0] === '<') return /<\/[\w:.-]+\s*>|\/>/.test(s);
+  return !!parseGeometry(s);
 }

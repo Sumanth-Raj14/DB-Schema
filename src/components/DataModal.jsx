@@ -10,6 +10,7 @@ import Diagnostics from './Diagnostics';
 import ImportDataModal from './ImportDataModal';
 import DataTransferModal from './DataTransferModal';
 import CellViewer from './CellViewer';
+import { worthViewing } from '../utils/cellTypes';
 import MockDataModal from './MockDataModal';
 import DataCompareModal from './DataCompareModal';
 import ReportModal from './ReportModal';
@@ -1741,7 +1742,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
                                     <ExternalLink size={11} />
                                   </button>
                                 </span>
-                              ) : (typeof val === 'object' || (typeof val === 'string' && val.length > 60)) ? (
+                              ) : (typeof val === 'object' || (typeof val === 'string' && (val.length > 60 || worthViewing(val)))) ? (
                                 <span className={styles.fkCell}>
                                   <span className={styles.cellText}>{show(c.name, val)}</span>
                                   <button

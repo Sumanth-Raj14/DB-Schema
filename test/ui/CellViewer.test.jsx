@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import CellViewer from '../../src/components/CellViewer.jsx'
+import { worthViewing } from '../../src/utils/cellTypes.js'
 
 afterEach(cleanup)
 
@@ -187,5 +188,21 @@ describe('CellViewer type-specific editors', () => {
     open({ value: null, column: { type: 'text[]' }, engine: 'postgresql' })
     expect(screen.getByText('NULL')).toBeInTheDocument()
     expect(screen.queryByLabelText('Element 1')).toBeNull()
+  })
+})
+
+describe('what a cell holds decides how it opens', () => {
+  const png = { type: 'Buffer', data: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0] }
+
+  it.each(['bytea', 'blob'])('a picture in a %s column opens as the picture', (type) => {
+    open({ value: png, column: { type }, engine: type === 'blob' ? 'sqlite' : 'postgres' })
+    expect(screen.getByRole('img', { name: 'col' })).toBeInTheDocument()
+  })
+
+  it('short JSON, XML and map shapes are offered a viewer; plain text is not', () => {
+    for (const v of ['{"a":1}', '[1]', '<a>b</a>', 'POINT(1 2)', 'SRID=4326;POINT(1 2)', '0101000000000000000000F03F0000000000000040']) {
+      expect(worthViewing(v), v).toBe(true)
+    }
+    for (const v of ['hello', '42', '{not json', '<3', 'a POINT to make', '']) expect(worthViewing(v), v).toBe(false)
   })
 })

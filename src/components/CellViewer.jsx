@@ -281,7 +281,9 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
   const lockedWhy = useMemo(() => (columnType ? readOnlyReason(columnType, kind) : null), [columnType, kind]);
   const imgMime = useMemo(() => looksLikeImage(bytes), [bytes]);
 
+  // A binary column says "bytes"; bytes that are a picture are shown as one.
   const effective = mode !== 'auto' ? mode
+    : typeEditor === 'hex' && imgMime ? 'image'
     : (typeEditor && typeEditor !== 'text' ? typeEditor : detected.kind);
 
   // A binary column holding a picture is shown as the picture. The hex dump is
