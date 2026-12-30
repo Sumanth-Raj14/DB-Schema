@@ -4,6 +4,7 @@
 //  Relationships come from the field-level `fk = "table.column"` ref.
 // ─────────────────────────────────────────────────────────────
 
+import { printDocument } from './printDocument.js';
 import { downloadBlob } from './exportUtils.js';
 import { pageCss, fitToPage, linkCounts, fontStack } from './diagramPrint.js';
 
@@ -172,16 +173,12 @@ export const exportDiagramPDF = (measurements, rows, opts = {}) => {
       names.map((k) => `<li>${k.replace('->', ' → ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')} (${links[k]})</li>`).join('') + '</ul></div>'
     : '';
 
-  const w = typeof window !== 'undefined' ? window.open('', '_blank') : null;
-  if (!w) return { error: 'Popup blocked — allow popups to export the diagram as PDF.' };
-  w.document.write(`<!doctype html><html><head><title>Schema Diagram</title>` +
+  printDocument(`<!doctype html><html><head><title>Schema Diagram</title>` +
     `<style>${pageCss(opts)} html,body{margin:0;background:#0d1117}` +
     `.sh{transform:scale(${scale});transform-origin:top left}` +
     `.lg{color:#94a3b8;font:11px ${fontStack(opts.font)};padding:8px}` +
     `.lg ul{margin:4px 0 0;padding-left:16px}</style></head>` +
-    `<body><div class="sh">${svg}</div>${legend}` +
-    `<scr` + `ipt>window.onload=function(){setTimeout(function(){window.print();},150);};</scr` + `ipt></body></html>`);
-  w.document.close();
+    `<body><div class="sh">${svg}</div>${legend}</body></html>`);
   return { success: true, scale, pages };
 };
 export const exportDBMLFile = (measurements, rows) => {

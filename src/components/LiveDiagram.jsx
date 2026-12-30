@@ -3,6 +3,7 @@ import { KeyRound, Link2, Hash, Table2, Eye, ZoomIn, ZoomOut, Maximize2, Search,
 import { computeRelationships, firstSchema } from '../utils/relationalModel';
 import { places } from '../utils/schemaCache';
 import { schemaToSQL } from '../utils/ddlGenerate';
+import { printDocument } from '../utils/printDocument';
 import { layoutSchema, edgePath, rowOffset, nodeId, visibleNodeIds, visibleColumns, HEADER_H, ROW_H, MAX_VISIBLE_ROWS } from '../utils/erdLayout';
 import { layoutMultiSchema } from '../utils/multiSchemaLayout';
 import { alignNodes, distributeNodes, gridArrange, alignmentGuides, createLayoutHistory } from '../utils/erdArrange';
@@ -1177,9 +1178,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const printDiagram = useCallback(() => {
     try {
       const svg = buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode });
-      const w = window.open('', '_blank');
-      if (!w) { toast && toast('The print window was blocked — allow pop-ups for this site', 'error'); return; }
-      w.document.write(`<!DOCTYPE html><html><head><title>${fileBase}</title><style>
+      printDocument(`<!DOCTYPE html><html><head><title>${fileBase}</title><style>
         @page { size: A3 landscape; margin: 10mm; }
         html, body { margin: 0; padding: 0; background: #fff; }
         /* Fit the whole diagram to the sheet. Scrolling on paper is not a thing,
@@ -1190,10 +1189,6 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         <p class="cap">${fileBase} &mdash; ${shownTables.length} tables</p>
         ${svg}
       </body></html>`);
-      w.document.close();
-      // Give the SVG a tick to lay out, or the print preview can come up blank.
-      w.onload = () => { w.focus(); w.print(); };
-      setTimeout(() => { try { w.focus(); w.print(); } catch { /* already printed */ } }, 400);
     } catch (err) {
       console.error('print failed', err);
       toast && toast('Could not build the printable diagram', 'error');
