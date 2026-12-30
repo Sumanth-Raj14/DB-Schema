@@ -4406,5 +4406,20 @@
  "⌘/Ctrl+Enter to run": "⌘/Ctrl+Enter — выполнить",
  "● Unsaved": "● Не сохранено",
  "● tags": "● теги",
- "✗ invariant broken": "✗ инвариант нарушен"
+ "✗ invariant broken": "✗ инвариант нарушен",
+ "Overview": "Обзор",
+ "Settings": "Настройки",
+ "Keyspaces": "Пространства ключей",
+ "Roles": "Роли",
+ "Groups": "Группы",
+ "Extensions": "Расширения",
+ "Tablespaces": "Табличные пространства",
+ "Files": "Файлы",
+ "Storage": "Хранилище",
+ "Memory": "Память",
+ "Nodes": "Узлы",
+ "Clients": "Клиенты",
+ "Indices": "Индексы",
+ "Targets": "Цели",
+ "Warehouses": "Хранилища данных"
 }

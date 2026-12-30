@@ -12,6 +12,8 @@ on:
       - '.github/workflows/live.yml'
       - 'server/drivers/timeseries.js'
       - 'scripts/verify-timeseries.mjs'
+      - 'server/serverInfo.js'
+      - 'scripts/verify-server-info.mjs'
       - 'scripts/verify-translate-other.mjs'
       - 'scripts/translateOther/graphite.mjs'
       - 'scripts/translateOther/opentsdb.mjs'
@@ -57,6 +59,8 @@ jobs:
             node scripts/verify-timeseries.mjs $name > out.txt 2>&1 || code=1
             while read -r line; do echo "::notice title=$name::$line"; done < out.txt
           done
+          SHOW=2 node scripts/verify-server-info.mjs graphite=$PLC_TS_GRAPHITE opentsdb=$PLC_TS_OPENTSDB > out.txt 2>&1 || code=1
+          echo "::notice title=server info::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' out.txt)"
           exit $code
       - name: Queries translated to and from Graphite and OpenTSDB
         if: always()

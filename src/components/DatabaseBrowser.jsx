@@ -922,7 +922,7 @@ export default function DatabaseBrowser() {
         toast={toast}
       />
       {serverInfoOpen && activeConn && (
-        <ServerInfoModal connectionId={activeConn.id} onClose={() => setServerInfoOpen(false)} />
+        <ServerInfoModal key={`info:${activeConn.id}:${activeDb}`} connectionId={activeConn.id} database={activeDb || undefined} onClose={() => setServerInfoOpen(false)} />
       )}
       {searchOpen && activeConn && (
         <SearchAllModal

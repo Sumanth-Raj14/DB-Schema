@@ -119,6 +119,9 @@ export async function execDatabricks(conn, sql, readOnly = true, params = []) {
   }
 }
 
+/** For the Server info window (serverInfo.js), whose texts are fixed: the read-only check takes `SET -v`, a list, for a change. */
+export const ASK = { databricks: (conn, fn) => fn((text) => run(conn, text)) };
+
 export async function listDatabricksCatalogs(conn) {
   try {
     const { rows, fields } = await run(conn, 'SHOW CATALOGS');

@@ -4,7 +4,8 @@ import { reportsFor, reportSql, explainFailure } from '../perfReports.js';
 import { dependencySql, buildGraph, impactOf, requiresOf, describeImpact } from '../dependencies.js';
 import { getDb } from '../db.js';
 import { pgObjectQueries, mapPgObjects } from '../introspectPg.js';
-import { ENGINES, executeQuery, mssqlErrorLog, resolveKind } from '../drivers.js';
+import { ENGINES, executeQuery, mssqlErrorLog, readServerInfo, resolveKind } from '../drivers.js';
+import { viewsOf } from '../serverInfo.js';
 import { quoteIdent } from './data.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { classifyConnectionError } from '../connectionErrors.js';
@@ -160,21 +161,6 @@ router.post('/kill', async (req, res) => {
   }
 });
 
-// ── POST /catalog — read-only DB-admin views (roles, extensions, etc.) ────────
-// PostgreSQL only for now. Every query is a FIXED string (no user input inlined),
-// so there is no injection surface; `kind` just selects one of them.
-const CATALOG_SQL = {
-  postgres: {
-    roles: `SELECT rolname AS role, rolsuper AS superuser, rolcreatedb AS create_db, rolcanlogin AS can_login, rolconnlimit AS conn_limit FROM pg_roles ORDER BY rolname`,
-    extensions: `SELECT extname AS extension, extversion AS version FROM pg_extension ORDER BY extname`,
-    tablespaces: `SELECT spcname AS tablespace, pg_catalog.pg_get_userbyid(spcowner) AS owner FROM pg_tablespace ORDER BY spcname`,
-    locks: `SELECT l.pid, l.locktype AS lock_type, l.mode, l.granted, c.relname AS relation
-      FROM pg_locks l LEFT JOIN pg_class c ON c.oid = l.relation
-      ORDER BY l.granted, l.pid LIMIT 500`,
-    settings: `SELECT name, setting AS value, unit, category FROM pg_settings ORDER BY category, name`,
-  },
-};
-
 /**
  * POST /blocking — the wait-for graph, not a flat lock list.
  *
@@ -294,21 +280,25 @@ router.post('/report', async (req, res) => {
   }
 });
 
+/**
+ * POST /catalog { connectionId, kind?, database? } — one tab of the Server info
+ * window; without `kind`, the first. What an engine can show, and the queries
+ * for it, are in serverInfo.js. The list of tabs comes with a failure too: one
+ * tab that this sign-in may not read says nothing about the others.
+ */
 router.post('/catalog', async (req, res) => {
   try {
-    const { connectionId, kind } = req.body || {};
+    const { connectionId, kind: asked, database } = req.body || {};
     if (!connectionId) return res.status(400).json({ success: false, error: 'connectionId is required' });
     const conn = loadConnection(connectionId);
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
-    const engineKind = resolveKind(conn.type);
-    const byKind = CATALOG_SQL[engineKind];
-    if (!byKind) return unsupported(res, `Admin catalog views are not available for ${conn.type} yet (PostgreSQL only).`);
-    const sql = byKind[kind];
-    if (!sql) return res.status(400).json({ success: false, error: `Unknown catalog view: ${kind}`, views: Object.keys(byKind) });
+    const views = viewsOf(resolveKind(conn.type));
+    if (!views.length) return unsupported(res, `Server info is not available for ${conn.type}.`);
+    const kind = asked ?? views[0];
+    if (!views.includes(kind)) return res.status(400).json({ success: false, error: `Unknown catalog view: ${kind}`, views });
 
-    const result = await executeQuery(conn, sql, { readOnly: true });
-    if (!result.success) return sendFailure(res, conn, result);
-    res.json({ success: true, kind, rows: result.rows || [], fields: result.fields || [], views: Object.keys(byKind) });
+    const result = await readServerInfo(database ? { ...conn, database } : conn, kind);
+    res.json({ ...result, kind, views });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

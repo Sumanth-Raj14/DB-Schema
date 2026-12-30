@@ -183,9 +183,9 @@ export const api = {
     request('/admin/sessions', { method: 'POST', body: JSON.stringify({ connectionId }), allowFailure: true }),
   killSession: (connectionId, pid) =>
     request('/admin/kill', { method: 'POST', body: JSON.stringify({ connectionId, pid }), allowFailure: true }),
-  // Read-only DB-admin catalog views (roles/extensions/tablespaces/locks/settings; pg).
-  serverCatalog: (connectionId, kind) =>
-    request('/admin/catalog', { method: 'POST', body: JSON.stringify({ connectionId, kind }), allowFailure: true }),
+  // One tab of the Server info window → {success, rows, fields, kind, views}; without `kind`, the first.
+  serverCatalog: (connectionId, kind, database) =>
+    request('/admin/catalog', { method: 'POST', body: JSON.stringify({ connectionId, kind, database }), allowFailure: true }),
 
   // Apply a migration statement-by-statement (write mode). Stops on first error.
   // Returns [{ sql, success, error?, diagnostics? }].

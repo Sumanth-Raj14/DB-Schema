@@ -4406,5 +4406,20 @@
  "⌘/Ctrl+Enter to run": "⌘/Ctrl+Enter, щоб виконати",
  "● Unsaved": "● Не збережено",
  "● tags": "● теги",
- "✗ invariant broken": "✗ інваріант порушено"
+ "✗ invariant broken": "✗ інваріант порушено",
+ "Overview": "Огляд",
+ "Settings": "Налаштування",
+ "Keyspaces": "Простори ключів",
+ "Roles": "Ролі",
+ "Groups": "Групи",
+ "Extensions": "Розширення",
+ "Tablespaces": "Табличні простори",
+ "Files": "Файли",
+ "Storage": "Сховище",
+ "Memory": "Пам’ять",
+ "Nodes": "Вузли",
+ "Clients": "Клієнти",
+ "Indices": "Індекси",
+ "Targets": "Цілі",
+ "Warehouses": "Сховища даних"
 }

@@ -4406,5 +4406,20 @@
  "⌘/Ctrl+Enter to run": "⌘/Ctrl+Enter で実行",
  "● Unsaved": "● 未保存",
  "● tags": "● タグ",
- "✗ invariant broken": "✗ 不変条件の違反"
+ "✗ invariant broken": "✗ 不変条件の違反",
+ "Overview": "概要",
+ "Settings": "設定",
+ "Keyspaces": "キースペース",
+ "Roles": "ロール",
+ "Groups": "グループ",
+ "Extensions": "拡張機能",
+ "Tablespaces": "テーブル空間",
+ "Files": "ファイル",
+ "Storage": "ストレージ",
+ "Memory": "メモリ",
+ "Nodes": "ノード",
+ "Clients": "クライアント",
+ "Indices": "インデックス",
+ "Targets": "ターゲット",
+ "Warehouses": "ウェアハウス"
 }

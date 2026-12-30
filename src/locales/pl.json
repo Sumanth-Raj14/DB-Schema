@@ -4406,5 +4406,20 @@
  "⌘/Ctrl+Enter to run": "⌘/Ctrl+Enter, aby uruchomić",
  "● Unsaved": "● Niezapisane",
  "● tags": "● tagi",
- "✗ invariant broken": "✗ naruszono niezmiennik"
+ "✗ invariant broken": "✗ naruszono niezmiennik",
+ "Overview": "Przegląd",
+ "Settings": "Ustawienia",
+ "Keyspaces": "Przestrzenie kluczy",
+ "Roles": "Role",
+ "Groups": "Grupy",
+ "Extensions": "Rozszerzenia",
+ "Tablespaces": "Przestrzenie tabel",
+ "Files": "Pliki",
+ "Storage": "Magazyn danych",
+ "Memory": "Pamięć",
+ "Nodes": "Węzły",
+ "Clients": "Klienci",
+ "Indices": "Indeksy",
+ "Targets": "Cele",
+ "Warehouses": "Hurtownie"
 }

@@ -515,11 +515,12 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 - **Failure modes:** `isUnsupported(engine)` (SQLite and other single-user/file engines) renders a dedicated empty state instead of an error.
 
 ### `src/components/ServerInfoModal.jsx`
-- **Purpose:** Read-only DB-admin catalog views (PostgreSQL) in one tabbed modal.
-- **Responsibilities:** five tabs — `roles`, `extensions`, `tablespaces`, `locks`, `settings` — each fetched from `api.serverCatalog(connectionId, kind)`; manual refresh; a generic grid whose columns come from the first row's keys, so it is robust to driver field-shape differences.
-- **Props:** `connectionId`, `onClose`.
+- **Purpose:** What a server tells about itself, for every engine, in one tabbed modal. Read-only.
+- **Responsibilities:** the tabs the server names for this engine (`server/serverInfo.js` holds them and their fixed queries, one entry per engine kind), each fetched from `api.serverCatalog(connectionId, kind, database)`; manual refresh; a generic grid. `VIEW_LABELS` has the name of every tab.
+- **Props:** `connectionId`, `database`, `onClose`. Mount it with a key per connection.
+- **Checks:** `test/serverInfo.test.mjs`; `scripts/verify-server-info.mjs` asks every tab of real servers.
 - **Dependencies:** `api.serverCatalog`, `ServerInfoModal.module.css`.
-- **Failure modes:** non-PostgreSQL engines get the server's `UNSUPPORTED` envelope, surfaced as the inline error line.
+- **Failure modes:** a tab this sign-in may not read, or this version does not have, shows the reason; the other tabs stay. Passwords inside settings are hidden by `redactRow`.
 
 ### `src/components/SearchAllModal.jsx`
 - **Purpose:** Full-text search across every text column of every table on a live connection (DBeaver's "search in tables").

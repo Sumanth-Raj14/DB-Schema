@@ -14,6 +14,7 @@ import { sslOptions, allowsPlaintextFallback } from './sslConfig.js';
 import { writesAllowed, readOnlyRefusal, readOnlyStatement, statementCount, sessionSafe } from './writeGate.js';
 import { CATALOG } from '../src/utils/engineCatalog.js';
 import { likePattern } from './rowFilter.js';
+import { readView } from './serverInfo.js';
 
 /**
  * Resolve env-vars, then run `fn` with the connection — through an SSH tunnel
@@ -1245,6 +1246,35 @@ export async function browseTable(rawConn, req) {
   });
   if (!result.success && !result.diagnostics) result.diagnostics = classifyConnectionError(result.error, rawConn);
   return { ...result, ms: Date.now() - started };
+}
+
+/** MongoDB's own commands, for the Server info window: fixed ones, which only read. */
+async function askMongo(conn, fn) {
+  const { toPlain } = await import('./drivers/mongoQuery.js');
+  const client = await mongoConnect(conn);
+  try { return await fn(async (command) => toPlain(await client.db('admin').command(command))); } finally { await client.close(); }
+}
+
+/** One tab of the Server info window: { success, rows, fields }. What the tabs are is in serverInfo.js. */
+export async function readServerInfo(rawConn, view) {
+  const result = await withConn(rawConn, async (conn) => {
+    const kind = resolveKind(conn.type);
+    const viaDriver = async (file) => (await import(`./drivers/${file}.js`)).ASK[kind];
+    const open = kind === 'mongodb' ? askMongo
+      : ['redis', 'elasticsearch'].includes(kind) ? await viaDriver('nosql')
+        : ['influxdb', 'prometheus', 'opentsdb', 'graphite'].includes(kind) ? await viaDriver('timeseries')
+          : ['jdbc', 'odbc', 'databricks'].includes(kind) ? await viaDriver(kind)
+            : (c, fn) => fn(async (text) => {
+              const r = await runExec(c, text, { readOnly: true });
+              if (!r.success) throw Object.assign(new Error(r.error), { diagnostics: r.diagnostics });
+              return r;
+            });
+    try { return await open(conn, (ask) => readView(kind, view, ask, conn)); } catch (err) {
+      return { success: false, error: err.message, ...(err.diagnostics ? { diagnostics: err.diagnostics } : {}) };
+    }
+  });
+  if (!result.success && !result.diagnostics) result.diagnostics = classifyConnectionError(result.error, rawConn);
+  return result;
 }
 
 /**

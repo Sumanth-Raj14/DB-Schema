@@ -1,36 +1,37 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { X, RefreshCw, Loader2, Server } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './ServerInfoModal.module.css';
 
-// Read-only DB-admin views (PostgreSQL). Each tab hits /admin/catalog with a kind.
-const VIEWS = ['roles', 'extensions', 'tablespaces', 'locks', 'settings'];
+// Which tabs an engine has is the server's to say (server/serverInfo.js). These are all their names.
+const VIEW_LABELS = {
+  overview: 'Overview', settings: 'Settings', status: 'Status', databases: 'Databases', keyspaces: 'Keyspaces', users: 'Users', roles: 'Roles',
+  groups: 'Groups', extensions: 'Extensions', functions: 'Functions', types: 'Types', tablespaces: 'Tablespaces', files: 'Files', storage: 'Storage',
+  memory: 'Memory', locks: 'Locks', nodes: 'Nodes', clients: 'Clients', indices: 'Indices', indexes: 'Indexes', targets: 'Targets', warehouses: 'Warehouses',
+};
 
-export default function ServerInfoModal({ connectionId, onClose }) {
-  const [kind, setKind] = useState('roles');
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+/** Mount it with a key per connection: another server has other tabs. */
+export default function ServerInfoModal({ connectionId, database, onClose }) {
+  const [asked, setAsked] = useState({});   // { kind }: without one, the server opens its first tab
+  const [got, setGot] = useState({ views: [] });   // got.asked: what it answers
+  const loading = got.asked !== asked;
+  const { views, kind, rows = [], fields: cols = [], error } = got;
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try {
-      const res = await api.serverCatalog(connectionId, kind);
-      if (res && res.success) { setRows(res.rows || []); }
-      else { setRows([]); setError((res && res.error) || 'Failed to load'); }
-    } catch (e) { setRows([]); setError(e.message); }
-    finally { setLoading(false); }
-  }, [connectionId, kind]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let left = false;
+    api.serverCatalog(connectionId, asked.kind, database).catch((e) => ({ error: e.message })).then((res) => {
+      if (left) return;   // another tab was chosen while this one was on its way
+      setGot((was) => ({ views: res?.views ?? was.views, kind: res?.kind ?? asked.kind, asked, ...(res?.success ? { rows: res.rows, fields: res.fields } : { error: res?.error || 'Failed to load' }) }));
+    });
+    return () => { left = true; };
+  }, [connectionId, database, asked]);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Column names from the first row — robust to driver field-shape differences.
-  const cols = rows[0] ? Object.keys(rows[0]) : [];
+  const open = asked.kind ?? kind;
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -39,12 +40,12 @@ export default function ServerInfoModal({ connectionId, onClose }) {
           <Server size={15} className={styles.icon} />
           <span className={styles.title}>Server info</span>
           <div className={styles.tabs}>
-            {VIEWS.map((v) => (
-              <button key={v} className={`${styles.tab} ${kind === v ? styles.tabOn : ''}`} onClick={() => setKind(v)}>{v}</button>
+            {views.map((v) => (
+              <button key={v} className={`${styles.tab} ${open === v ? styles.tabOn : ''}`} aria-pressed={open === v} onClick={() => setAsked({ kind: v })}>{VIEW_LABELS[v] ?? v}</button>
             ))}
           </div>
           <div className={styles.spacer} />
-          <button className={`btn ${styles.tool}`} onClick={load} disabled={loading} title="Refresh">
+          <button className={`btn ${styles.tool}`} onClick={() => setAsked({ kind: open })} disabled={loading} title="Refresh">
             <RefreshCw size={13} className={loading ? styles.spin : ''} />
           </button>
           <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>

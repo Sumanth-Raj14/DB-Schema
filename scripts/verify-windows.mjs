@@ -180,6 +180,22 @@ try {
     const got = await page.waitForSelector('[aria-label="Result rows"]', { timeout: 15000 }).then((e) => e.evaluate((x) => x.innerText.split(/\s+/).filter(Boolean).join(' ')), () => 'no result');
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'script-editor-ran.png') });
     report(/last query result: 2\./.test(from) && got === 'name Ada Lin', 'the script editor runs a script on the rows of the last query', got);
+    await closeAll();
+
+    // Server info on SQLite: every tab the engine has, each with rows of its own.
+    await press(TOOLS);
+    await press('button[class*="menuItem"]', 'Server info');
+    const info = '[aria-label="Server info"]';
+    await page.waitForSelector(`${info} td`, { timeout: 15000 });
+    const tabs = await page.$$eval(`${info} button[aria-pressed]`, (els) => els.map((e) => e.textContent));
+    const counts = [];
+    for (const tab of tabs) {
+      await press(`${info} button[aria-pressed]`, tab);
+      await page.waitForFunction((s) => !/Loading/.test(document.querySelector(s).innerText), { timeout: 15000 }, info);
+      counts.push(await page.$$eval(`${info} tbody tr`, (els) => els.length));
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `server-info-${tab}.png`) });
+    }
+    report(tabs.length === 5 && counts.every(Boolean), `Server info on SQLite: ${tabs.map((t, i) => `${t} ${counts[i]}`).join(', ')}`);
   }));
   report(looked >= 25, `${looked} windows were opened and looked at`);
   report(pageErrors.length === 0, 'no uncaught errors in the page', pageErrors.slice(0, 3).join(' | '));

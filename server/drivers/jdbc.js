@@ -225,6 +225,15 @@ export async function execJdbc(conn, sql, readOnly = true, params = []) {
   }
 }
 
+/** For the Server info window (serverInfo.js): what the driver itself knows about the server. */
+export const ASK = {
+  jdbc: (conn, fn) => fn(async (view) => {
+    const r = await call({ op: 'info', view, ...jdbcConfig(conn) });
+    if (!r.ok) throw new Error(r.error === 'Unknown op' ? 'The JDBC bridge is older than this app. Run:  npm run jdbc:build' : r.error);
+    return r;
+  }),
+};
+
 // Catalog schemas every JDBC database exposes but nobody wants to browse.
 const SYSTEM_SCHEMA = /^(INFORMATION_SCHEMA|SYS|SYSTEM|SYSCAT|SYSIBM|SYSSTAT|PG_CATALOG|PG_TOAST|MSDB|SYSTEM_LOBS)$/i;
 

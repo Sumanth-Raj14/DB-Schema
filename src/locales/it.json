@@ -4406,5 +4406,20 @@
  "⌘/Ctrl+Enter to run": "⌘/Ctrl+Invio per eseguire",
  "● Unsaved": "● Non salvato",
  "● tags": "● tag",
- "✗ invariant broken": "✗ invariante violata"
+ "✗ invariant broken": "✗ invariante violata",
+ "Overview": "Panoramica",
+ "Settings": "Impostazioni",
+ "Keyspaces": "Keyspace",
+ "Roles": "Ruoli",
+ "Groups": "Gruppi",
+ "Extensions": "Estensioni",
+ "Tablespaces": "Tablespace",
+ "Files": "File",
+ "Storage": "Archiviazione",
+ "Memory": "Memoria",
+ "Nodes": "Nodi",
+ "Clients": "Client",
+ "Indices": "Indici",
+ "Targets": "Destinazioni",
+ "Warehouses": "Warehouse"
 }

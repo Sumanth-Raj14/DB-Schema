@@ -4406,5 +4406,20 @@
  "⌘/Ctrl+Enter to run": "⌘/Ctrl+Enter로 실행",
  "● Unsaved": "● 저장되지 않음",
  "● tags": "● 태그",
- "✗ invariant broken": "✗ 불변 조건 위반"
+ "✗ invariant broken": "✗ 불변 조건 위반",
+ "Overview": "개요",
+ "Settings": "설정",
+ "Keyspaces": "키스페이스",
+ "Roles": "역할",
+ "Groups": "그룹",
+ "Extensions": "확장",
+ "Tablespaces": "테이블스페이스",
+ "Files": "파일",
+ "Storage": "저장소",
+ "Memory": "메모리",
+ "Nodes": "노드",
+ "Clients": "클라이언트",
+ "Indices": "인덱스",
+ "Targets": "대상",
+ "Warehouses": "웨어하우스"
 }

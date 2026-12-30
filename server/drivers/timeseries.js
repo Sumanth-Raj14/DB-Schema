@@ -73,8 +73,9 @@ function failure({ status, text }) {
   return new Error(said || `The server answered HTTP ${status}.`);
 }
 
-export async function getJson(conn, req) {
-  const res = await send(conn, req);
+export const getJson = (conn, req) => send(conn, req).then(asJson);
+
+function asJson(res) {
   if (res.status >= 400) throw failure(res);
   try { return parseJson(res.text); } catch { throw new Error('The server did not answer with JSON. Is the port right?'); }
 }
@@ -459,16 +460,20 @@ const metricTable = (name, labels, more = {}) => asTable({
 // metrics lists the rest without them.
 const MAX_LABELLED = 1000;
 
-function promRequest(conn, path, { io, wholeTimeout, ...query }) {
+function promSend(conn, path, req) {
   const prefix = String(conn.database || '').replace(/^\/*|\/+$/g, '');
   const { username: user, password } = conn;
   // User and password: Basic. A password alone is a token. A user alone names
   // the tenant, as Mimir, Cortex and Loki expect it.
   const headers = user && password ? basic(user, password) : password ? { Authorization: `Bearer ${password}` } : user ? { 'X-Scope-OrgID': user } : {};
-  return getJson(conn, {
-    path: `${prefix ? `/${prefix}` : ''}/api/v1/${path}`, headers: { ...headers, ...(query.query ? form : {}) }, io, wholeTimeout,
+  return send(conn, { ...req, path: `${prefix ? `/${prefix}` : ''}${path}`, headers: { ...headers, ...req.headers } });
+}
+
+function promRequest(conn, path, { io, wholeTimeout, ...query }) {
+  return promSend(conn, `/api/v1/${path}`, {
+    headers: query.query ? form : {}, io, wholeTimeout,
     ...(query.query ? { method: 'POST', body: String(new URLSearchParams(query)) } : { query }),
-  }).then((j) => {
+  }).then(asJson).then((j) => {
     if (j.status !== 'success') throw new Error(j.error || 'The server did not answer as Prometheus. Is the port right?');
     return j.data;
   });
@@ -589,3 +594,24 @@ const BROWSE = { influxdb: browseInflux, prometheus: browsePrometheus, opentsdb:
 
 /** One page of a table, newest first unless sorted: { success, rows, fields, total }. */
 export const browseTimeseries = (kind, conn, req) => attempt((io) => BROWSE[kind](conn, req, io));
+
+/** For the Server info window (serverInfo.js), which asks only what it has written down itself. */
+export const ASK = {
+  influxdb: async (conn, fn) => {
+    const s = await influxServer(conn, {});
+    const at = (path) => ({ path, headers: s.auth });
+    return fn({
+      major: Math.min(s.major, 3),
+      ql: async (q) => (await influxQl(s, q)).flat(),
+      // SQL needs a database, whichever: this is about the server.
+      sql: async (q) => influxSql({ ...s, db: s.db || (await influxDatabases(s))[0] || '_internal' }, q),
+      json: (path) => getJson(conn, at(path)),
+      text: async (path) => { const res = await send(conn, at(path)); if (res.status >= 400) throw failure(res); return res.text; },
+    });
+  },
+  prometheus: (conn, fn) => fn(Object.assign((path) => promRequest(conn, path, {}), {
+    text: async (path) => { const res = await promSend(conn, path, {}); if (res.status >= 400) throw failure(res); return res.text; },
+  })),
+  opentsdb: (conn, fn) => fn((path) => getJson(conn, { path, headers: maybeBasic(conn) })),
+  graphite: (conn, fn) => fn((path) => getJson(conn, { path, headers: maybeBasic(conn) })),
+};

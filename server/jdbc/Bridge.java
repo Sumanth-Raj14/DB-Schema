@@ -13,6 +13,7 @@
 //   {"op":"test",       "url":..,"user":..,"password":..,"jars":[..],"driverClass":..}
 //   {"op":"query",      ...,"sql":"...","maxRows":N}
 //   {"op":"introspect", ...}
+//   {"op":"info",       ...,"view":"overview|databases|types|functions"}
 // Replies: {"ok":true,...} or {"ok":false,"error":"..."}
 
 import java.io.BufferedReader;
@@ -136,29 +137,7 @@ public class Bridge {
             return "{\"ok\":true,\"affected\":" + ps.getUpdateCount() + ",\"fields\":[],\"rows\":[]}";
           }
           ResultSet rs = ps.getResultSet();
-          ResultSetMetaData m = rs.getMetaData();
-          int n = m.getColumnCount();
-          StringBuilder fields = new StringBuilder("[");
-          for (int i = 1; i <= n; i++) {
-            if (i > 1) fields.append(',');
-            fields.append(Json.str(m.getColumnLabel(i)));
-          }
-          fields.append(']');
-          StringBuilder rows = new StringBuilder("[");
-          int count = 0;
-          while (rs.next() && count < maxRows) {
-            if (count > 0) rows.append(',');
-            rows.append('{');
-            for (int i = 1; i <= n; i++) {
-              if (i > 1) rows.append(',');
-              rows.append(Json.str(m.getColumnLabel(i))).append(':').append(Json.val(rs.getObject(i)));
-            }
-            rows.append('}');
-            count++;
-          }
-          rows.append(']');
-          rs.close();
-          return "{\"ok\":true,\"fields\":" + fields + ",\"rows\":" + rows + "}";
+          return table(rs, maxRows);
         } finally {
           ps.close();
         }
@@ -299,7 +278,120 @@ public class Bridge {
       }
     }
 
+    if ("info".equals(op)) {
+      Connection c = connect(r);
+      try {
+        return info(c, c.getMetaData(), r.get("view"));
+      } finally {
+        c.close();
+      }
+    }
+
     return "{\"ok\":false,\"error\":\"Unknown op\"}";
+  }
+
+  /** What a query returned, as JSON. */
+  static String table(ResultSet rs, int maxRows) throws Exception {
+    ResultSetMetaData m = rs.getMetaData();
+    int n = m.getColumnCount();
+    StringBuilder fields = new StringBuilder("[");
+    for (int i = 1; i <= n; i++) {
+      if (i > 1) fields.append(',');
+      fields.append(Json.str(m.getColumnLabel(i)));
+    }
+    fields.append(']');
+    StringBuilder rows = new StringBuilder("[");
+    int count = 0;
+    while (rs.next() && count < maxRows) {
+      if (count > 0) rows.append(',');
+      rows.append('{');
+      for (int i = 1; i <= n; i++) {
+        if (i > 1) rows.append(',');
+        rows.append(Json.str(m.getColumnLabel(i))).append(':').append(Json.val(rs.getObject(i)));
+      }
+      rows.append('}');
+      count++;
+    }
+    rows.append(']');
+    rs.close();
+    return "{\"ok\":true,\"fields\":" + fields + ",\"rows\":" + rows + "}";
+  }
+
+  interface Fact { Object get() throws Exception; }
+
+  /** Rows of two columns. A driver that cannot answer one question still answers the others. */
+  static class Pairs {
+    final StringBuilder rows = new StringBuilder();
+    final String first, second;
+
+    Pairs(String first, String second) {
+      this.first = first;
+      this.second = second;
+    }
+
+    void add(String name, Fact fact) {
+      Object v;
+      try {
+        v = fact.get();
+      } catch (Throwable t) {   // AbstractMethodError is no Exception
+        return;
+      }
+      if (v == null) return;
+      if (rows.length() > 0) rows.append(',');
+      rows.append('{').append(Json.str(first)).append(':').append(Json.str(name))
+          .append(',').append(Json.str(second)).append(':').append(Json.val(v)).append('}');
+    }
+
+    String done() {
+      return "{\"ok\":true,\"fields\":[" + Json.str(first) + ',' + Json.str(second) + "],\"rows\":[" + rows + "]}";
+    }
+  }
+
+  /** What every JDBC driver can tell about its server, without a query of that server's own. */
+  static String info(Connection c, DatabaseMetaData md, String view) throws Exception {
+    if ("types".equals(view)) return table(md.getTypeInfo(), 5000);
+
+    if ("databases".equals(view)) {
+      Pairs p = new Pairs("kind", "name");
+      ResultSet cs = md.getCatalogs();
+      while (cs.next()) { String name = cs.getString(1); p.add("catalog", () -> name); }
+      cs.close();
+      ResultSet ss = md.getSchemas();
+      while (ss.next()) { String name = ss.getString(1); p.add("schema", () -> name); }
+      ss.close();
+      return p.done();
+    }
+
+    if ("functions".equals(view)) {
+      Pairs p = new Pairs("kind", "name");
+      String[] kinds = { "text", "number", "date and time", "system" };
+      Fact[] lists = { md::getStringFunctions, md::getNumericFunctions, md::getTimeDateFunctions, md::getSystemFunctions };
+      for (int i = 0; i < kinds.length; i++) {
+        String all = "";
+        try { all = String.valueOf(lists[i].get()); } catch (Throwable ignored) { /* not told */ }
+        for (String name : all.split(",")) if (!name.trim().isEmpty()) p.add(kinds[i], () -> name.trim());
+      }
+      return p.done();
+    }
+
+    Pairs p = new Pairs("name", "value");
+    p.add("product", md::getDatabaseProductName);
+    p.add("version", md::getDatabaseProductVersion);
+    p.add("driver", md::getDriverName);
+    p.add("driver_version", md::getDriverVersion);
+    p.add("jdbc_version", () -> md.getJDBCMajorVersion() + "." + md.getJDBCMinorVersion());
+    p.add("user", md::getUserName);
+    p.add("catalog", c::getCatalog);
+    p.add("schema", c::getSchema);
+    p.add("read_only", md::isReadOnly);
+    p.add("supports_transactions", md::supportsTransactions);
+    p.add("max_connections", md::getMaxConnections);
+    p.add("max_statement_length", md::getMaxStatementLength);
+    p.add("catalog_is_called", md::getCatalogTerm);
+    p.add("schema_is_called", md::getSchemaTerm);
+    p.add("quote_character", md::getIdentifierQuoteString);
+    p.add("own_keywords", md::getSQLKeywords);
+    return p.done();
   }
 
   /** Just enough JSON for this protocol: flat objects in, scalars and arrays out. */

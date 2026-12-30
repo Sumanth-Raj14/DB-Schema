@@ -382,6 +382,31 @@ test('Snowflake: the tree and the databases', async () => {
   assert.deepEqual([keyless.tables[0].columns.length, keyless.tables[0].primaryKey, keyless.database], [2, [], '"MyDb"'], 'the tree does not depend on the keys, and the name keeps its quotes');
 });
 
+test('Server info: every tab of the three is asked for as their documentation has it', async () => {
+  const { readServerInfo } = await import('../server/drivers.js');
+  const { viewsOf } = await import('../server/serverInfo.js');
+  google.statementType = 'SELECT';
+  google.answer = () => objects([{ name: 'a', value: '1' }]);
+  bricks.answer = () => inline([['key', 'STRING'], ['value', 'STRING']], [['spark.x', '1'], ['spark.db.password', 'hunter2']]);
+  flakes.answer = () => ({ columns: [['key', 'text'], ['value', 'text']], rows: [['TIMEZONE', 'UTC']] });
+  for (const [kind, conn, sent] of [
+    ['bigquery', { ...bqConn, subsystem: 'EU' }, () => bigquery.seen.at(-1).body.query],
+    ['databricks', dbxConn(), () => statements().at(-1).statement],
+    ['snowflake', snowConn(), () => queries().at(-1).sqlText],
+  ]) {
+    for (const view of viewsOf(kind)) {
+      const r = await readServerInfo(conn, view);
+      assert.ok(r.success && r.rows.length, `${kind} ${view}: ${r.error}`);
+      if (kind === 'bigquery' && view !== 'overview') assert.match(sent(), /FROM `region-eu`\.INFORMATION_SCHEMA\.\w+ /);
+      if (view === 'settings' && kind === 'databricks') {
+        assert.equal(sent(), 'SET -v');
+        assert.deepEqual(r.rows, [{ key: 'spark.x', value: '1' }, { key: 'spark.db.password', value: '********' }]);
+      }
+    }
+  }
+  assert.match((await readServerInfo({ ...bqConn, subsystem: 'eu`.x' }, 'databases')).error, /is not a BigQuery location/);
+});
+
 test('names, filters, pages and exported text are in each dialect', async () => {
   const { quoteIdent, qualifiedTable, buildWhere, makeBinder } = await import('../server/routes/data.js');
   const { pageSql, sqlLiteral, makeWriter } = await import('../server/exportStream.js');

@@ -861,4 +861,10 @@ const browseNeo4j = (conn, req) => withNeo(conn, async (s) => {
    limit, offset } → { success, rows, fields, total }. */
 
 const caught = (fn) => (conn, req) => fn(conn, req).catch(fail);
+/** For the Server info window (serverInfo.js), which asks only what it has written down itself. */
+export const ASK = {
+  redis: (conn, fn) => withRedis(conn, (c) => fn((...words) => c.sendCommand(words))),
+  elasticsearch: (conn, fn) => fn((path) => es(conn, path)),
+};
+
 export const BROWSE = { redis: caught(browseRedis), elasticsearch: caught(browseElasticsearch), cassandra: caught(browseCassandra), neo4j: caught(browseNeo4j) };
