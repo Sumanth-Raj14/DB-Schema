@@ -374,6 +374,7 @@ function toIso(generatedAt) {
  *   batchSize       Rows per multi-row INSERT (default 500).
  *   truncatedTables Map "schema.table" → cap, to annotate truncated data.
  *   errorTables     Map "schema.table" → message, to annotate fetch failures.
+ *   unordered       ["schema.table"] read in pages without a key to order by.
  * @returns {string} the complete SQL script.
  */
 export function generateSqlDump(model, rowsByTable = {}, opts = {}) {
@@ -385,6 +386,7 @@ export function generateSqlDump(model, rowsByTable = {}, opts = {}) {
   const useTransaction = opts.transaction !== false;
   const truncated = opts.truncatedTables || {};
   const errors = opts.errorTables || {};
+  const unordered = new Set(opts.unordered || []);
 
   const schemas = (m.schemas || []).filter((s) => includeSystem || !s.system);
   const tables = schemas.flatMap((s) => s.tables || []).filter((t) => t.kind === 'table');
@@ -410,6 +412,8 @@ export function generateSqlDump(model, rowsByTable = {}, opts = {}) {
   out.push(`-- Generated: ${toIso(opts.generatedAt ?? m.generatedAt)}`);
   out.push(`-- Tables:    ${tables.length}`);
   out.push('-- Portable, binary-free backup (no pg_dump/mysqldump required).');
+  // Read page by page, so not from one moment in time.
+  if (Object.values(rowsByTable).some((r) => r.length > SERVER_PAGE_CAP)) out.push('-- Rows changed while this backup was made may be missing or doubled.');
   out.push('-- ============================================================');
   out.push('');
 
@@ -442,6 +446,7 @@ export function generateSqlDump(model, rowsByTable = {}, opts = {}) {
     const rows = rowsFor(t);
     const notes = [];
     if (errors[key(t)]) notes.push(`-- WARNING: could not fetch rows for ${t.schema}.${t.name}: ${errors[key(t)]}`);
+    if (unordered.has(key(t))) notes.push(`-- WARNING: ${t.schema}.${t.name} has no primary key, so rows may be missing or doubled in this backup.`);
     if (truncated[key(t)]) notes.push(`-- NOTE: data for ${t.schema}.${t.name} truncated to ${truncated[key(t)]} rows.`);
     const stmts = insertStatements(t, rows, engine, multi, { batchSize: opts.batchSize });
     if (!notes.length && !stmts.length) continue;
@@ -524,9 +529,10 @@ export const DUMP_ROW_CAP = 1_000_000;
 
 /** What to tell the user about a finished dump: missing rows are never "success". */
 export function dumpMessage(r, done) {
-  return r.incomplete.length
-    ? [`${done}, but these tables are not complete in it: ${r.incomplete.join(', ')}`, 'warn']
-    : [`${done} (${r.rows} rows, ${r.tables} tables)`, 'success'];
+  const short = r.incomplete.filter((t) => !r.unordered?.includes(t));
+  if (short.length) return [`${done}, but these tables are not complete in it: ${r.incomplete.join(', ')}`, 'warn'];
+  if (r.unordered?.length) return [`${done}, but these tables have no primary key, so rows may be missing or doubled in it: ${r.unordered.join(', ')}`, 'warn'];
+  return [`${done} (${r.rows} rows, ${r.tables} tables)`, 'success'];
 }
 
 /**
@@ -571,6 +577,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
   const rowsByTable = {};
   const truncatedTables = {};
   const errorTables = {};
+  const unordered = [];
   let totalRows = 0;
 
   for (const t of tables) {
@@ -578,7 +585,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
     try {
       const got = await readAllRows(
         (args) => api.fetchRows(connectionId, args),
-        { database, schema: t.schema, table: t.name },
+        { database, schema: t.schema, table: t.name, tieBreak: t.primaryKey },
         maxRows,
       );
       if (got.error && !got.rows.length) {
@@ -587,6 +594,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
       } else {
         rowsByTable[k] = got.rows;
         totalRows += got.rows.length;
+        if (got.rows.length > SERVER_PAGE_CAP && !t.primaryKey?.length) unordered.push(k);
         if (got.capped) truncatedTables[k] = maxRows;
         // Rows read before a failure are kept, and the failure is still
         // reported: a partial table must not masquerade as a whole one.
@@ -606,12 +614,14 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
     maxRows,
     truncatedTables,
     errorTables,
+    unordered,
   });
 
   return {
     success: true, sql, tables: tables.length, rows: totalRows, filename: `${safeName(database)}_dump.sql`,
     // Tables whose rows are not all in the dump, so a caller can say so.
-    incomplete: [...new Set([...Object.keys(truncatedTables), ...Object.keys(errorTables)])],
+    incomplete: [...new Set([...Object.keys(truncatedTables), ...Object.keys(errorTables), ...unordered])],
+    unordered,
   };
 }
 

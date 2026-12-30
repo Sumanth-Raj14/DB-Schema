@@ -51,6 +51,14 @@ async function request(path, options = {}) {
   return data;
 }
 
+// Bytes travel as base64: written as a list of numbers they are about four times as long.
+const base64 = (bytes) => {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.slice(i, i + 0x8000));
+  return btoa(text);
+};
+const withBytes = (body) => JSON.stringify(body, (_k, v) => (v?.type === 'Buffer' && Array.isArray(v.data) ? { type: 'Buffer', base64: base64(v.data) } : v));
+
 export const api = {
   // Connections
   getConnections: () => request('/connections'),
@@ -141,11 +149,11 @@ export const api = {
   // Pass opts.sessionId (from txnBegin) to run the mutation INSIDE an open
   // manual-commit transaction instead of autocommitting it.
   updateRow: (connectionId, opts) => // opts: { database, schema, table, pk:{col:val}, changes:{col:val}, sessionId? }
-    request('/data/update', { method: 'POST', body: JSON.stringify({ connectionId, ...opts }), allowFailure: true }),
+    request('/data/update', { method: 'POST', body: withBytes({ connectionId, ...opts }), allowFailure: true }),
   insertRow: (connectionId, opts) => // opts: { database, schema, table, values:{col:val}, sessionId? }
-    request('/data/insert', { method: 'POST', body: JSON.stringify({ connectionId, ...opts }), allowFailure: true }),
+    request('/data/insert', { method: 'POST', body: withBytes({ connectionId, ...opts }), allowFailure: true }),
   deleteRow: (connectionId, opts) => // opts: { database, schema, table, pk:{col:val}, sessionId? }
-    request('/data/delete', { method: 'POST', body: JSON.stringify({ connectionId, ...opts }), allowFailure: true }),
+    request('/data/delete', { method: 'POST', body: withBytes({ connectionId, ...opts }), allowFailure: true }),
 
   // ── Phase 3: data movement + monitoring ───────────────────────────────────
   // ── Streaming export ────────────────────────────────────────────────────
@@ -173,7 +181,7 @@ export const api = {
   // Bulk insert parsed rows into a live table (parameterized batches).
   // opts: { database, schema, table, columns:[...], rows:[[...], ...] } → {success, inserted, errors?}
   bulkInsert: (connectionId, opts) =>
-    request('/data/bulk-insert', { method: 'POST', body: JSON.stringify({ connectionId, ...opts }), allowFailure: true }),
+    request('/data/bulk-insert', { method: 'POST', body: withBytes({ connectionId, ...opts }), allowFailure: true }),
   // Copy rows from a source table to a target table (possibly another connection).
   // opts: { sourceConnectionId, sourceDatabase, sourceSchema, sourceTable, targetConnectionId, targetDatabase, targetSchema, targetTable, columnMap:{srcCol:tgtCol}, truncate?, limit? } → {success, copied}
   transferData: (opts) =>

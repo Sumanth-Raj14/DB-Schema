@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer';
+
 /**
  * bind.js — parameter placeholders, per engine.
  *
@@ -7,6 +9,14 @@
  * request time, long after both modules have finished evaluating) but it is the
  * kind of thing that breaks silently when one of them grows a top-level use.
  */
+
+// Bytes as a binary cell holds them: what JSON makes of a Buffer, or the same in base64.
+const asBytes = (v) => {
+  if (v?.type !== 'Buffer' || Object.keys(v).length !== 2) return v;
+  if (Array.isArray(v.data)) return Buffer.from(v.data);
+  return typeof v.base64 === 'string' ? Buffer.from(v.base64, 'base64') : v;
+};
+const TAKES_BYTES = new Set(['sqlite', 'postgres', 'mysql', 'mssql', 'oracle']);
 
 /**
  * A fresh parameter list and a `bind(value)` that appends to it and returns the
@@ -21,7 +31,10 @@ export function makeBinder(kind) {
     // A parameter has a type, and text cannot go into a binary column even when it is NULL.
     if (kind === 'mssql' && value == null) return 'NULL';
     const i = params.length;
-    params.push(value);
+    const bytes = asBytes(value);
+    // The others would store some text in their place.
+    if (Buffer.isBuffer(bytes) && !TAKES_BYTES.has(kind)) throw new Error(`A binary value cannot be written to ${kind} from here.`);
+    params.push(bytes);
     switch (kind) {
       case 'questdb':
       case 'postgres': return `$${i + 1}`;

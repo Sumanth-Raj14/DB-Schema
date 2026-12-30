@@ -336,7 +336,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
    * a PNG saves as a real PNG rather than as its base64 transcription.
    */
   const saveToFile = () => {
-    const useBytes = detected.kind === 'image' || mode === 'hex';
+    const useBytes = !!bufferBytes(value) || detected.kind === 'image' || mode === 'hex';
     const blob = useBytes
       ? new Blob([bytes], { type: detected.mime || 'application/octet-stream' })
       : new Blob([output], { type: 'text/plain;charset=utf-8' });
@@ -362,6 +362,12 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
   const loadFromFile = (file) => {
     if (!file || !onReplace) return;
     const reader = new FileReader();
+    // A binary column takes the file's bytes, in the shape the server sends them.
+    if (bufferBytes(value) || ['hex', 'image'].includes(typeEditor)) {
+      reader.onload = () => { onReplace({ type: 'Buffer', data: Array.from(new Uint8Array(reader.result)) }); onClose(); };
+      reader.readAsArrayBuffer(file);
+      return;
+    }
     const asText = /^text\/|json|xml|csv|javascript$/i.test(file.type) || !file.type;
     reader.onload = () => {
       if (asText) onReplace(String(reader.result ?? ''));

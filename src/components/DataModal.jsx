@@ -389,14 +389,11 @@ export default function DataModal({ table, engine, connectionId, database, multi
       const res = await api.fetchRows(connectionId, {
         database, schema: table.schema, table: table.name,
         page: chunk, pageSize: chunkSize, // server paging is 0-based (offset = page * pageSize)
-        // LIMIT/OFFSET across separate statements is only stable under an ORDER BY;
-        // without one, appended chunks can repeat or skip rows. Fall back to the PK.
-        // (table.primaryKey, not the pkCols memo — that derives from `fields`, which
-        // this very function sets, and would make the reload effect loop.)
-        // ponytail: first PK column only — the server takes a single orderBy; a
-        // composite PK can still tie. Send an orderBy[] if that shows up in practice.
-        ...(sortList.length ? { orderBy: sortCol, orderDir: sortDir, orderList: sortList }
-          : table.primaryKey?.[0] ? { orderBy: table.primaryKey[0], orderDir: 'ASC' } : {}),
+        // LIMIT/OFFSET across separate statements is only stable under an ORDER BY that
+        // no two rows share, so the key settles every tie. (table.primaryKey, not the
+        // pkCols memo: that derives from `fields`, which this very function sets.)
+        ...(sortList.length ? { orderBy: sortCol, orderDir: sortDir, orderList: sortList } : {}),
+        tieBreak: table.primaryKey,
         // The server's COUNT(*) is a second full query. It only changes on a reset,
         // so appends opt out instead of paying for it once per scroll chunk.
         ...(chunk === 0 ? {} : { withCount: false }),

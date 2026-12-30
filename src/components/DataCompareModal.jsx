@@ -5,10 +5,13 @@ import {
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { nPrefix } from '../utils/rowSql';
+import { readAllRows } from '../utils/sqlDumpExport';
+import { confirmProduction } from '../utils/environment';
+import { backdrop } from '../utils/backdrop';
 import styles from './DataCompareModal.module.css';
 
-/** Max rows fetched per side. ponytail: capped compare — first CAP rows only. */
-const CAP = 5000;
+/** Max rows read from each side. ponytail: held in the browser; a larger table is compared in part. */
+const CAP = 50_000;
 /** Cap the rendered diff list so a huge diff can't lock up the DOM. */
 const LIST_CAP = 1000;
 
@@ -112,11 +115,12 @@ export default function DataCompareModal({
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   // Esc closes.
+  const close = () => { if (!applying) onClose(); };
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !applying) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, applying]);
 
   const targetConn = targetOptions.find((c) => String(c.id) === String(targetConnId));
   const dialect = dialectOf(targetConn?.type);
@@ -125,7 +129,8 @@ export default function DataCompareModal({
   // Fully-qualified target ref, schema optional.
   const targetRef = () => (targetSchema.trim() ? `${q(targetSchema.trim())}.${q(targetTable.trim())}` : q(targetTable.trim()));
 
-  const pkKey = (row) => JSON.stringify(pkCols.map((c) => (row[c] === undefined ? null : row[c])));
+  // As text: one engine sends a big number as a string where another sends a number.
+  const pkKey = (row) => JSON.stringify(pkCols.map((c) => (row[c] === undefined || row[c] === null ? null : String(row[c]))));
 
   const whereClause = (row) =>
     pkCols.map((c) => (row[c] === null || row[c] === undefined
@@ -157,44 +162,47 @@ export default function DataCompareModal({
 
     setComparing(true);
     try {
-      const fetchOpts = (extra) => ({ page: 0, pageSize: CAP, orderBy: pkCols[0], orderDir: 'ASC', ...extra });
+      // Every row, a page at a time (the server gives at most 1000), in key order.
+      const read = (conn, args) => readAllRows((a) => api.fetchRows(conn, a), { ...args, tieBreak: pkCols, withCount: false }, CAP + 1);
       const [srcRes, tgtRes] = await Promise.all([
-        api.fetchRows(sourceConnectionId, fetchOpts({ database: sourceDatabase, schema: sourceTable.schema, table: sourceTable.name })),
-        api.fetchRows(targetConnId, fetchOpts({ schema: targetSchema.trim() || undefined, table: targetTable.trim() })),
+        read(sourceConnectionId, { database: sourceDatabase, schema: sourceTable.schema, table: sourceTable.name }),
+        read(targetConnId, { schema: targetSchema.trim() || undefined, table: targetTable.trim() }),
       ]);
       if (!mounted.current) return;
-      if (!srcRes.success) { setError(`Source fetch failed: ${srcRes.error || 'unknown error'}`); return; }
-      if (!tgtRes.success) { setError(`Target fetch failed: ${tgtRes.error || 'unknown error'}`); return; }
+      if (srcRes.error) { setError(`Source fetch failed: ${srcRes.error}`); return; }
+      if (tgtRes.error) { setError(`Target fetch failed: ${tgtRes.error}`); return; }
 
-      const srcRows = srcRes.rows || [];
-      const tgtRows = tgtRes.rows || [];
+      const srcRows = srcRes.rows.slice(0, CAP);
+      const tgtRows = tgtRes.rows.slice(0, CAP);
+      const lacking = tgtRows.length && pkCols.find((c) => !(c in tgtRows[0]));
+      if (lacking) { setError(`The target table has no column ${lacking} to match rows by.`); return; }
       const srcMap = new Map(srcRows.map((r) => [pkKey(r), r]));
       const tgtMap = new Map(tgtRows.map((r) => [pkKey(r), r]));
+      if (tgtMap.size < tgtRows.length) { setError('Several target rows have the same key, so they cannot be matched one to one.'); return; }
 
       const added = [];   // in source, not target
       const removed = []; // in target, not source
       const changed = []; // same pk, some non-pk column differs → { row: sourceRow, cols: [changedCols] }
 
+      // A row is only known to be missing from a side that was read to its end.
       for (const [key, sRow] of srcMap) {
         const tRow = tgtMap.get(key);
-        if (!tRow) { added.push(sRow); continue; }
+        if (!tRow) { if (!tgtRes.capped) added.push(sRow); continue; }
         const diffCols = nonPk.filter((c) => !eq(sRow[c], tRow[c]));
         if (diffCols.length) changed.push({ row: sRow, cols: diffCols });
       }
       for (const [key, tRow] of tgtMap) {
-        if (!srcMap.has(key)) removed.push(tRow);
+        if (!srcRes.capped && !srcMap.has(key)) removed.push(tRow);
       }
 
       const ref = targetRef();
       const statements = buildStatements(added, removed, changed, ref);
       const preview = statements.length ? statements.map((s) => `${s};`).join('\n') : '';
-      const capped = (srcRes.total ?? srcRows.length) > CAP || (tgtRes.total ?? tgtRows.length) > CAP;
-
       setResult({
         added, removed, changed,
-        srcTotal: srcRes.total ?? srcRows.length,
-        tgtTotal: tgtRes.total ?? tgtRows.length,
-        capped, statements, preview,
+        srcTotal: srcRes.capped ? `${CAP}+` : srcRows.length,
+        tgtTotal: tgtRes.capped ? `${CAP}+` : tgtRows.length,
+        capped: srcRes.capped || tgtRes.capped, statements, preview,
       });
     } catch (e) {
       if (mounted.current) setError(e.message);
@@ -214,8 +222,11 @@ export default function DataCompareModal({
   const doApply = async () => {
     if (!result?.statements?.length) return;
     if (!confirmApply) { setConfirmApply(true); return; }
+    // Busy from here, so that Escape in the name prompt does not close this window too.
     setConfirmApply(false); setApplying(true);
     try {
+      const n = result.statements.length;
+      if (!targetConn || !(await confirmProduction(targetConn, `apply ${n} statement${n === 1 ? '' : 's'} to ${targetTable.trim()}`))) return;
       const results = await api.applyMigration(targetConnId, result.statements);
       const failed = results.find((r) => !r.success);
       const ok = results.filter((r) => r.success).length;
@@ -245,14 +256,14 @@ export default function DataCompareModal({
   const BadgeIcon = { added: Plus, removed: Minus, changed: Pencil };
 
   return (
-    <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={styles.overlay} {...backdrop(close)}>
       <div className={styles.modal} role="dialog" aria-label="Data compare and sync">
         {/* Header */}
         <div className={styles.header}>
           <GitCompare size={15} className={styles.icon} />
           <span className={styles.title}>Data compare &amp; sync</span>
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button className={styles.iconBtn} onClick={close} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>
@@ -333,7 +344,7 @@ export default function DataCompareModal({
               </div>
               {result.capped && (
                 <div className={styles.capNote}>
-                  <AlertTriangle size={12} /> Compared first {CAP} rows of {Math.max(result.srcTotal, result.tgtTotal)} — increase the cap or filter for a full sync.
+                  <AlertTriangle size={12} /> A table has more than {CAP} rows, so only its first rows were read. Rows that may be further on are not listed as missing.
                 </div>
               )}
 
