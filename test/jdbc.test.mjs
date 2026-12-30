@@ -49,3 +49,10 @@ test('a missing jar fails with a readable sentence, not a Java stack trace', { s
   assert.equal(/at java\.|Exception in thread/.test(res.error), false, 'no stack trace should reach the user');
   stopJdbcBridge();
 });
+
+test('blanks in an address taken from the driver list are filled from the connection', () => {
+  const conn = { type: 'jdbc', jdbcUrl: 'jdbc:db2://{host}:{port}/{database}', jdbcJars: 'x.jar', host: 'db.local', port: 50000, database: 'SAMPLE' };
+  assert.equal(jdbcConfig(conn).url, 'jdbc:db2://db.local:50000/SAMPLE');
+  assert.throws(() => jdbcConfig({ ...conn, database: '' }), /still needs database/);
+  assert.equal(jdbcConfig({ ...conn, jdbcUrl: 'jdbc:db2://typed:1/IN_FULL' }).url, 'jdbc:db2://typed:1/IN_FULL');
+});

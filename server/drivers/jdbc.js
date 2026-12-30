@@ -161,8 +161,10 @@ export function jdbcConfig(conn) {
   // engines connectable without the user knowing any vendor's URL grammar.
   const preset = CATALOG_BY_TYPE[conn.type] || {};
 
-  let url = String(conn.jdbcUrl ?? conn.jdbc_url ?? '').trim();
-  if (!url && preset.jdbcUrl) url = fillJdbcUrl(preset.jdbcUrl, conn, preset.port);
+  // {host}, {port} and {database} are filled from the connection's own fields, whether
+  // the address is the engine's own or was taken from the driver list.
+  let url = String(conn.jdbcUrl ?? conn.jdbc_url ?? '').trim() || preset.jdbcUrl || '';
+  if (url) url = fillJdbcUrl(url, conn, preset.port);
 
   let jars = jdbcJars(conn);
   if (!jars.length) {

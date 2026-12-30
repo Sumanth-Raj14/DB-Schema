@@ -4318,7 +4318,6 @@
  "{0} schema": "{0} 스키마",
  "{0} script{1} failed, so those items print as designed or blank.": "스크립트 {0}개가 실패하여 해당 항목은 디자인된 그대로 또는 빈칸으로 인쇄됩니다.",
  "{0} selected": "{0}개 선택됨",
- "{0} selected — fill in the {host}/{database} placeholders in the URL": "{0} 선택됨 — URL의 {host}/{database} 자리 표시자를 채우세요",
  "{0} sequence(s) moved past the new ids.": "시퀀스 {0}개를 새 ID 다음으로 이동했습니다.",
  "{0} settings saved": "{0} 설정이 저장되었습니다",
  "{0} shortcut": "{0} 바로 가기 키",
@@ -4461,5 +4460,6 @@
  "Connection pooling is not used through an SSH tunnel or a proxy.": "SSH 터널이나 프록시를 통해서는 연결 풀링을 사용하지 않습니다.",
  "Init SQL saved for this connection is not run on this database.": "이 연결에 저장된 초기화 SQL은 이 데이터베이스에서는 실행되지 않습니다.",
  "SSH password or key passphrase": "SSH 비밀번호 또는 키 암호",
- "Optional. Used instead of the password; if it has a passphrase, enter that above": "선택 사항입니다. 비밀번호 대신 사용합니다. 암호가 있으면 위에 입력하세요"
+ "Optional. Used instead of the password; if it has a passphrase, enter that above": "선택 사항입니다. 비밀번호 대신 사용합니다. 암호가 있으면 위에 입력하세요",
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} 선택됨 — 호스트, 포트, 데이터베이스가 URL의 빈칸을 채웁니다"
 }

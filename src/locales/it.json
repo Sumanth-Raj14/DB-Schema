@@ -4318,7 +4318,6 @@
  "{0} schema": "Schema: {0}",
  "{0} script{1} failed, so those items print as designed or blank.": "Script non riusciti: {0}. Gli elementi interessati vengono stampati come progettati o vuoti.",
  "{0} selected": "{0} selezionate",
- "{0} selected — fill in the {host}/{database} placeholders in the URL": "{0} selezionato: compilare i segnaposto {host}/{database} nell'URL",
  "{0} sequence(s) moved past the new ids.": "Sequenze portate oltre i nuovi ID: {0}.",
  "{0} settings saved": "Impostazioni di {0} salvate",
  "{0} shortcut": "Scorciatoia: {0}",
@@ -4461,5 +4460,6 @@
  "Connection pooling is not used through an SSH tunnel or a proxy.": "Il pool di connessioni non si usa attraverso un tunnel SSH o un proxy.",
  "Init SQL saved for this connection is not run on this database.": "L'SQL iniziale salvato per questa connessione non viene eseguito su questo database.",
  "SSH password or key passphrase": "Password SSH o passphrase della chiave",
- "Optional. Used instead of the password; if it has a passphrase, enter that above": "Facoltativa. Usata al posto della password; se ha una passphrase, inserirla sopra"
+ "Optional. Used instead of the password; if it has a passphrase, enter that above": "Facoltativa. Usata al posto della password; se ha una passphrase, inserirla sopra",
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} selezionato: Host, Porta e Database compilano gli spazi nell’URL"
 }

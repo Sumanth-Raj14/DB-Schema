@@ -4318,7 +4318,6 @@
  "{0} schema": "{0}のスキーマ",
  "{0} script{1} failed, so those items print as designed or blank.": "{0} 個のスクリプトが失敗したため、該当する項目はデザインどおり、または空白で印刷されます。",
  "{0} selected": "{0} 件選択中",
- "{0} selected — fill in the {host}/{database} placeholders in the URL": "{0} を選択しました — URL の {host}/{database} プレースホルダーを入力してください",
  "{0} sequence(s) moved past the new ids.": "{0} 個のシーケンスを新しい ID の次まで進めました。",
  "{0} settings saved": "{0} の設定を保存しました",
  "{0} shortcut": "{0} のショートカット",
@@ -4461,5 +4460,6 @@
  "Connection pooling is not used through an SSH tunnel or a proxy.": "SSH トンネルやプロキシ経由では接続プールを使いません。",
  "Init SQL saved for this connection is not run on this database.": "この接続に保存された初期化 SQL は、このデータベースでは実行されません。",
  "SSH password or key passphrase": "SSH パスワードまたは鍵のパスフレーズ",
- "Optional. Used instead of the password; if it has a passphrase, enter that above": "省略できます。パスワードの代わりに使います。パスフレーズがある場合は上に入力してください"
+ "Optional. Used instead of the password; if it has a passphrase, enter that above": "省略できます。パスワードの代わりに使います。パスフレーズがある場合は上に入力してください",
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} を選択しました — ホスト、ポート、データベースが URL の空欄に入ります"
 }

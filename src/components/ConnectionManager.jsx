@@ -916,8 +916,9 @@ export default function ConnectionManager() {
           updateField('jdbcJars', d.jar || '');
           updateField('jdbcDriver', d.driverClass || '');
           if (!form.jdbcUrl) updateField('jdbcUrl', d.urlTemplate || '');
+          if (d.defaultPort) updateField('port', d.defaultPort);
           setDriverMgrOpen(false);
-          toast?.(`${d.name} selected — fill in the {host}/{database} placeholders in the URL`, 'success');
+          toast?.(`${d.name} selected — Host, Port and Database fill the blanks in the URL`, 'success');
         }}
       />
     </>

@@ -4318,7 +4318,6 @@
  "{0} schema": "Схема: {0}",
  "{0} script{1} failed, so those items print as designed or blank.": "Скриптів із помилкою: {0}. Відповідні елементи буде надруковано за макетом або порожніми.",
  "{0} selected": "Вибрано: {0}",
- "{0} selected — fill in the {host}/{database} placeholders in the URL": "Вибрано {0} — заповніть заповнювачі {host}/{database} в URL",
  "{0} sequence(s) moved past the new ids.": "Послідовностей, пересунутих за нові ідентифікатори: {0}.",
  "{0} settings saved": "Налаштування {0} збережено",
  "{0} shortcut": "Комбінація: {0}",
@@ -4461,5 +4460,6 @@
  "Connection pooling is not used through an SSH tunnel or a proxy.": "Пул з'єднань не використовується через SSH-тунель або проксі.",
  "Init SQL saved for this connection is not run on this database.": "Збережений для цього з'єднання Init SQL у цій базі даних не виконується.",
  "SSH password or key passphrase": "Пароль SSH або парольна фраза ключа",
- "Optional. Used instead of the password; if it has a passphrase, enter that above": "Необов'язково. Використовується замість пароля; якщо ключ має парольну фразу, введіть її вище"
+ "Optional. Used instead of the password; if it has a passphrase, enter that above": "Необов'язково. Використовується замість пароля; якщо ключ має парольну фразу, введіть її вище",
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "Вибрано {0}: хост, порт і база даних підставляються в пропуски URL"
 }
