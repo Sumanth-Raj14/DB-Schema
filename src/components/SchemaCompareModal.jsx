@@ -7,6 +7,7 @@ import { api } from '../utils/api';
 import { buildRelationalSchema, isSystemSchema } from '../utils/relationalModel';
 import { compareSchemas, syncDDL } from '../utils/schemaCompare';
 import { compareTints, compareSummary } from '../utils/erdCompare';
+import { confirmProduction } from '../utils/environment';
 import Diagnostics from './Diagnostics';
 import styles from './SchemaCompareModal.module.css';
 
@@ -70,9 +71,9 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  // Esc closes.
+  // Esc closes, unless it was already used to cancel the production question on top.
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -137,8 +138,8 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
   }, [phase, srcModel, tgtModel, srcSchema, tgtSchema]);
 
   const ddl = useMemo(
-    () => (diff ? syncDDL(diff, dialect, { includeDestructive }) : null),
-    [diff, dialect, includeDestructive]
+    () => (diff ? syncDDL(diff, dialect, { includeDestructive, targetSchema: tgtSchema }) : null),
+    [diff, dialect, includeDestructive, tgtSchema]
   );
 
   const inSync = diff && !diff.added.length && !diff.removed.length && !diff.changed.length;
@@ -162,10 +163,14 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
   const doApply = async () => {
     const stmts = execStatements();
     if (!stmts.length) { toast?.('Nothing to apply — target already matches source', 'info'); return; }
+    // Without the connection the production guard would have nothing to check and would pass.
+    if (!tgtConn) { toast?.('The target connection is no longer available', 'error'); return; }
     const ok = window.confirm(
-      `Apply ${stmts.length} statement${stmts.length === 1 ? '' : 's'} to "${tgtConn?.name || 'target'}"${tgtDb ? ` (database "${tgtDb}")` : ''}?\n\nThis modifies the target database and cannot be undone.`
+      `Apply ${stmts.length} statement${stmts.length === 1 ? '' : 's'} to "${tgtConn.name || 'target'}"${tgtDb ? ` (database "${tgtDb}")` : ''}?\n\nThis modifies the target database and cannot be undone.`
     );
     if (!ok) return;
+    if (!await confirmProduction(tgtConn, `apply ${stmts.length} DDL statement${stmts.length === 1 ? '' : 's'} to schema ${tgtSchema}`)) return;
+    if (!mounted.current) return;
     setApplying(true); setApplyResults(null);
     try {
       // Same statement-by-statement flow as api.applyMigration, but threads the

@@ -144,12 +144,16 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
   return stmts;
 }
 
-/** Emit DDL to drop an existing foreign key constraint. */
+/** `schema.name`, quoted. Without a schema the server picks one from its search path. */
+const inSchema = (schema, name, q) => (schema ? `${q(schema)}.${q(name)}` : q(name));
+
+/** Emit DDL to drop an existing foreign key constraint. `spec.fromSchema` is optional. */
 export function dropForeignKeyDDL(spec, dialect = 'postgresql') {
   const q = (n) => quoteIdent(n, dialect);
   if (isSqlite(dialect)) return `-- SQLite cannot drop a foreign key with ALTER TABLE; recreate ${spec.fromTable} without it.`;
-  if (isMysql(dialect)) return `ALTER TABLE ${q(spec.fromTable)} DROP FOREIGN KEY ${q(spec.name)};`;
-  return `ALTER TABLE ${q(spec.fromTable)} DROP CONSTRAINT ${q(spec.name)};`;
+  const from = inSchema(spec.fromSchema, spec.fromTable, q);
+  if (isMysql(dialect)) return `ALTER TABLE ${from} DROP FOREIGN KEY ${q(spec.name)};`;
+  return `ALTER TABLE ${from} DROP CONSTRAINT ${q(spec.name)};`;
 }
 
 export function diffTableToSQL(before, edited, dialect = 'postgresql') {
@@ -182,14 +186,15 @@ function createQuestTable({ name, columns, primaryKey = [] }, q) {
 }
 
 /** CREATE INDEX DDL for a (possibly composite / unique) index on a table.
- * index = { name?, columns:[colName], unique? }. Empty column list → '' (skipped). */
-export function createIndexDDL(tableName, index, dialect = 'postgresql') {
+ * index = { name?, columns:[colName], unique? }. Empty column list → '' (skipped).
+ * `schema` (optional) is the table's; the index goes where its table is. */
+export function createIndexDDL(tableName, index, dialect = 'postgresql', schema = '') {
   const q = (n) => quoteIdent(n, dialect);
   const cols = (index.columns || []).filter(Boolean);
   if (!cols.length) return '';
   if (isQuest(dialect)) return cols.map((c) => `ALTER TABLE ${q(tableName)} ALTER COLUMN ${q(c)} ADD INDEX;`).join('\n');
   const name = (index.name && index.name.trim()) || `idx_${tableName}_${cols.join('_')}`;
-  return `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${q(name)} ON ${q(tableName)} (${cols.map(q).join(', ')});`;
+  return `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${q(name)} ON ${inSchema(schema, tableName, q)} (${cols.map(q).join(', ')});`;
 }
 
 /** Full schema script: all CREATE TABLEs, then FK constraints as ALTERs. SQLite
@@ -231,16 +236,16 @@ export function splitStatements(sql) {
     .filter((s) => s.length > 0 && !/^--/.test(s));
 }
 
-function foreignKeyClause({ fromColumns, toTable, toColumns, onDelete, onUpdate }, q) {
+function foreignKeyClause({ fromColumns, toSchema, toTable, toColumns, onDelete, onUpdate }, q) {
   // SQLite allows REFERENCES without columns: the other table's primary key.
   const to = (toColumns || []).filter(Boolean);
-  return `FOREIGN KEY (${fromColumns.map(q).join(', ')}) REFERENCES ${q(toTable)}${to.length ? ` (${to.map(q).join(', ')})` : ''}`
+  return `FOREIGN KEY (${fromColumns.map(q).join(', ')}) REFERENCES ${inSchema(toSchema, toTable, q)}${to.length ? ` (${to.map(q).join(', ')})` : ''}`
     + `${onDelete ? ` ON DELETE ${onDelete}` : ''}${onUpdate ? ` ON UPDATE ${onUpdate}` : ''}`;
 }
 
 /**
  * Emit DDL for a new foreign key (relationship drag-to-create).
- * @param {Object} spec { fromTable, fromColumns:[], toTable, toColumns:[], name?, onDelete?, onUpdate? }
+ * @param {Object} spec { fromSchema?, fromTable, fromColumns:[], toSchema?, toTable, toColumns:[], name?, onDelete?, onUpdate? }
  * @returns {string}
  */
 export function foreignKeyDDL(spec, dialect = 'postgresql') {
@@ -252,5 +257,5 @@ export function foreignKeyDDL(spec, dialect = 'postgresql') {
       `REFERENCES ${spec.toTable} (${spec.toColumns.join(', ')})` +
       `${spec.onDelete ? ` ON DELETE ${spec.onDelete}` : ''}${spec.onUpdate ? ` ON UPDATE ${spec.onUpdate}` : ''}.`;
   }
-  return `ALTER TABLE ${q(spec.fromTable)} ADD CONSTRAINT ${q(name)} ${foreignKeyClause(spec, q)};`;
+  return `ALTER TABLE ${inSchema(spec.fromSchema, spec.fromTable, q)} ADD CONSTRAINT ${q(name)} ${foreignKeyClause(spec, q)};`;
 }

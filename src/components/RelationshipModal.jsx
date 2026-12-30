@@ -28,7 +28,8 @@ export default function RelationshipModal({ fromTable, toTable, initialFromColum
   const removePair = (i) => setPairs((ps) => (ps.length > 1 ? ps.filter((_, j) => j !== i) : ps));
 
   const sql = useMemo(() => foreignKeyDDL(
-    { fromTable: fromTable.name, fromColumns: pairs.map((p) => p.from), toTable: toTable.name, toColumns: pairs.map((p) => p.to), onDelete: onDelete || undefined, onUpdate: onUpdate || undefined },
+    // With their schemas: a bare name means whichever table of that name the server finds first.
+    { fromSchema: fromTable.schema, fromTable: fromTable.name, fromColumns: pairs.map((p) => p.from), toSchema: toTable.schema, toTable: toTable.name, toColumns: pairs.map((p) => p.to), onDelete: onDelete || undefined, onUpdate: onUpdate || undefined },
     dialect
   ), [fromTable, toTable, pairs, onDelete, onUpdate, dialect]);
 

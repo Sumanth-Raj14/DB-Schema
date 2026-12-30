@@ -114,8 +114,10 @@ export const isSystemDatabase = (name) => SYSTEM_DB_RE.test(String(name || ''));
 export function formatType(col) {
   const base = col.type || col.rawType || 'unknown';
   if (col.maxLength) return `${base}(${col.maxLength})`;
-  if (col.precision != null && col.scale != null) return `${base}(${col.precision},${col.scale})`;
-  if (col.precision != null && /^(numeric|decimal|number)$/i.test(base)) return `${base}(${col.precision})`;
+  // Only these take a size: engines also report a precision for whole numbers, and `int4(32,0)` is not a type.
+  if (col.precision != null && /^(numeric|decimal|dec|newdecimal|number)$/i.test(base)) {
+    return col.scale != null ? `${base}(${col.precision},${col.scale})` : `${base}(${col.precision})`;
+  }
   return base;
 }
 
