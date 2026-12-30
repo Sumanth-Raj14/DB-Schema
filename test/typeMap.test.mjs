@@ -327,4 +327,14 @@ test('copying into an engine with no type table says the types were not converte
     assert.match(losses[0].note, /not converted/);
   }
   assert.equal(mapTable(table, 'duckdb', 'duckdb').losses.length, 0, 'the same engine needs no conversion');
+
+  // Sizes and defaults still go over, as they do for every other target.
+  const sized = mapTable({ columns: [
+    { name: 'n', type: 'numeric', precision: 20, scale: 6 },
+    { name: 's', type: 'character varying', maxLength: 400 },
+    { name: 'id', type: 'integer', default: "nextval('t_id_seq'::regclass)" },
+    { name: 'at', type: 'timestamp', columnDefault: 'now()' },
+  ] }, 'duckdb', 'postgres').table.columns;
+  assert.deepEqual(sized.map((c) => c.type), ['numeric(20, 6)', 'character varying(400)', 'integer', 'timestamp']);
+  assert.deepEqual(sized.map((c) => c.default), [null, null, null, 'CURRENT_TIMESTAMP']);
 });
