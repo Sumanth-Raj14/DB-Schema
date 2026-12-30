@@ -53,7 +53,7 @@ router.post('/', async (req, res) => {
 
     // allowWrite is honored only when the server is explicitly started in write
     // mode (ALLOW_DB_WRITES=1); a client cannot grant itself write access.
-    const writesPermitted = allowWrite && process.env.ALLOW_DB_WRITES === '1';
+    const writesPermitted = allowWrite && writesAllowed();
     const conn = getDb().prepare('SELECT * FROM connections WHERE id=?').get(connectionId);
     // Read as SQL, a Graphite target or a Flux comment can look like a write.
     // Those engines' drivers have a read-only check of their own language.

@@ -13,15 +13,20 @@
  * sandboxes (/api/learn, /api/sandbox, /api/practice), which use their own
  * SQLite handles and never touch a user's database.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { splitStatements } from '../src/utils/sqlInspect.js';
 
 // The read-only statement check lives in src/ so browser code (the report
 // scripts) runs the very same decision; re-exported for existing callers.
 export { readOnlyStatement, readOnlyPragma, READ_ONLY_PRAGMAS } from '../src/utils/readOnlySql.js';
 
-/** Is the server allowed to change user databases? Read at call time, not import time. */
+// Set around a viewer's request: read-only, however the server was started.
+const readingOnly = new AsyncLocalStorage();
+export const asReadOnly = (fn) => readingOnly.run(true, fn);
+
+/** May the request at hand change user databases? Read at call time, not import time. */
 export function writesAllowed(env = process.env) {
-  return env.ALLOW_DB_WRITES === '1';
+  return env.ALLOW_DB_WRITES === '1' && !readingOnly.getStore();
 }
 
 /** The refusal every write path returns, so the UI can recognise it by code. */

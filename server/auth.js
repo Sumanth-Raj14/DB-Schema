@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { getDb } from './db.js';
+import { asReadOnly } from './writeGate.js';
 
 // Password hashing with scrypt (built-in; no external deps). Stored as salt:hash hex.
 export function hashPassword(password) {
@@ -99,6 +100,14 @@ const ADMIN_ROUTES = [
   { methods: 'any', path: /^\/api\/audit(\/|$)/i },
   { methods: 'any', path: /^\/api\/discover(\/|$)/i },   // looks around the server's own network
 ];
+// The reads the app sends as POST. Everything else a viewer sends is refused. A new
+// route belongs here only if it takes its right to write from writesAllowed().
+const VIEWER_POSTS = new RegExp('^/api/(' + [
+  'query(/(cancel|translate|explain))?', 'data/(rows|mongo|redis)', 'schema/(introspect|databases)', 'search',
+  'export/estimate', 'history', 'admin/(catalog|dependencies|pg-objects)', 'connections/test/[^/]+', 'vcs/diff',
+  'learn/query', 'sandbox/grade',
+].join('|') + ')/?$', 'i');
+
 export const needsAdmin = (method, path) => ADMIN_ROUTES.some((r) =>
   (r.methods === 'any' || (r.methods === 'delete' ? method === 'DELETE' : !['GET', 'HEAD', 'OPTIONS'].includes(method))) && r.path.test(path));
 
@@ -108,11 +117,14 @@ export function requireAuth(req, res, next) {
   if (!user) return res.status(401).json({ success: false, error: 'Authentication required' });
   req.user = user;
   const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-  if (mutating && !canWrite(user.role)) {
-    return res.status(403).json({ success: false, error: 'Read-only role: write not permitted' });
+  const path = `${req.baseUrl}${req.path}`;
+  const viewer = !canWrite(user.role);
+  if (viewer && mutating && !(req.method === 'POST' && VIEWER_POSTS.test(path))) {
+    return res.status(403).json({ success: false, code: 'READ_ONLY', error: 'Your account can only read. Ask an administrator for a role that can change things.' });
   }
-  if (!canAdmin(user.role) && needsAdmin(req.method, `${req.baseUrl}${req.path}`)) {
+  if (!canAdmin(user.role) && needsAdmin(req.method, path)) {
     return res.status(403).json({ success: false, error: 'Only an administrator can do this on a shared server.' });
   }
+  if (viewer) return asReadOnly(next);
   next();
 }

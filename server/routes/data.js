@@ -14,6 +14,7 @@ import { makeBinder, pageClause, LITERAL_LIMIT } from '../bind.js';
 import { questdbPage } from '../drivers/pgTimeseries.js';
 import { getDb } from '../db.js';
 import { executeQuery, executeTransaction, resolveKind, txnExec, introspectSchema, mongoOp, browseTable } from '../drivers.js';
+import { writesAllowed } from '../writeGate.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 import { redisTypeOp } from '../drivers/nosql.js';
 import { decryptConnSecrets } from '../crypto.js';
@@ -863,7 +864,7 @@ router.post('/mongo', async (req, res) => {
     const { connectionId, database, op } = req.body || {};
     if (!connectionId || !op) return res.status(400).json({ success: false, error: 'connectionId and op are required' });
     const isWrite = op === 'applyValidator' || op === 'update';
-    if (isWrite && process.env.ALLOW_DB_WRITES !== '1') {
+    if (isWrite && !writesAllowed()) {
       return res.status(403).json({ success: false, code: 'READ_ONLY', error: 'This writes to the database. Start with ALLOW_DB_WRITES=1 to allow it.' });
     }
     const conn = loadConnection(connectionId);
@@ -884,7 +885,7 @@ router.post('/redis', async (req, res) => {
     const { connectionId, op } = req.body || {};
     if (!connectionId || !op) return res.status(400).json({ success: false, error: 'connectionId and op are required' });
     const isWrite = op === 'edit' || op === 'ttl';
-    if (isWrite && process.env.ALLOW_DB_WRITES !== '1') {
+    if (isWrite && !writesAllowed()) {
       return res.status(403).json({ success: false, code: 'READ_ONLY', error: 'This writes to the database. Start with ALLOW_DB_WRITES=1 to allow it.' });
     }
     const conn = loadConnection(connectionId);
