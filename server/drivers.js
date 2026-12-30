@@ -17,18 +17,40 @@ import { CATALOG } from '../src/utils/engineCatalog.js';
 import { likePattern } from './rowFilter.js';
 import { readView } from './serverInfo.js';
 
+// AWS signs in to PostgreSQL and MySQL this way, and only over TLS.
+const usesIam = (conn) => (conn.auth_mode ?? conn.authMode) === 'aws-iam' && ['postgres', 'mysql'].includes(resolveKind(conn.type));
+
+// Reached over HTTPS under their own names, which a local forward would replace.
+const NO_HOP = new Set(['snowflake', 'bigquery', 'databricks']);
+
+/** A saved connection as it is to be used. */
+function prepare(rawConn) {
+  const conn = resolveConnEnv(rawConn);
+  return usesIam(conn) && allowsPlaintextFallback(conn) ? { ...conn, ssl_mode: 'require' } : conn;
+}
+
+/** What opens the way to the server, when the connection does not go straight there. */
+function hopOf(conn) {
+  if (NO_HOP.has(resolveKind(conn.type))) return null;
+  // SSH wins when both are configured: a bastion is the outer hop, and the
+  // proxy would then be dialled from the wrong side of the network anyway.
+  return sshEnabled(conn) ? openTunnel : proxyEnabled(conn) ? openProxyTunnel : null;
+}
+
+// An AWS token is signed for the server's own address. A pool would outlive the
+// tunnel and, with a new local port each time, never be used a second time.
+const through = (conn, tunnel) => ({ ...conn, host: tunnel.host, port: tunnel.port, signedFor: { host: conn.host, port: conn.port }, pooled: 0 });
+
 /**
  * Resolve env-vars, then run `fn` with the connection — through an SSH tunnel
  * when one is configured (host/port rewritten to the local forwarded endpoint,
  * tunnel always closed afterward). Non-SSH connections run `fn` directly.
  */
 async function withConn(rawConn, fn) {
-  const conn = resolveConnEnv(rawConn);
-  // SSH wins when both are configured: a bastion is the outer hop, and the
-  // proxy would then be dialled from the wrong side of the network anyway.
-  const viaSsh = sshEnabled(conn);
-  const open = viaSsh ? openTunnel : (proxyEnabled(conn) ? openProxyTunnel : null);
+  const conn = prepare(rawConn);
+  const open = hopOf(conn);
   if (!open) return fn(conn);
+  const viaSsh = open === openTunnel;
   let tunnel;
   try { tunnel = await open(conn); }
   catch (err) {
@@ -53,7 +75,7 @@ async function withConn(rawConn, fn) {
       },
     };
   }
-  try { return await fn({ ...conn, host: tunnel.host, port: tunnel.port }); }
+  try { return await fn(through(conn, tunnel)); }
   finally { tunnel.close(); }
 }
 
@@ -277,10 +299,11 @@ export function mysqlCell(field, next) {
 
 /** The options of every MySQL connection, so a value reads the same whichever path fetched it. */
 async function mysqlConfig(conn, timeout) {
-  const auth = await resolveAuth(conn);
+  const { password } = await resolveAuth(conn);
+  const iam = typeof password === 'function';
   return {
     host: conn.host, port: conn.port,
-    database: conn.database, user: conn.username, password: auth.password,
+    database: conn.database, user: conn.username, password: iam ? password() : password,
     connectTimeout: timeoutMs(conn, timeout),
     ssl: mysqlSsl(conn),
     typeCast: mysqlCell,
@@ -291,7 +314,11 @@ async function mysqlConfig(conn, timeout) {
     maxPreparedStatements: 100,
     // What MariaDB on Windows asks for after a wrong password. mysql2 would report
     // an unknown plugin, which says nothing about the password.
-    authPlugins: { auth_gssapi_client: () => () => { throw new Error('Access denied: the server did not accept the password, and Windows sign-in is not supported here.'); } },
+    authPlugins: {
+      auth_gssapi_client: () => () => { throw new Error('Access denied: the server did not accept the password, and Windows sign-in is not supported here.'); },
+      // How RDS asks for an IAM token. Without a plugin of ours mysql2 refuses to send it.
+      ...(iam ? { mysql_clear_password: () => () => Buffer.from(`${password()}\0`) } : {}),
+    },
     ...await sessionExtras(conn, 'mysql'),
     multipleStatements: false,
   };
@@ -634,11 +661,11 @@ const noSession = () => ({ success: false, code: 'NO_SESSION', error: 'Transacti
 // Resolve env-vars and open an SSH or proxy tunnel that OUTLIVES the call (withConn closes
 // its tunnel in a finally, which would kill a long-lived session's route).
 async function openTxnHandle(rawConn) {
-  const conn = resolveConnEnv(rawConn);
-  const open = sshEnabled(conn) ? openTunnel : proxyEnabled(conn) ? openProxyTunnel : null;
+  const conn = prepare(rawConn);
+  const open = hopOf(conn);
   if (!open) return { conn, tunnel: null };
   const tunnel = await open(conn);
-  return { conn: { ...conn, host: tunnel.host, port: tunnel.port }, tunnel };
+  return { conn: through(conn, tunnel), tunnel };
 }
 
 // Release whatever was acquired. Never throws — used on the failure path too.
@@ -953,8 +980,9 @@ async function sessionExtras(conn, kind) {
  * The effective password for a connection.
  *
  * Normally the stored password. When the connection is set to AWS IAM auth, it
- * is instead a freshly-minted RDS auth token — a SigV4-presigned string that is
- * valid for 15 minutes, so it is generated per connection, never stored. The
+ * is instead a function that mints an RDS auth token — a SigV4-presigned string
+ * that is valid for 15 minutes, so it is made anew for each connection (a pool
+ * opens them for as long as it lives), never stored. The
  * AWS credentials come from the connection or, if absent there, from the
  * standard environment variables, which is how most deployments supply them.
  *
@@ -964,11 +992,12 @@ async function sessionExtras(conn, kind) {
  * not live-verified end to end.
  */
 async function resolveAuth(conn) {
-  if ((conn.auth_mode ?? conn.authMode) !== 'aws-iam') return { password: conn.password ?? '' };
+  if (!usesIam(conn)) return { password: conn.password ?? '' };
   const { rdsAuthToken } = await import('./awsSigV4.js');
-  const token = rdsAuthToken({
-    host: conn.host,
-    port: conn.port || 5432,
+  const { host, port } = conn.signedFor ?? conn;
+  const token = () => rdsAuthToken({
+    host,
+    port: port || ENGINES[conn.type]?.defaultPort,
     username: conn.username,
     region: conn.aws_region || conn.awsRegion || process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION,
     accessKeyId: conn.aws_access_key_id || conn.awsAccessKeyId || process.env.AWS_ACCESS_KEY_ID,
@@ -976,9 +1005,8 @@ async function resolveAuth(conn) {
     sessionToken: conn.aws_session_token || process.env.AWS_SESSION_TOKEN,
     date: new Date(),
   });
-  // The RDS token replaces the password; IAM connections are also TLS-required
-  // by AWS, so a caller that forgot to set SSL still gets an encrypted channel.
-  return { password: token, requireSsl: true };
+  token(); // something missing is said now, before the server is called
+  return { password: token };
 }
 
 /**
@@ -1035,7 +1063,7 @@ async function execPostgres(conn, sql, readOnly = true, params = [], cancelToken
           pool.on('error', () => {});
           return pool;
         },
-        { onEvict: (p) => p.end() });
+        { onEvict: (p) => p.end(), owner: conn.id });
       const client = await pool.connect();
       try {
         armCancel(client);
@@ -1102,7 +1130,7 @@ async function execMysql(conn, sql, readOnly = true, params = [], cancelToken) {
           const [mysql, cfg] = [await lazyLoadMysql(), await mysqlConfig(conn, 10000)];
           return mysql.createPool({ ...cfg, ssl: await mysqlEffectiveSsl(mysql, cfg, allowsPlaintextFallback(conn)), connectionLimit: 5, idleTimeout: 30000 });
         },
-        { onEvict: (p) => p.end() });
+        { onEvict: (p) => p.end(), owner: conn.id });
       const c = await pool.getConnection();
       try {
         armCancel(c);
@@ -1150,7 +1178,7 @@ export const mssqlErrorLog = (conn) => withConn(conn, async (c) => {
 /** A connection for one statement. With pooling, one that an earlier statement has finished with. */
 async function borrowMssql(conn) {
   if (!conn.pooled) { const db = await openMssql(conn); return { db, giveBack: () => db.end() }; }
-  const idle = await acquirePool(`mssql:${poolKey(conn)}`, () => [], { onEvict: (list) => { list.evicted = true; list.forEach((db) => db.end()); } });
+  const idle = await acquirePool(`mssql:${poolKey(conn)}`, () => [], { onEvict: (list) => { list.evicted = true; list.forEach((db) => db.end()); }, owner: conn.id });
   let db;
   do db = idle.pop(); while (db?.closed);
   db ??= await openMssql(conn);

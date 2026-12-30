@@ -12,6 +12,7 @@ import { buildExport, parseImport, planImport, missingPaths, describePlan } from
 import { ddlKind } from '../../src/utils/objectDdl.js';
 import { authEnabled, canAdmin } from '../auth.js';
 import { recordAudit } from '../audit.js';
+import { closePools } from '../pool.js';
 
 const router = Router();
 
@@ -159,6 +160,7 @@ router.put('/:id', (req, res) => {
            String(authMode || ''), String(awsRegion || ''), String(awsAccessKeyId || ''),
            keep(awsSecretAccessKey, existing.aws_secret_access_key),
            req.params.id);
+    closePools(req.params.id); // they were opened with the old settings
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -275,6 +277,7 @@ router.post('/import', (req, res) => {
       'jdbc_url', 'jdbc_jars', 'jdbc_driver',
       'init_sql', 'keep_alive', 'driver_props',
       'ssl_mode', 'ssl_ca', 'ssl_cert', 'ssl_key', 'ssl_server_name',
+      'auth_mode', 'aws_region', 'aws_access_key_id',
     ];
     const ENCRYPTED = ['password', 'ssh_password', 'ssh_private_key', 'connection_string', 'proxy_password', 'ssl_key_password', 'aws_secret_access_key'];
 
@@ -290,6 +293,8 @@ router.post('/import', (req, res) => {
 
         const cols = COLUMNS.filter((k) => c[k] !== undefined);
         const vals = cols.map((k) => c[k]);
+        // An export leaves an empty sign-in mode out. Overwriting must not keep the old one.
+        if (step.action === 'overwrite' && c.auth_mode === undefined) { cols.push('auth_mode'); vals.push(''); }
         // Secrets are only present when the file carried them; they are
         // re-encrypted on the way in, never stored as they arrived.
         for (const k of ENCRYPTED) {
@@ -320,6 +325,7 @@ router.delete('/:id', (req, res) => {
   try {
     const db = getDb();
     db.prepare('DELETE FROM connections WHERE id=?').run(req.params.id);
+    closePools(req.params.id);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

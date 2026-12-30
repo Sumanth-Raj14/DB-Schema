@@ -10,6 +10,7 @@
  *   password   a personal access token, or an OAuth access token
  *   subsystem  the warehouse's HTTP path (/sql/1.0/warehouses/…) or just its id
  *   database   the catalog. Blank uses the workspace's default.
+ *   driver_props  { schema }, optional
  *
  * Tested against a local stand-in for the API (test/warehouses.test.mjs), never
  * against Databricks itself.
@@ -18,16 +19,21 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { getJson } from './timeseries.js';
 import { mapCatalog } from '../introspectPg.js';
 import { readOnlyStatement } from '../writeGate.js';
+import { parseDriverProps } from '../sessionSettings.js';
 
 const API = '/api/2.0/sql/statements';
 
+const chosenSchema = (conn) => parseDriverProps(conn.driver_props ?? conn.driverProps, 'databricks').props.schema || undefined;
+// For reading the catalog, where names are written in full: the chosen schema may not be in this one.
+const anySchema = (conn) => ({ ...conn, driver_props: '', driverProps: '' });
+
 function target(conn) {
   const given = String(conn.host ?? '').trim();
-  if (!given) throw new Error('Give the address of the workspace in the Host field.');
+  if (!given) throw new Error('Give the address of the workspace in the Server hostname field.');
   const url = new URL(/^https?:\/\//i.test(given) ? given : `https://${given}`);
   const warehouse = /^(?:\/?sql\/1\.0\/(?:warehouses|endpoints)\/)?([0-9a-z]+)\/?$/i.exec((conn.subsystem ?? '').trim())?.[1];
   if (!warehouse) {
-    throw new Error('Give the HTTP path of a SQL warehouse, /sql/1.0/warehouses/…, in the Group / Folder field. All-purpose clusters are not supported.');
+    throw new Error('Give the HTTP path of a SQL warehouse, /sql/1.0/warehouses/…, in the HTTP path field. All-purpose clusters are not supported.');
   }
   // The token never travels in the clear, except to a program on this computer.
   const clear = url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname);
@@ -65,7 +71,7 @@ async function run(conn, statement, params = [], patience = Infinity) {
 
   const started = Date.now();
   let r = await call('POST', `${API}/`, {
-    warehouse_id: warehouse, statement: text, catalog: conn.database || undefined,
+    warehouse_id: warehouse, statement: text, catalog: conn.database || undefined, schema: chosenSchema(conn),
     parameters: params.map((v, i) => (v === null || v === undefined ? { name: `p${i}` } : { name: `p${i}`, value: textOf(v), type: typeOf(v) })),
     disposition: 'INLINE', format: 'JSON_ARRAY', wait_timeout: '10s', on_wait_timeout: 'CONTINUE',
   });
@@ -124,7 +130,7 @@ export const ASK = { databricks: (conn, fn) => fn((text) => run(conn, text)) };
 
 export async function listDatabricksCatalogs(conn) {
   try {
-    const { rows, fields } = await run(conn, 'SHOW CATALOGS');
+    const { rows, fields } = await run(anySchema(conn), 'SHOW CATALOGS');
     return { success: true, databases: rows.map((r) => r[fields[0]]) };
   } catch (err) {
     return { success: false, error: err.message };
@@ -133,7 +139,7 @@ export async function listDatabricksCatalogs(conn) {
 
 export async function introspectDatabricks(conn) {
   try {
-    const all = async (sql) => (await run(conn, sql)).rows;
+    const all = async (sql) => (await run(anySchema(conn), sql)).rows;
     const catalog = conn.database || (await all('SELECT current_catalog() AS c'))[0].c;
     const from = `\`${catalog.replaceAll('`', '``')}\`.information_schema`;
     const [schemas, tables, columns, keys] = await Promise.all([
@@ -165,7 +171,8 @@ ORDER BY k.ordinal_position`).catch(() => []),   // a tree without keys is bette
     const names = schemas.map((s) => s.name);
     return {
       success: true, engine: 'databricks', database: catalog, ...mapped,
-      schemas: names, defaultSchema: names.includes('default') ? 'default' : names[0], routines: [],
+      schemas: names, routines: [],
+      defaultSchema: names.find((n) => n.toLowerCase() === (chosenSchema(conn) || 'default').toLowerCase()) ?? names[0],
     };
   } catch (err) {
     return { success: false, error: err.message };

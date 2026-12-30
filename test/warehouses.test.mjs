@@ -462,3 +462,63 @@ test('nothing went anywhere else', () => {
   assert.deepEqual(outside.filter((a) => a !== 'dbc-1.cloud.databricks.com:443'), []);
   assert.equal(existsSync('snowflake.log'), false, 'the Snowflake library writes no log file');
 });
+
+/* ── Role, schema, Init SQL and tunnels ───────────────────────────────────── */
+
+const chosen = { driver_props: '{"role":"ANALYST","schema":"Sales"}' };
+const logins = () => snowflake.seen.filter((r) => r.url.pathname === '/session/v1/login-request');
+
+test('Snowflake: the chosen role and schema are signed in with, and Init SQL runs before the statement', async () => {
+  flakes.answer = () => ({ columns: [['X', 'text']], rows: [['1']] });
+  const from = queries().length;
+  const r = await snow.execSnowflake({ ...snowConn(), ...chosen, init_sql: 'USE WAREHOUSE BIG;\nSET x = 1;' }, 'SELECT 1');
+  assert.equal(r.error, undefined);
+  const q = logins().at(-1).url.searchParams;
+  assert.deepEqual([q.get('roleName'), q.get('schemaName')], ['ANALYST', 'Sales']);
+  assert.deepEqual(queries().slice(from).map((s) => s.sqlText), ['USE WAREHOUSE BIG', 'SET x = 1', 'SELECT 1']);
+  await snow.execSnowflake(snowConn(), 'SELECT 1');
+  assert.deepEqual([logins().at(-1).url.searchParams.get('roleName'), logins().at(-1).url.searchParams.get('schemaName')], [null, 'PUBLIC']);
+});
+
+test('Snowflake: Init SQL is held to session settings, and a failing one stops the query', async () => {
+  for (const [init_sql, why] of [['DELETE FROM t', /may only configure/], ['SET x = 1 ->> DELETE FROM t', /may not chain/]]) {
+    const from = queries().length;
+    assert.match((await snow.execSnowflake({ ...snowConn(), init_sql }, 'SELECT 1')).error, why);
+    assert.equal(queries().length, from, 'nothing ran');
+  }
+  flakes.answer = (sql) => (sql.startsWith('USE ROLE') ? { fail: 'no such role' } : { columns: [['X', 'text']], rows: [['1']] });
+  const from = queries().length;
+  assert.match((await snow.execSnowflake({ ...snowConn(), init_sql: 'USE ROLE nobody' }, 'SELECT 1')).error, /Init SQL failed on "USE ROLE nobody": no such role/);
+  assert.equal(queries().length, from + 1);
+});
+
+test('Snowflake: the chosen schema is the one the tree opens on', async () => {
+  flakes.answer = (sql) => (sql.includes('SCHEMATA') ? flakeObjects([{ name: 'PUBLIC' }, { name: 'SALES' }])
+    : sql.includes('CURRENT_DATABASE') ? flakeObjects([{ database: 'SHOP' }]) : {});
+  assert.equal((await snow.introspectSnowflake({ ...snowConn(), ...chosen })).defaultSchema, 'SALES');
+  assert.equal((await snow.introspectSnowflake(snowConn())).defaultSchema, 'PUBLIC');
+});
+
+test('Databricks: the chosen schema is sent with each statement', async () => {
+  bricks.answer = () => inline([['ok', 'INT']], [['1']]);
+  await dbx.execDatabricks({ ...dbxConn(), driver_props: '{"schema":"sales"}' }, 'SELECT 1');
+  assert.deepEqual([statements().at(-1).catalog, statements().at(-1).schema], ['main', 'sales']);
+  await dbx.execDatabricks(dbxConn(), 'SELECT 1');
+  assert.equal(statements().at(-1).schema, undefined);
+  // The tree names everything in full: another catalog need not have the chosen schema.
+  bricks.answer = (sql) => (/schemata/.test(sql) ? inlineObjects([{ name: 'default' }, { name: 'sales' }]) : inline([['name', 'STRING']], []));
+  const from = statements().length;
+  const tree = await dbx.introspectDatabricks({ ...dbxConn(), driver_props: '{"schema":"Sales"}' });
+  assert.equal(tree.defaultSchema, 'sales');
+  assert.deepEqual(statements().slice(from).filter((s) => s.schema), []);
+});
+
+test('an SSH tunnel or proxy saved on a warehouse connection is not used', async () => {
+  const { testConnection } = await import('../server/drivers.js');
+  flakes.answer = () => ({ columns: [['V', 'text']], rows: [['9.1']] });
+  bricks.answer = () => inline([['ok', 'INT']], [['1']]);
+  // Nothing listens on port 1: a connection that went that way would fail.
+  for (const hop of [{ ssh_enabled: 1, ssh_host: '127.0.0.1', ssh_port: 1, ssh_user: 'x' }, { proxy_type: 'http', proxy_host: '127.0.0.1', proxy_port: 1 }]) {
+    for (const conn of [snowConn(), dbxConn()]) assert.deepEqual([(await testConnection({ ...conn, ...hop })).error], [undefined], conn.type);
+  }
+});

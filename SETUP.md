@@ -39,26 +39,29 @@ For all three:
 
 | Connection field   | Snowflake value                                  |
 |--------------------|--------------------------------------------------|
-| Host               | account identifier (`myorg-myaccount`, or `xy12345.us-east-1`), or the whole address |
+| Account identifier | account identifier (`myorg-myaccount`, or `xy12345.us-east-1`), or the whole address |
 | Username           | user                                             |
 | Password           | password, or a programmatic access token (PAT)   |
 | Database           | database. A name that is not all capitals needs its double quotes: `"MyDb"` |
-| Group / Folder     | warehouse (e.g. `COMPUTE_WH`), optional: blank uses the user’s default |
+| Warehouse          | e.g. `COMPUTE_WH`, optional: blank uses the user’s default |
+| Role               | optional: blank uses the user’s default role             |
+| Schema             | optional: blank uses `PUBLIC`                            |
 
 Snowflake asks most people for a second factor when they sign in with a password.
 Use a programmatic access token for them, or a service user. A token needs a network
-policy that covers this server. The role is the user’s default role; change it with
-`ALTER USER … SET DEFAULT_ROLE = …`.
+policy that covers this server.
+
+Init SQL (under Session settings) runs at the start of each session, before the query.
 
 ### Google BigQuery
 
 | Connection field   | BigQuery value                                             |
 |--------------------|-----------------------------------------------------------|
-| Database           | project id                                                |
-| Password           | service-account **key JSON** (paste the whole JSON) — or the path of the key file on the server |
-| Group / Folder     | location (e.g. `US`, `EU`), optional                      |
+| Project ID         | project id                                                |
+| Service-account key | the key **JSON** (paste the whole JSON), or the path of the key file on the server |
+| Location           | e.g. `US`, `EU`, optional                                 |
 
-If Password is blank, the server’s Application Default Credentials are used
+If the key is blank, the server’s Application Default Credentials are used
 (`GOOGLE_APPLICATION_CREDENTIALS`).
 
 The account needs *BigQuery Job User* on the project and *BigQuery Data Viewer* on
@@ -73,10 +76,11 @@ query read less.
 
 | Connection field   | Databricks value                                          |
 |--------------------|----------------------------------------------------------|
-| Host               | workspace address (`adb-….azuredatabricks.net`, `dbc-….cloud.databricks.com`) |
-| Group / Folder     | HTTP path of a SQL warehouse (`/sql/1.0/warehouses/abc123`), or its id |
-| Password           | personal access token, or an OAuth access token          |
-| Database           | catalog, optional: blank uses the workspace’s default     |
+| Server hostname    | workspace address (`adb-….azuredatabricks.net`, `dbc-….cloud.databricks.com`) |
+| HTTP path          | of a SQL warehouse (`/sql/1.0/warehouses/abc123`), or its id |
+| Access token       | personal access token, or an OAuth access token          |
+| Catalog            | optional: blank uses the workspace’s default             |
+| Schema             | optional: blank uses `default`                           |
 
 - Only SQL warehouses work, not all-purpose clusters.
 - One result can hold 25 MiB; Databricks stops a larger one. Add a `LIMIT`.

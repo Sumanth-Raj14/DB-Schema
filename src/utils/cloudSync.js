@@ -15,7 +15,7 @@ const MAX_BYTES = 20 * 1024 * 1024;
 
 // An allow-list: settings such as driver properties can carry credentials.
 const CONNECTION_FIELDS = ['name', 'type', 'host', 'port', 'database', 'username', 'filepath', 'subsystem',
-  'workspace', 'environment', 'ssl', 'ssl_mode', 'timeout', 'ssh_enabled', 'ssh_host', 'ssh_port', 'ssh_user'];
+  'workspace', 'environment', 'ssl', 'ssl_mode', 'timeout', 'ssh_enabled', 'ssh_host', 'ssh_port', 'ssh_user', 'auth_mode', 'aws_region'];
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const nameKey = (name) => String(name).toLowerCase();
@@ -56,7 +56,19 @@ export function parseSyncFile(raw) {
   };
 }
 
-const pick = (c) => Object.fromEntries(CONNECTION_FIELDS.filter((k) => c[k] !== undefined && c[k] !== null && c[k] !== '' && c[k] !== 0).map((k) => [k, c[k]]));
+/** Of the driver properties, only a warehouse's role and schema travel. */
+function roleAndSchema({ type, driver_props: props }) {
+  if (type !== 'snowflake' && type !== 'databricks') return {};
+  try {
+    const { role, schema } = JSON.parse(props);
+    return role || schema ? { driver_props: JSON.stringify({ role, schema }) } : {};
+  } catch { return {}; }
+}
+
+const pick = (c) => ({
+  ...Object.fromEntries(CONNECTION_FIELDS.filter((k) => c[k] !== undefined && c[k] !== null && c[k] !== '' && c[k] !== 0).map((k) => [k, c[k]])),
+  ...roleAndSchema(c),
+});
 // Connection ids differ between computers, so a shared bookmark names its connection.
 const portableId = (b) => bookmarkId(nameKey(b.connection), b.schema, b.name);
 

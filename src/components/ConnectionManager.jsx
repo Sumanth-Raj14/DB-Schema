@@ -6,7 +6,7 @@ import CloudDiscoveryModal from './CloudDiscoveryModal';
 import DiscoveryModal from './DiscoveryModal';
 import SyncModal from './SyncModal';
 import { useSchema } from '../contexts/SchemaContext';
-import { SSL_MODES, labelMode, describeMode, modeStrength, authenticatesServer } from '../utils/sslModes';
+import { SSL_MODES, labelMode, describeMode, modeStrength, authenticatesServer, requiresTls } from '../utils/sslModes';
 import styles from './ConnectionManager.module.css';
 import { Database, Plus, Plug, Trash2, RefreshCw, Terminal, X, Loader, AlertTriangle, Save, Star, Pencil, Copy, Shield, CheckCircle2, Clock, FolderClosed, Network, Zap, ChevronDown, ChevronRight, Cloud, Radar } from 'lucide-react';
 import { ENGINES, ENGINE_LABELS, ENGINE_BY_TYPE, ENGINE_GROUPS, SUPPORT_NOTE, NATIVE_COUNT, chipCode, defaultPortFor, isFileBased } from '../utils/engines';
@@ -30,14 +30,32 @@ const CHIP_TINT = {
 };
 
 // What the three sign-in fields mean where it is not a database, a user and a password.
-const DATABASE_LABELS = { influxdb: 'Database or bucket', prometheus: 'Path prefix' };
+const DATABASE_LABELS = { influxdb: 'Database or bucket', prometheus: 'Path prefix', bigquery: 'Project ID', databricks: 'Catalog' };
 const USER_LABELS = { influxdb: 'User or organisation', prometheus: 'User or tenant' };
-const PASSWORD_LABELS = { influxdb: 'Password or token', prometheus: 'Password or token', elasticsearch: 'Password or API key' };
+const PASSWORD_LABELS = { influxdb: 'Password or token', prometheus: 'Password or token', elasticsearch: 'Password or API key', snowflake: 'Password or access token', bigquery: 'Service-account key', databricks: 'Access token' };
 const SIGN_IN_HINTS = {
-  mssql: 'For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.',
+  tds: 'For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.',
   influxdb: 'InfluxDB 1: the user and password, if sign-in is on. InfluxDB 2: the organisation and an API token. InfluxDB 3: only a token.',
   prometheus: 'Leave these empty if the server has no sign-in. A password alone is sent as a token, a user alone names the tenant. Grafana Mimir and Cortex need the path prefix "prometheus".',
+  snowflake: 'Role and schema are optional. Blank uses your default role and the PUBLIC schema.',
+  bigquery: 'Paste the whole key JSON, or give the path of the key file on the server. Blank uses the Application Default Credentials of the server.',
 };
+// The warehouses are reached over HTTPS under their own names, so SSH, a proxy and the TLS
+// modes do not apply. Each has one setting of its own, saved where other engines keep the group.
+const SETTING_LABELS = { snowflake: 'Warehouse', bigquery: 'Location', databricks: 'HTTP path' };
+const SETTING_HINTS = { snowflake: 'Blank uses your default warehouse', bigquery: 'Such as EU or US. Blank: BigQuery works it out', databricks: 'Of a SQL warehouse, or just its id' };
+const HOST_LABELS = { snowflake: 'Account identifier', databricks: 'Server hostname' };
+const DEFAULT_SCHEMA = { snowflake: 'PUBLIC', databricks: 'default' };
+const SNOWFLAKE_INIT = "ALTER SESSION SET QUERY_TAG = 'workbench';";
+const NOT_FOR_WAREHOUSES = { sshEnabled: false, proxyType: '', sslMode: '', sslCert: '', sslKey: '' };
+// One column holds a group for most engines and the setting above for each warehouse.
+const kindOf = (wire) => (wire in SETTING_LABELS ? wire : '');
+// Role and schema are saved as driver properties, the only ones these engines take.
+const readProps = (text) => { try { return JSON.parse(text) || {}; } catch { return {}; } };
+// The one sign-in besides a password that a wire has.
+const AUTH_MODES = { postgres: 'aws-iam', mysql: 'aws-iam', tds: 'entra' };
+// The drivers that pool; the others open a connection for each statement whatever is ticked.
+const POOLS = new Set(['postgres', 'mysql', 'tds', 'questdb']);
 // These have no databases to choose from.
 const NO_DATABASE = new Set(['opentsdb', 'graphite']);
 const chipFor = (type) => ({
@@ -85,6 +103,16 @@ export default function ConnectionManager() {
     return kind ? sslPathHints(kind, onWindows ? 'win' : 'unix') : null;
   }, [form.type]);
   const formWire = ENGINE_BY_TYPE[form.type]?.wire;
+  const warehouse = formWire in SETTING_LABELS;
+  const otherAuth = AUTH_MODES[formWire];
+  const iam = otherAuth === 'aws-iam' && form.authMode === 'aws-iam';
+  // AWS takes a token over TLS only.
+  const tlsMode = iam && !requiresTls(form.sslMode || 'disable') ? 'require' : form.sslMode || 'disable';
+  const poolable = POOLS.has(formWire);
+  const sshOn = !warehouse && form.sshEnabled;
+  const proxied = !warehouse && !!form.proxyType;
+  const tunnelled = sshOn || proxied;
+  const driverProps = readProps(form.driverProps);
   const [saving, setSaving] = useState(false);
   const [favorites, setFavorites] = useState(() => loadFavorites());
   const [recent, setRecent] = useState(() => loadRecent());
@@ -110,6 +138,22 @@ export default function ConnectionManager() {
   useEffect(() => { loadConnections(); }, [loadConnections]);
 
   const updateField = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
+  const setProp = (key, value) => updateField('driverProps', JSON.stringify({ ...driverProps, [key]: value || undefined }));
+
+  const changeEngine = (type) => setForm(prev => {
+    const wire = ENGINE_BY_TYPE[type]?.wire;
+    const was = ENGINE_BY_TYPE[prev.type]?.wire;
+    const next = { ...prev, type, port: defaultPortFor(type) };
+    // Each kind keeps its own setting and driver properties, so trying another engine
+    // and going back loses nothing, and a group never turns into a warehouse.
+    if (kindOf(wire) !== kindOf(was)) {
+      next.kept = { ...prev.kept, [kindOf(was)]: { subsystem: prev.subsystem, driverProps: prev.driverProps } };
+      Object.assign(next, next.kept[kindOf(wire)] || { subsystem: '', driverProps: '' });
+    }
+    if (wire in SETTING_LABELS) next.host = prev.host === 'localhost' ? '' : prev.host;
+    else if (was in SETTING_LABELS && !prev.host) next.host = 'localhost';
+    return next;
+  });
 
   const resetForm = () => { setForm(INITIAL_FORM); setShowForm(false); setEditingId(null); };
 
@@ -130,8 +174,9 @@ export default function ConnectionManager() {
   };
 
   const openEdit = (conn) => {
+    const isWarehouse = ENGINE_BY_TYPE[conn.type]?.wire in SETTING_LABELS;
     setForm({
-      name: conn.name || '', type: conn.type, host: conn.host || 'localhost',
+      name: conn.name || '', type: conn.type, host: conn.host || (isWarehouse ? '' : 'localhost'),
       port: conn.port || defaultPortFor(conn.type), database: conn.database || '',
       username: conn.username || '', password: '', // never round-trips; blank = unchanged
       filepath: conn.filepath || '', subsystem: conn.subsystem || '', workspace: conn.workspace || '', environment: conn.environment || '', connectionString: conn.connection_string || conn.connectionString || '',
@@ -152,6 +197,8 @@ export default function ConnectionManager() {
       sslKeyPassword: '', sslServerName: conn.ssl_server_name || '',
       authMode: conn.auth_mode || '', awsRegion: conn.aws_region || '',
       awsAccessKeyId: conn.aws_access_key_id || '', awsSecretAccessKey: '',
+      // The old form let a BigQuery project be given as the host, which the driver still reads.
+      ...(conn.type === 'bigquery' && !conn.database && conn.host !== 'localhost' && { database: conn.host || '' }),
     });
     setEditingId(conn.id);
     setShowForm(true);
@@ -162,6 +209,13 @@ export default function ConnectionManager() {
     setSaving(true);
     try {
       const body = { ...form };
+      const wire = ENGINE_BY_TYPE[body.type]?.wire;
+      delete body.kept;
+      // Hidden for a warehouse, and a tunnel or a proxy would break it.
+      if (wire in SETTING_LABELS) Object.assign(body, NOT_FOR_WAREHOUSES);
+      if (body.authMode !== AUTH_MODES[wire]) body.authMode = '';
+      if (body.authMode === 'aws-iam' && !requiresTls(body.sslMode || 'disable')) body.sslMode = 'require';
+      if (wire === 'bigquery') body.host = '';   // the project is in `database`
       // Keep the legacy ssl / ssl_reject_unauthorized columns consistent with
       // the mode. They are still read by anything that has not been updated,
       // and a stale pair contradicting the mode is worse than either alone.
@@ -425,19 +479,17 @@ export default function ConnectionManager() {
               </label>
             </div>
             <div className={styles.formRow}>
-              <label className={styles.formField}>
-                <span className={styles.formLabel}>Group / Folder</span>
-                <input className={styles.formInput} placeholder="e.g. Production, QA" value={form.subsystem} onChange={e => updateField('subsystem', e.target.value)} />
-              </label>
+              {!warehouse && (
+                <label className={styles.formField}>
+                  <span className={styles.formLabel}>Group / Folder</span>
+                  <input className={styles.formInput} placeholder="e.g. Production, QA" value={form.subsystem} onChange={e => updateField('subsystem', e.target.value)} />
+                </label>
+              )}
               <label className={styles.formField}>
                 <span className={styles.formLabel}>
                   Engine <span className={styles.engineCount}>{DB_TYPES.length} engines · {NATIVE_COUNT} need no install</span>
                 </span>
-                <select className={styles.formSelect} value={form.type} onChange={e => {
-                  const t = e.target.value;
-                  updateField('type', t);
-                  updateField('port', defaultPortFor(t));
-                }}>
+                <select className={styles.formSelect} value={form.type} onChange={e => changeEngine(e.target.value)}>
                   {ENGINE_GROUPS.map(g => (
                     <optgroup key={g.label} label={g.label}>
                       {g.types
@@ -468,16 +520,20 @@ export default function ConnectionManager() {
               </div>
             ) : (
               <>
-                <div className={styles.formRow}>
-                  <label className={styles.formField}>
-                    <span className={styles.formLabel}>Host</span>
-                    <input className={styles.formInput} placeholder="localhost" value={form.host} onChange={e => updateField('host', e.target.value)} />
-                  </label>
-                  <label className={styles.formFieldSmall}>
-                    <span className={styles.formLabel}>Port</span>
-                    <input className={styles.formInputSmall} type="number" placeholder="Port" value={form.port} onChange={e => updateField('port', Number(e.target.value))} />
-                  </label>
-                </div>
+                {formWire !== 'bigquery' && (
+                  <div className={styles.formRow}>
+                    <label className={styles.formField}>
+                      <span className={styles.formLabel}>{HOST_LABELS[formWire] || 'Host'}</span>
+                      <input className={styles.formInput} placeholder={HOST_LABELS[formWire] || 'localhost'} value={form.host} onChange={e => updateField('host', e.target.value)} />
+                    </label>
+                    {formWire !== 'snowflake' && (
+                      <label className={styles.formFieldSmall}>
+                        <span className={styles.formLabel}>Port</span>
+                        <input className={styles.formInputSmall} type="number" placeholder="Port" value={form.port} onChange={e => updateField('port', Number(e.target.value))} />
+                      </label>
+                    )}
+                  </div>
+                )}
                 {!NO_DATABASE.has(formWire) && (
                   <div className={styles.formRow}>
                     <label className={styles.formField}>
@@ -486,28 +542,56 @@ export default function ConnectionManager() {
                     </label>
                   </div>
                 )}
+                {warehouse && (
+                  <div className={styles.formRow}>
+                    <label className={styles.formField}>
+                      <span className={styles.formLabel}>{SETTING_LABELS[formWire]}</span>
+                      <input className={styles.formInput} placeholder={SETTING_HINTS[formWire]} value={form.subsystem} onChange={e => updateField('subsystem', e.target.value)} />
+                    </label>
+                  </div>
+                )}
+                {DEFAULT_SCHEMA[formWire] && (
+                  <div className={styles.formRow}>
+                    {formWire === 'snowflake' && (
+                      <label className={styles.formField}>
+                        <span className={styles.formLabel}>Role</span>
+                        <input className={styles.formInput} placeholder="Your default role" value={driverProps.role || ''} onChange={e => setProp('role', e.target.value)} />
+                      </label>
+                    )}
+                    <label className={styles.formField}>
+                      <span className={styles.formLabel}>Schema</span>
+                      <input className={styles.formInput} placeholder={DEFAULT_SCHEMA[formWire]} value={driverProps.schema || ''} onChange={e => setProp('schema', e.target.value)} />
+                    </label>
+                  </div>
+                )}
                 <div className={styles.formRow}>
-                  <label className={styles.formField}>
-                    <span className={styles.formLabel}>{USER_LABELS[formWire] || 'Username'}</span>
-                    <input className={styles.formInput} placeholder={USER_LABELS[formWire] || 'Username'} value={form.username} onChange={e => updateField('username', e.target.value)} />
-                  </label>
+                  {formWire !== 'bigquery' && formWire !== 'databricks' && (
+                    <label className={styles.formField}>
+                      <span className={styles.formLabel}>{USER_LABELS[formWire] || 'Username'}</span>
+                      <input className={styles.formInput} placeholder={USER_LABELS[formWire] || 'Username'} value={form.username} onChange={e => updateField('username', e.target.value)} />
+                    </label>
+                  )}
                   <label className={styles.formField}>
                     <span className={styles.formLabel}>{PASSWORD_LABELS[formWire] || 'Password'}</span>
                     <input className={styles.formInput} type="password" placeholder={editingId ? 'Unchanged' : PASSWORD_LABELS[formWire] || 'Password'} value={form.password} onChange={e => updateField('password', e.target.value)} />
                   </label>
                 </div>
                 {SIGN_IN_HINTS[formWire] && <p className={styles.formHint}>{SIGN_IN_HINTS[formWire]}</p>}
-                <label className={styles.formLabel}>Authentication</label>
-                <select
-                  className="select"
-                  value={form.authMode || 'password'}
-                  onChange={e => updateField('authMode', e.target.value === 'password' ? '' : e.target.value)}
-                >
-                  <option value="password">Password / SSH</option>
-                  <option value="aws-iam">AWS IAM (RDS / Aurora token)</option>
-                  {formWire === 'mssql' && <option value="entra">Microsoft Entra ID</option>}
-                </select>
-                {form.authMode === 'aws-iam' && (
+                {otherAuth && (
+                  <>
+                    <label className={styles.formLabel}>Authentication</label>
+                    <select
+                      className="select"
+                      value={form.authMode || 'password'}
+                      onChange={e => updateField('authMode', e.target.value === 'password' ? '' : e.target.value)}
+                    >
+                      <option value="password">Password / SSH</option>
+                      {otherAuth === 'aws-iam' && <option value="aws-iam">AWS IAM (RDS / Aurora token)</option>}
+                      {otherAuth === 'entra' && <option value="entra">Microsoft Entra ID</option>}
+                    </select>
+                  </>
+                )}
+                {iam && (
                   <div className={styles.sslFiles}>
                     <span className={styles.formHint}>
                       A short-lived RDS token is generated per connection from these credentials —
@@ -532,31 +616,43 @@ export default function ConnectionManager() {
                   </div>
                 )}
 
-                <div className={styles.formAdvanced}>
-                  <label className={styles.sslRow}>
-                    <Shield size={13} /> TLS
-                    <select
-                      className={styles.formSelectSmall}
-                      value={form.sslMode || 'disable'}
-                      onChange={e => updateField('sslMode', e.target.value)}
-                    >
-                      {SSL_MODES.map(m => <option key={m} value={m}>{labelMode(m)}</option>)}
-                    </select>
+                {(!warehouse || formWire === 'databricks') && (
+                  <div className={styles.formAdvanced}>
+                    {!warehouse && (
+                      <label className={styles.sslRow}>
+                        <Shield size={13} /> TLS
+                        <select
+                          className={styles.formSelectSmall}
+                          value={tlsMode}
+                          onChange={e => updateField('sslMode', e.target.value)}
+                        >
+                          {SSL_MODES.filter(m => !iam || requiresTls(m)).map(m => <option key={m} value={m}>{labelMode(m)}</option>)}
+                        </select>
+                      </label>
+                    )}
+                    <label className={styles.timeoutRow}>
+                      <Clock size={13} /> Timeout
+                      <input className={styles.formInputTiny} type="number" min="1" max="120" value={form.timeout} onChange={e => updateField('timeout', Number(e.target.value))} /> s
+                    </label>
+                  </div>
+                )}
+                {formWire === 'databricks' && (
+                  <label className={styles.formField}>
+                    <span className={styles.formLabel}>CA certificate{' (optional)'}</span>
+                    <input className={styles.formInput} placeholder="/path/to/ca.crt" value={form.sslCa} onChange={e => updateField('sslCa', e.target.value)} />
                   </label>
-                  <label className={styles.timeoutRow}>
-                    <Clock size={13} /> Timeout
-                    <input className={styles.formInputTiny} type="number" min="1" max="120" value={form.timeout} onChange={e => updateField('timeout', Number(e.target.value))} /> s
-                  </label>
-                </div>
+                )}
                 {/* Spelling out what the mode gives you: "require" reads like
                     the safe choice in a dropdown and does not authenticate the
                     server at all. */}
-                <p className={`${styles.sslNote} ${
-                  modeStrength(form.sslMode || 'disable') === 2 ? styles.sslStrong
-                    : modeStrength(form.sslMode || 'disable') === 1 ? styles.sslWeak : styles.sslNone}`}>
-                  {describeMode(form.sslMode || 'disable')}
-                </p>
-                {(form.sslMode || 'disable') !== 'disable' && (form.sslMode || '') !== 'allow' && (
+                {!warehouse && (
+                  <p className={`${styles.sslNote} ${
+                    modeStrength(tlsMode) === 2 ? styles.sslStrong
+                      : modeStrength(tlsMode) === 1 ? styles.sslWeak : styles.sslNone}`}>
+                    {describeMode(tlsMode)}
+                  </p>
+                )}
+                {!warehouse && tlsMode !== 'disable' && tlsMode !== 'allow' && (
                   <div className={styles.sslFiles}>
                     <label className={styles.formField}>
                       <span className={styles.formLabel}>
@@ -600,64 +696,75 @@ export default function ConnectionManager() {
                     )}
                   </div>
                 )}
-                <div className={styles.formAdvanced}>
-                  <label className={styles.checkRow}>
-                    <input type="checkbox" checked={form.sshEnabled} onChange={e => updateField('sshEnabled', e.target.checked)} />
-                    <Network size={13} /> SSH tunnel
-                  </label>
-                  <label className={styles.checkRow} title="Reuse a cached connection pool with automatic reconnect (faster repeated queries)">
-                    <input type="checkbox" checked={form.pooled} onChange={e => updateField('pooled', e.target.checked)} />
-                    <Zap size={13} /> Connection pooling
-                  </label>
-                </div>
-                <details className={styles.sessionBox}>
-                  <summary className={styles.sessionSummary}>Session settings</summary>
-                  <label className={styles.formField}>
-                    <span className={styles.formLabel}>Init SQL</span>
-                    <textarea
-                      className={styles.formTextarea}
-                      rows={3}
-                      spellCheck={false}
-                      placeholder={'SET search_path TO app;\nSET statement_timeout = 30000;'}
-                      value={form.initSql}
-                      onChange={e => updateField('initSql', e.target.value)}
-                    />
-                    <span className={styles.formHint}>
-                      Runs on every new session for this connection. Session setup only —
-                      SET, ALTER SESSION, USE or PRAGMA. A statement that fails fails the query,
-                      rather than letting it run against the wrong settings.
-                    </span>
-                  </label>
-                  <div className={styles.formRow}>
-                    <label className={styles.formFieldSmall}>
-                      <span className={styles.formLabel}>Keep-alive</span>
-                      <input
-                        className={styles.formInputSmall}
-                        type="number"
-                        min="0"
-                        placeholder="0"
-                        value={form.keepAlive}
-                        onChange={e => updateField('keepAlive', Number(e.target.value))}
-                      />
+                {!warehouse && (
+                  <div className={styles.formAdvanced}>
+                    <label className={styles.checkRow}>
+                      <input type="checkbox" checked={form.sshEnabled} onChange={e => updateField('sshEnabled', e.target.checked)} />
+                      <Network size={13} /> SSH tunnel
                     </label>
-                    <label className={styles.formField}>
-                      <span className={styles.formLabel}>Driver properties (JSON)</span>
-                      <input
-                        className={styles.formInput}
-                        spellCheck={false}
-                        placeholder={'{"application_name":"workbench"}'}
-                        value={form.driverProps}
-                        onChange={e => updateField('driverProps', e.target.value)}
-                      />
-                    </label>
+                    {poolable && (
+                      <label className={styles.checkRow} title="Reuse a cached connection pool with automatic reconnect (faster repeated queries)">
+                        <input type="checkbox" checked={form.pooled && !tunnelled} disabled={tunnelled} onChange={e => updateField('pooled', e.target.checked)} />
+                        <Zap size={13} /> Connection pooling
+                      </label>
+                    )}
                   </div>
-                  <span className={styles.formHint}>
-                    Keep-alive is in seconds; 0 leaves the driver alone. Driver properties are
-                    checked against what the engine accepts — anything deciding where the
-                    connection goes or how it is secured is refused, and saving says which.
-                  </span>
-                </details>
-                {form.sshEnabled && (
+                )}
+                {poolable && tunnelled && <p className={styles.formHint}>Connection pooling is not used through an SSH tunnel or a proxy.</p>}
+                {formWire !== 'bigquery' && formWire !== 'databricks' ? (
+                  <details className={styles.sessionBox}>
+                    <summary className={styles.sessionSummary}>Session settings</summary>
+                    <label className={styles.formField}>
+                      <span className={styles.formLabel}>Init SQL</span>
+                      <textarea
+                        className={styles.formTextarea}
+                        rows={3}
+                        spellCheck={false}
+                        placeholder={warehouse ? SNOWFLAKE_INIT : 'SET search_path TO app;\nSET statement_timeout = 30000;'}
+                        value={form.initSql}
+                        onChange={e => updateField('initSql', e.target.value)}
+                      />
+                      <span className={styles.formHint}>
+                        Runs on every new session for this connection. Session setup only —
+                        SET, ALTER SESSION, USE or PRAGMA. A statement that fails fails the query,
+                        rather than letting it run against the wrong settings.
+                      </span>
+                    </label>
+                    {!warehouse && (
+                      <>
+                        <div className={styles.formRow}>
+                          <label className={styles.formFieldSmall}>
+                            <span className={styles.formLabel}>Keep-alive</span>
+                            <input
+                              className={styles.formInputSmall}
+                              type="number"
+                              min="0"
+                              placeholder="0"
+                              value={form.keepAlive}
+                              onChange={e => updateField('keepAlive', Number(e.target.value))}
+                            />
+                          </label>
+                          <label className={styles.formField}>
+                            <span className={styles.formLabel}>Driver properties (JSON)</span>
+                            <input
+                              className={styles.formInput}
+                              spellCheck={false}
+                              placeholder={'{"application_name":"workbench"}'}
+                              value={form.driverProps}
+                              onChange={e => updateField('driverProps', e.target.value)}
+                            />
+                          </label>
+                        </div>
+                        <span className={styles.formHint}>
+                          Keep-alive is in seconds; 0 leaves the driver alone. Driver properties are
+                          checked against what the engine accepts — anything deciding where the
+                          connection goes or how it is secured is refused, and saving says which.
+                        </span>
+                      </>
+                    )}
+                  </details>
+                ) : form.initSql && <p className={styles.formHint}>Init SQL saved for this connection is not run on this database.</p>}
+                {sshOn && (
                   <>
                     <div className={styles.formRow}>
                       <label className={styles.formField}>
@@ -675,52 +782,54 @@ export default function ConnectionManager() {
                         <input className={styles.formInput} placeholder="SSH user" value={form.sshUser} onChange={e => updateField('sshUser', e.target.value)} />
                       </label>
                       <label className={styles.formField}>
-                        <span className={styles.formLabel}>SSH Password</span>
-                        <input className={styles.formInput} type="password" placeholder={editingId ? 'Unchanged' : 'SSH password'} value={form.sshPassword} onChange={e => updateField('sshPassword', e.target.value)} />
+                        <span className={styles.formLabel}>SSH password or key passphrase</span>
+                        <input className={styles.formInput} type="password" placeholder={editingId ? 'Unchanged' : 'SSH password or key passphrase'} value={form.sshPassword} onChange={e => updateField('sshPassword', e.target.value)} />
                       </label>
                     </div>
                     <div className={styles.formRow}>
                       <label className={styles.formField}>
                         <span className={styles.formLabel}>SSH Private Key</span>
-                        <textarea className={styles.formInput} rows={2} placeholder="Optional, overrides password" value={form.sshPrivateKey} onChange={e => updateField('sshPrivateKey', e.target.value)} style={{ resize: 'vertical', fontFamily: 'monospace', fontSize: 11 }} />
+                        <textarea className={styles.formInput} rows={2} placeholder="Optional. Used instead of the password; if it has a passphrase, enter that above" value={form.sshPrivateKey} onChange={e => updateField('sshPrivateKey', e.target.value)} style={{ resize: 'vertical', fontFamily: 'monospace', fontSize: 11 }} />
                       </label>
                     </div>
                   </>
                 )}
-                <div className={styles.formRow}>
-                  <label className={styles.formFieldSmall}>
-                    <span className={styles.formLabel}>Proxy</span>
-                    <select
-                      className={styles.formInputSmall}
-                      value={form.proxyType}
-                      onChange={e => updateField('proxyType', e.target.value)}
-                    >
-                      <option value="">Direct</option>
-                      <option value="socks5">SOCKS5</option>
-                      <option value="socks4">SOCKS4</option>
-                      <option value="http">HTTP</option>
-                    </select>
-                  </label>
-                  {form.proxyType && (
-                    <>
-                      <label className={styles.formField}>
-                        <span className={styles.formLabel}>Proxy host</span>
-                        <input className={styles.formInput} placeholder="proxy.internal" value={form.proxyHost} onChange={e => updateField('proxyHost', e.target.value)} />
-                      </label>
-                      <label className={styles.formFieldSmall}>
-                        <span className={styles.formLabel}>Proxy port</span>
-                        <input
-                          className={styles.formInputSmall}
-                          type="number"
-                          placeholder={form.proxyType === 'http' ? '8080' : '1080'}
-                          value={form.proxyPort || ''}
-                          onChange={e => updateField('proxyPort', Number(e.target.value))}
-                        />
-                      </label>
-                    </>
-                  )}
-                </div>
-                {form.proxyType && (
+                {!warehouse && (
+                  <div className={styles.formRow}>
+                    <label className={styles.formFieldSmall}>
+                      <span className={styles.formLabel}>Proxy</span>
+                      <select
+                        className={styles.formInputSmall}
+                        value={form.proxyType}
+                        onChange={e => updateField('proxyType', e.target.value)}
+                      >
+                        <option value="">Direct</option>
+                        <option value="socks5">SOCKS5</option>
+                        <option value="socks4">SOCKS4</option>
+                        <option value="http">HTTP</option>
+                      </select>
+                    </label>
+                    {proxied && (
+                      <>
+                        <label className={styles.formField}>
+                          <span className={styles.formLabel}>Proxy host</span>
+                          <input className={styles.formInput} placeholder="proxy.internal" value={form.proxyHost} onChange={e => updateField('proxyHost', e.target.value)} />
+                        </label>
+                        <label className={styles.formFieldSmall}>
+                          <span className={styles.formLabel}>Proxy port</span>
+                          <input
+                            className={styles.formInputSmall}
+                            type="number"
+                            placeholder={form.proxyType === 'http' ? '8080' : '1080'}
+                            value={form.proxyPort || ''}
+                            onChange={e => updateField('proxyPort', Number(e.target.value))}
+                          />
+                        </label>
+                      </>
+                    )}
+                  </div>
+                )}
+                {proxied && (
                   <div className={styles.formRow}>
                     <label className={styles.formField}>
                       <span className={styles.formLabel}>Proxy user</span>
@@ -732,7 +841,7 @@ export default function ConnectionManager() {
                     </label>
                   </div>
                 )}
-                {form.proxyType && form.sshEnabled && (
+                {proxied && sshOn && (
                   <div className={styles.formRow}>
                     <span className={styles.formHint}>
                       An SSH tunnel is already configured, so it is used and the proxy is ignored —
@@ -853,7 +962,9 @@ function CollapsibleGroup({ label, count, collapsed, onToggle, children }) {
 
 function ConnRow({ conn, isActive, isTesting, isFav, testResult, onConnect, onTest, onEdit, onDuplicate, onDelete, onToggleFav }) {
   const chip = chipFor(conn.type);
-  const meta = isFileBased(conn.type) ? (conn.filepath || '') : `${conn.host}:${conn.port}/${conn.database}`;
+  const meta = isFileBased(conn.type) ? (conn.filepath || '')
+    : ENGINE_BY_TYPE[conn.type]?.wire in SETTING_LABELS ? [conn.host, conn.database].filter(Boolean).join('/')
+      : `${conn.host}:${conn.port}/${conn.database}`;
   return (
     <div className={`${styles.connItem} ${isActive ? styles.connActive : ''}`}>
       <button className={`${styles.starBtn} ${isFav ? styles.starOn : ''}`} onClick={() => onToggleFav(conn.id)} title={isFav ? 'Unfavorite' : 'Favorite'}>

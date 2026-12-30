@@ -42,6 +42,9 @@ const ALLOWED = {
   ]),
   oracle: new Set(['callTimeout', 'poolMin', 'poolMax', 'poolTimeout', 'stmtCacheSize']),
   sqlite: new Set(['timeout', 'readonly']),
+  // Set by the Role and Schema fields of the connection form.
+  snowflake: new Set(['role', 'schema']),
+  databricks: new Set(['schema']),
 };
 
 /** Properties refused everywhere, listed so the message can say WHY. */

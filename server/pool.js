@@ -22,8 +22,10 @@ const registry = new Map(); // key → { value, idleTimer }
  */
 export function poolKey(conn) {
   const rest = createHash('sha256').update(JSON.stringify([conn.password, conn.ssl, conn.ssl_mode, conn.ssl_reject_unauthorized,
-    conn.ssl_ca, conn.ssl_cert, conn.ssl_key, conn.ssl_key_password, conn.ssl_server_name, conn.keep_alive ?? conn.keepAlive, conn.driver_props ?? conn.driverProps, conn.auth_mode ?? conn.authMode])).digest('hex');
-  return [conn.type, conn.host, conn.port, conn.database, conn.username, rest].join('|');
+    conn.ssl_ca, conn.ssl_cert, conn.ssl_key, conn.ssl_key_password, conn.ssl_server_name, conn.keep_alive ?? conn.keepAlive, conn.driver_props ?? conn.driverProps, conn.auth_mode ?? conn.authMode,
+    conn.aws_region ?? conn.awsRegion, conn.aws_access_key_id ?? conn.awsAccessKeyId, conn.aws_secret_access_key ?? conn.awsSecretAccessKey])).digest('hex');
+  // The id keeps one saved connection's pool apart, so deleting it closes that one only.
+  return [conn.id, conn.type, conn.host, conn.port, conn.database, conn.username, rest].join('|');
 }
 
 /**
@@ -35,12 +37,14 @@ export async function acquirePool(key, factory, opts = {}) {
   let entry = registry.get(key);
   if (!entry) {
     // Registered before it is ready: two requests at once must share one pool.
-    entry = { onEvict: opts.onEvict };
+    entry = { onEvict: opts.onEvict, owner: opts.owner };
     entry.making = Promise.resolve().then(factory).then((value) => { entry.value = value; });
     registry.set(key, entry);
   }
   try { await entry.making; }
   catch (err) { if (registry.get(key) === entry) registry.delete(key); throw err; }
+  // Closed while it was opening: a timer now would close it a second time.
+  if (registry.get(key) !== entry) return entry.value;
   clearTimeout(entry.idleTimer);
   entry.idleTimer = setTimeout(() => {
     registry.delete(key);
@@ -48,6 +52,17 @@ export async function acquirePool(key, factory, opts = {}) {
   }, idleMs);
   if (entry.idleTimer.unref) entry.idleTimer.unref(); // don't keep the process alive
   return entry.value;
+}
+
+/** Close the pools of a saved connection that was deleted or changed. */
+export function closePools(owner) {
+  for (const [key, entry] of registry) {
+    if (String(entry.owner) !== String(owner)) continue;
+    registry.delete(key);
+    clearTimeout(entry.idleTimer);
+    // It may still be opening.
+    entry.making.then(() => entry.onEvict?.(entry.value)).catch(() => {});
+  }
 }
 
 /** Number of live pools (for diagnostics/tests). */

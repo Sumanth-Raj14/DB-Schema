@@ -7,14 +7,27 @@
  *   password   the password, or a programmatic access token
  *   database   the database
  *   subsystem  the warehouse. Blank uses the user's default.
+ *   driver_props  { role, schema }, both optional
  *
  * Tested against a local stand-in for the service (test/warehouses.test.mjs),
  * never against Snowflake itself.
  */
 import { mapCatalog } from '../introspectPg.js';
 import { readOnlyStatement } from '../writeGate.js';
+import { parseDriverProps, validateInitSql } from '../sessionSettings.js';
 
 const LOCAL = ['127.0.0.1', 'localhost'];
+
+const chosen = (conn) => parseDriverProps(conn.driver_props ?? conn.driverProps, 'snowflake').props;
+
+/** The connection's Init SQL, held to the same rules as for any other database. */
+function initStatements(conn) {
+  const check = validateInitSql(conn.init_sql ?? conn.initSql);
+  if (!check.ok) throw new Error(check.error);
+  // Snowflake's ->> chains whole statements onto one that only sets the session up.
+  if (check.statements.some((s) => s.includes('->>'))) throw new Error('Init SQL may not chain statements with ->>.');
+  return check.statements;
+}
 
 function config(conn) {
   const host = String(conn.host ?? '').trim();
@@ -28,7 +41,8 @@ function config(conn) {
   return {
     ...where,
     username: conn.username, password: conn.password,
-    database: conn.database || undefined, schema: 'PUBLIC', warehouse: conn.subsystem || undefined,
+    database: conn.database || undefined, warehouse: conn.subsystem || undefined,
+    schema: chosen(conn).schema || 'PUBLIC', role: chosen(conn).role || undefined,
     // The defaults keep trying an address that does not answer for five minutes.
     sfRetryMaxLoginRetries: 2,
   };
@@ -46,10 +60,11 @@ async function withSession(conn, work) {
     // that is not strict JSON as code, and throws where nothing can catch it.
     jsonColumnVariantParser: (text) => text,
   });
+  const init = initStatements(conn);
   const connection = sdk.createConnection({ ...config(conn), representNullAsStringNull: false });
   try {
     await new Promise((resolve, reject) => { connection.connect((err) => (err ? reject(err) : resolve())); });
-    return await work((sqlText, binds = [], parameters = {}) => new Promise((resolve, reject) => {
+    const run = (sqlText, binds = [], parameters = {}) => new Promise((resolve, reject) => {
       connection.execute({
         sqlText, binds,
         // As text, numbers keep all their digits.
@@ -57,7 +72,12 @@ async function withSession(conn, work) {
         parameters: { ...FORMATS, ...parameters },
         complete: (err, statement, rows) => (err ? reject(err) : resolve({ statement, rows: rows ?? [] })),
       });
-    }));
+    });
+    for (const stmt of init) {
+      await run(stmt, [], { MULTI_STATEMENT_COUNT: 1 })
+        .catch((err) => { throw new Error(`Init SQL failed on "${stmt.slice(0, 60)}": ${err.message}`); });
+    }
+    return await work(run);
   } finally {
     await new Promise((resolve) => { try { connection.destroy(resolve); } catch { resolve(); } });
   }
@@ -133,7 +153,8 @@ export async function execSnowflake(conn, sql, readOnly = true, params = []) {
 
 export async function listSnowflakeDatabases(conn) {
   try {
-    const { rows } = await withSession({ ...conn, database: '' }, (run) => run('SHOW DATABASES'));
+    // Init SQL may name things inside the database, and no database is chosen here.
+    const { rows } = await withSession({ ...conn, database: '', init_sql: '', initSql: '' }, (run) => run('SHOW DATABASES'));
     // Snowflake reads a name without quotes as capitals, so any other name keeps its quotes.
     return { success: true, databases: rows.map((r) => (/^[A-Z_][A-Z0-9_$]*$/.test(r.name) ? r.name : `"${r.name.replaceAll('"', '""')}"`)) };
   } catch (err) {
@@ -180,7 +201,8 @@ WHERE TABLE_SCHEMA <> 'INFORMATION_SCHEMA'`),
       const names = schemas.map((s) => s.name);
       return {
         success: true, engine: 'snowflake', database: conn.database || database, ...mapped,
-        schemas: names, defaultSchema: names.includes('PUBLIC') ? 'PUBLIC' : names[0], routines: [],
+        schemas: names, routines: [],
+        defaultSchema: names.find((n) => n.toUpperCase() === (chosen(conn).schema || 'PUBLIC').toUpperCase()) ?? names[0],
       };
     });
   } catch (err) {

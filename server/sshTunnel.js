@@ -19,8 +19,13 @@ export function buildTunnelConfig(conn) {
     readyTimeout: 15000,
   };
   const key = conn.sshPrivateKey ?? conn.ssh_private_key;
-  if (key) cfg.privateKey = key;
-  else cfg.password = conn.sshPassword ?? conn.ssh_password;
+  const secret = conn.sshPassword ?? conn.ssh_password;
+  if (key) {
+    cfg.privateKey = key;
+    // With a key, the one secret box holds its passphrase. ssh2 ignores it for an open key,
+    // except a PuTTY one, which would then fail its integrity check.
+    if (secret && !/^Encryption: none\s*$/m.test(key)) cfg.passphrase = secret;
+  } else cfg.password = secret;
   return cfg;
 }
 
