@@ -16,6 +16,7 @@ import UserGuide from './UserGuide';
 import LiveColumnGrid from './LiveColumnGrid';
 import DataModal from './DataModal';
 import LiveProperties from './LiveProperties';
+import { incomingReferences } from '../utils/references';
 import tabStyles from './TableEditorTabs.module.css';
 import styles from './LiveTableEditor.module.css';
 
@@ -120,6 +121,7 @@ export default function LiveTableEditor() {
   const [subTab, setSubTab] = useState('schema'); // schema | info | commands | guide
   const [schemaView, setSchemaView] = useState('table'); // table | columns
   const [dataTable, setDataTable] = useState(null); // rows of this table are open
+  const [dataFilter, setDataFilter] = useState(null); // the row a followed key points at
   const [selCol, setSelCol] = useState(null); // { tableId, index } — properties rail
 
   const loadSeq = useRef(0);
@@ -565,6 +567,8 @@ export default function LiveTableEditor() {
           database={db || undefined}
           multi={(live?.model?.schemas || []).length > 1}
           connections={connections}
+          initialFilter={dataFilter}
+          references={incomingReferences(live?.model, dataTable.name, dataTable.schema)}
           onOpenTable={(name, filter) => {
             // Follow a foreign key without leaving the grid, exactly as the
             // Databases tab does — the same modal must not behave differently
@@ -572,9 +576,9 @@ export default function LiveTableEditor() {
             const target = (live?.model?.schemas || [])
               .flatMap((sc) => [...sc.tables, ...sc.views])
               .find((t) => t.name === name && (!filter?.schema || t.schema === filter.schema));
-            if (target) setDataTable(target);
+            if (target) { setDataFilter(filter || null); setDataTable(target); }
           }}
-          onClose={() => setDataTable(null)}
+          onClose={() => { setDataTable(null); setDataFilter(null); }}
           toast={toast}
         />
       )}
