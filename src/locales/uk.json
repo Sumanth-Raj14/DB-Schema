@@ -3400,7 +3400,7 @@
  "The database is marked READ_ONLY, or is a readable secondary in an availability group, and will not accept writes.": "Базу даних позначено як READ_ONLY або вона є вторинною реплікою для читання в групі доступності й не прийме записів.",
  "The database was not changed.": "Базу даних не змінено.",
  "The default. Fork = many, bar = one, circle = optional.": "Типова. Вилка = багато, риска = один, коло = необов'язково.",
- "The directory decides the password and the role. Set LDAP_URL and LDAP_BASE_DN.": "Пароль і роль визначає каталог. Задайте LDAP_URL і LDAP_BASE_DN.",
+ "Set REQUIRE_AUTH=1, LDAP_URL and LDAP_BASE_DN. LDAP_ADMIN_GROUP and LDAP_WRITER_GROUP name the groups that decide roles.": "Задайте REQUIRE_AUTH=1, LDAP_URL і LDAP_BASE_DN. LDAP_ADMIN_GROUP і LDAP_WRITER_GROUP задають групи, що визначають ролі.",
  "The dump was not deleted.": "Дамп не видалено.",
  "The dump was not saved.": "Дамп не збережено.",
  "The editor matches this version.": "Вміст редактора збігається з цією версією.",

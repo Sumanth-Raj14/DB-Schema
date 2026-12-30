@@ -83,6 +83,16 @@ export const canWrite = (role) => WRITER_ROLES.has(role);
 export const canAdmin = (role) => ADMIN_ROLES.has(role);
 export const isValidRole = (role) => ROLES.includes(role);
 
+// The directory decides a level only where it has a group for it; the rest stays as an
+// administrator set it here. `fromGroups` is what roleFromGroups() made of the groups.
+export function directoryRole(stored, fromGroups, cfg) {
+  if (fromGroups === 'admin') return 'admin';
+  const role = cfg.adminGroup && canAdmin(stored) ? 'viewer' : stored;
+  if (!cfg.writerGroup || canAdmin(role)) return role;
+  if (fromGroups !== 'editor') return 'viewer';
+  return canWrite(role) ? role : 'editor';
+}
+
 /**
  * What only an administrator may do once sign-in is on. Connections, drivers and
  * jobs are shared by everyone on the server, so changing one changes what every

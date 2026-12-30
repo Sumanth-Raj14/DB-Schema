@@ -30,7 +30,7 @@ export const FEATURE_GROUPS = [
       { name: 'JDBC driver manager', path: 'Databases → New connection → JDBC → Browse & install drivers', tab: 'database', note: '22 databases, fetched from Maven Central; the URL and driver class are filled in for you.' },
       { name: 'Cloud discovery (AWS / GCP / Azure)', path: 'Databases → Cloud… → pick a provider (when connected: Databases → Manage → Cloud…)', tab: 'database', note: 'Lists managed databases and turns one into a connection. Read-only: it can never change a cloud resource.' },
       { name: 'Export / import connections', path: 'Databases → Export… / Import…', tab: 'database', note: 'Exports carry no passwords unless you ask. An import is previewed first, and flags files (a SQLite database, a CA certificate) that are not on this machine.' },
-      { name: 'Directory sign-in (LDAP / Active Directory)', entry: 'server', path: 'Sign in → Use directory account', note: 'The directory decides the password and the role. Set LDAP_URL and LDAP_BASE_DN.' },
+      { name: 'Directory sign-in (LDAP / Active Directory)', entry: 'server', path: 'Sign in → Use directory account', note: 'Set REQUIRE_AUTH=1, LDAP_URL and LDAP_BASE_DN. LDAP_ADMIN_GROUP and LDAP_WRITER_GROUP name the groups that decide roles.' },
       { name: 'SSH tunnel', path: 'Databases → New connection → SSH tunnel', tab: 'database' },
       { name: 'Proxy (SOCKS5 / SOCKS4 / HTTP)', path: 'Databases → New connection → Proxy', tab: 'database' },
       { name: 'SSL and connection pooling', path: 'Databases → New connection → SSL / Connection pooling', tab: 'database' },

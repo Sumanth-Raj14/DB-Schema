@@ -3400,7 +3400,7 @@
  "The database is marked READ_ONLY, or is a readable secondary in an availability group, and will not accept writes.": "Die Datenbank ist als READ_ONLY markiert oder ein lesbares sekundäres Replikat in einer Verfügbarkeitsgruppe und nimmt keine Schreibvorgänge an.",
  "The database was not changed.": "Die Datenbank wurde nicht geändert.",
  "The default. Fork = many, bar = one, circle = optional.": "Der Standard. Gabel = viele, Strich = eins, Kreis = optional.",
- "The directory decides the password and the role. Set LDAP_URL and LDAP_BASE_DN.": "Das Verzeichnis bestimmt Passwort und Rolle. Setzen Sie LDAP_URL und LDAP_BASE_DN.",
+ "Set REQUIRE_AUTH=1, LDAP_URL and LDAP_BASE_DN. LDAP_ADMIN_GROUP and LDAP_WRITER_GROUP name the groups that decide roles.": "Setzen Sie REQUIRE_AUTH=1, LDAP_URL und LDAP_BASE_DN. LDAP_ADMIN_GROUP und LDAP_WRITER_GROUP nennen die Gruppen, die über die Rollen entscheiden.",
  "The dump was not deleted.": "Der Dump wurde nicht gelöscht.",
  "The dump was not saved.": "Der Dump wurde nicht gespeichert.",
  "The editor matches this version.": "Der Editor entspricht dieser Version.",

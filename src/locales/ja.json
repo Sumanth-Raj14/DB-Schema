@@ -3400,7 +3400,7 @@
  "The database is marked READ_ONLY, or is a readable secondary in an availability group, and will not accept writes.": "データベースが READ_ONLY に設定されているか、可用性グループの読み取り可能なセカンダリであるため、書き込みを受け付けません。",
  "The database was not changed.": "データベースは変更されませんでした。",
  "The default. Fork = many, bar = one, circle = optional.": "既定の記法です。フォーク = 多、バー = 1、円 = 任意。",
- "The directory decides the password and the role. Set LDAP_URL and LDAP_BASE_DN.": "パスワードとロールはディレクトリによって決まります。LDAP_URL と LDAP_BASE_DN を設定してください。",
+ "Set REQUIRE_AUTH=1, LDAP_URL and LDAP_BASE_DN. LDAP_ADMIN_GROUP and LDAP_WRITER_GROUP name the groups that decide roles.": "REQUIRE_AUTH=1、LDAP_URL、LDAP_BASE_DN を設定してください。ロールを決めるグループは LDAP_ADMIN_GROUP と LDAP_WRITER_GROUP で指定します。",
  "The dump was not deleted.": "ダンプは削除されませんでした。",
  "The dump was not saved.": "ダンプは保存されませんでした。",
  "The editor matches this version.": "エディターの内容はこのバージョンと一致しています。",

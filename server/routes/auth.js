@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { hashPassword, verifyPassword, createSession, destroySession, destroyUserSessions, getSessionUser, authEnabled, bearer } from '../auth.js';
+import { hashPassword, verifyPassword, createSession, destroySession, destroyUserSessions, getSessionUser, authEnabled, bearer, directoryRole } from '../auth.js';
 import { loginLimit } from '../loginLimit.js';
 import { availableProviders, ldapAuthenticate, ldapConfig } from '../ssoAuth.js';
 
@@ -95,19 +95,25 @@ router.post('/login/ldap', loginLimit, async (req, res) => {
     const profile = await ldapAuthenticate(String(username), String(password), cfg);
     const db = getDb();
 
-    let u = db.prepare('SELECT id, username, role FROM users WHERE username=?').get(profile.username);
+    let u = db.prepare('SELECT id, username, role, password_hash FROM users WHERE username=?').get(profile.username);
+    // Names are all the two kinds of account share, so one must not stand in for the other.
+    if (u?.password_hash) {
+      return res.status(409).json({ success: false, error: 'This app already has a local account with that name. Sign in with its password, or ask an administrator to remove it.' });
+    }
     if (!u) {
       // No local password: this account can only ever be authenticated by the
       // directory. An empty hash cannot verify, so /login will always reject it.
       const r = db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?,?,?)')
         .run(profile.username, '', profile.role);
       u = { id: Number(r.lastInsertRowid), username: profile.username, role: profile.role };
-    } else if (u.role !== profile.role) {
-      // The directory is authoritative, so a group change takes effect at the
-      // next login rather than needing a local edit.
-      db.prepare('UPDATE users SET role=? WHERE id=?').run(profile.role, u.id);
-      destroyUserSessions(u.id);
-      u.role = profile.role;
+    } else {
+      // A group change takes effect at the next sign-in, without a local edit.
+      const role = directoryRole(u.role, profile.role, cfg);
+      if (role !== u.role) {
+        db.prepare('UPDATE users SET role=? WHERE id=?').run(role, u.id);
+        destroyUserSessions(u.id);
+        u.role = role;
+      }
     }
 
     const token = createSession(u.id);
