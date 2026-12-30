@@ -24,6 +24,17 @@ export const downloadBlob = (blob, filename) => {
   }, 100);
 };
 
+// A key reference is "table", "table.column" or "table(column)". It is typed by hand or imported,
+// so its names are cleaned the way table and column names are, and any other shape is left out.
+function referenceClause(fk) {
+  const t = String(fk).trim();
+  const m = /^((?:[\p{L}\p{N}_$-]+\.)?[\p{L}\p{N}_$-]+)\s*\(\s*([\p{L}\p{N}_$-]+)\s*\)$/u.exec(t)
+    || /^([\p{L}\p{N}_$-]+)(?:\.([\p{L}\p{N}_$-]+))?$/u.exec(t);
+  if (!m) return null;
+  const name = (s) => s.replace(/[^a-zA-Z0-9_]/g, '_');
+  return m[1].split('.').map(name).join('.') + (m[2] ? `(${name(m[2])})` : '');
+}
+
 // ── Result grid → Excel (SpreadsheetML 2003; opens in Excel/LibreOffice, no deps) ──
 const xmlEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export function exportRowsToExcel(columns, rows, filename = 'results.xls') {
@@ -155,7 +166,11 @@ const generateSQLByDialect = (measurements, rows, config, dialect) => {
       }
 
       if (r.tag && !isClickHouse) idxDefs.push(`CREATE INDEX idx_${tname}_${colName} ON ${tname} (${colName});`);
-      if (r.fk && !isClickHouse) fkConstraints.push(`    FOREIGN KEY (${colName}) REFERENCES ${String(r.fk).replace(/^([^.(]+)\.([^.(]+)$/, '$1($2)')}`);
+      if (r.fk && !isClickHouse) {
+        const to = referenceClause(r.fk);
+        if (to) fkConstraints.push(`    FOREIGN KEY (${colName}) REFERENCES ${to}`);
+        else idxDefs.push(`-- Foreign key on ${colName} left out: "${String(r.fk).replace(/[\s;'"]+/g, ' ').slice(0, 60)}" is not a table or table.column.`);
+      }
 
       colDefs.push(`    ${colName} ${sqltype}`);
     });
@@ -223,7 +238,7 @@ export const generateDocs = (measurements, rows, config) => {
   const c = cfg(config);
   if (!rows || rows.length === 0) return { error: 'No fields to export' };
 
-  let h = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Schema Documentation — ${c.bucket}</title>`;
+  let h = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Schema Documentation — ${xmlEsc(c.bucket)}</title>`;
   h += `<style>
     * { margin:0; padding:0; box-sizing:border-box }
     body { font-family:"Segoe UI",system-ui,sans-serif; background:#0f172a; color:#e2e8f0; padding:24px }
@@ -247,13 +262,14 @@ export const generateDocs = (measurements, rows, config) => {
   </style></head><body>`;
 
   h += `<div class="nav"><div style="font-weight:700;margin-bottom:12px;color:#3b82f6">Tables</div>`;
-  measurements.forEach(m => { h += `<a href="#${m.id}">${m.label}</a>`; });
-  h += `</div><div class="content"><h1>${c.bucket} Schema Documentation</h1>`;
-  h += `<div class="meta">Generated: ${new Date().toLocaleString()} &bull; Org: ${c.org} &bull; Tables: ${measurements.length} &bull; Total fields: ${rows.length}</div>`;
+  const e = (v) => xmlEsc(v ?? '');   // everything typed or imported
+  measurements.forEach(m => { h += `<a href="#${e(m.id)}">${e(m.label)}</a>`; });
+  h += `</div><div class="content"><h1>${e(c.bucket)} Schema Documentation</h1>`;
+  h += `<div class="meta">Generated: ${new Date().toLocaleString()} &bull; Org: ${e(c.org)} &bull; Tables: ${measurements.length} &bull; Total fields: ${rows.length}</div>`;
 
   measurements.forEach(m => {
     const mRows = rows.filter(r => r.sub === m.id);
-    h += `<h2 id="${m.id}">${m.label} <span style="font-size:12px;color:#64748b">(${m.regStart}–${m.regEnd}, ${mRows.length} fields)</span></h2>`;
+    h += `<h2 id="${e(m.id)}">${e(m.label)} <span style="font-size:12px;color:#64748b">(${e(m.regStart)}–${e(m.regEnd)}, ${mRows.length} fields)</span></h2>`;
     h += `<table><tr><th>#</th><th>Field</th><th>Register</th><th>Type</th><th>Width</th><th>Constraints</th><th>Description</th></tr>`;
     mRows.forEach((r, i) => {
       let badges = '';
@@ -262,17 +278,17 @@ export const generateDocs = (measurements, rows, config) => {
       if (r.uq) badges += '<span class="badge b-uq">UQ</span>';
       if (r.tag) badges += '<span class="badge b-tag">TAG</span>';
       if (r.ai) badges += '<span class="badge b-ai">AI</span>';
-      if (r.fk) badges += `<span class="badge b-fk">FK→${r.fk}</span>`;
-      if (r.chk) badges += `<span class="badge" style="background:#1e293b;color:#f59e0b">CHK:${r.chk}</span>`;
+      if (r.fk) badges += `<span class="badge b-fk">FK→${e(r.fk)}</span>`;
+      if (r.chk) badges += `<span class="badge" style="background:#1e293b;color:#f59e0b">CHK:${e(r.chk)}</span>`;
 
       h += `<tr>
         <td>${i + 1}</td>
-        <td><b>${r.key || ''}</b></td>
-        <td>${r.reg != null ? r.reg : ''}</td>
-        <td>${r.dtype || ''} / ${r.itype || ''}</td>
-        <td>${r.w != null ? r.w : ''}</td>
+        <td><b>${e(r.key)}</b></td>
+        <td>${e(r.reg)}</td>
+        <td>${e(r.dtype)} / ${e(r.itype)}</td>
+        <td>${e(r.w)}</td>
         <td>${badges}</td>
-        <td>${r.desc || ''}</td>
+        <td>${e(r.desc)}</td>
       </tr>`;
     });
     h += `</table>`;
@@ -536,7 +552,8 @@ export const exportCypher = (measurements, rows, config) => {
     cypher += '// --- Relationships ---\n';
     relationships.forEach(rel => {
       cypher += `MATCH (a:${rel.from}), (b:${rel.to})\n`;
-      cypher += `CREATE (a)-[:REFERENCES { field: '${rel.field}', fk: '${rel.fk}' }]->(b);\n\n`;
+      const quoted = (v) => `'${String(v).replace(/[\\']/g, '\\$&')}'`;
+      cypher += `CREATE (a)-[:REFERENCES { field: ${quoted(rel.field)}, fk: ${quoted(rel.fk)} }]->(b);\n\n`;
     });
   }
 
