@@ -18,6 +18,7 @@
  * because that is how procedure internals are actually debugged in practice.
  */
 import { splitStatements } from '../src/utils/sqlInspect.js';
+import { callerId, ownSession } from './sessionOwner.js';
 
 const sessions = new Map();
 let nextId = 1;
@@ -59,6 +60,7 @@ export async function startSession(conn, sql, deps, opts = {}) {
   const id = String(nextId++);
   const session = {
     id,
+    owner: callerId(),
     txnId: txn.sessionId,
     statements,
     cursor: 0,                                   // the NEXT statement to run
@@ -75,7 +77,7 @@ export async function startSession(conn, sql, deps, opts = {}) {
 }
 
 export function getSession(id) {
-  const s = sessions.get(String(id));
+  const s = ownSession(sessions.get(String(id)));
   if (!s) return null;
   s.touchedAt = Date.now();
   return s;
@@ -234,7 +236,7 @@ async function refreshWatches(s) {
  * see what this does" a destructive act.
  */
 export async function endSession(id, action = 'rollback') {
-  const s = sessions.get(String(id));
+  const s = ownSession(sessions.get(String(id)));
   if (!s) return { success: false, error: 'That debug session has already ended.' };
   let result;
   try {
@@ -270,7 +272,7 @@ export async function reapIdle(now = Date.now(), timeout = IDLE_TIMEOUT_MS) {
 }
 
 export function listSessions() {
-  return [...sessions.values()].map((s) => ({
+  return [...sessions.values()].filter(ownSession).map((s) => ({
     id: s.id,
     state: s.state,
     cursor: s.cursor,

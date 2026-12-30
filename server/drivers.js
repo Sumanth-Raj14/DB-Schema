@@ -12,6 +12,7 @@ import { connect as tcpConnect } from 'node:net';
 import { openSqlite } from './sqliteCipher.js';
 import { sslOptions, allowsPlaintextFallback } from './sslConfig.js';
 import { writesAllowed, readOnlyRefusal, readOnlyStatement, statementCount, sessionSafe } from './writeGate.js';
+import { callerId, ownSession } from './sessionOwner.js';
 import { CATALOG } from '../src/utils/engineCatalog.js';
 import { likePattern } from './rowFilter.js';
 import { readView } from './serverInfo.js';
@@ -490,11 +491,11 @@ async function testSqlite(conn) {
 const activeQueries = new Map(); // cancelToken → { cancel: async fn, engine }
 
 export function registerCancel(token, engine, cancel) {
-  if (token) activeQueries.set(token, { engine, cancel });
+  if (token) activeQueries.set(token, { engine, cancel, owner: callerId() });
 }
 
 export async function cancelQuery(token) {
-  const entry = activeQueries.get(token);
+  const entry = ownSession(activeQueries.get(token));
   // Unknown or already-finished token: nothing to touch, and NOT an error.
   if (!entry) return { cancelled: false };
   try {
@@ -733,7 +734,7 @@ export async function openTxnSession(rawConn, { readOnly = false, autocommit = f
       client.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
     }
     const sessionId = randomUUID();
-    const entry = { kind, client, tunnel, readOnly, autocommit, opened: Date.now(), lastUsed: Date.now(), timer: null, busy: false };
+    const entry = { kind, client, tunnel, readOnly, autocommit, owner: callerId(), opened: Date.now(), lastUsed: Date.now(), timer: null, busy: false };
     sessions.set(sessionId, entry);
     armTxnIdle(sessionId, entry);
     return { success: true, sessionId, kind, readOnly, idleTimeoutMs: TXN_IDLE_MS };
@@ -746,7 +747,7 @@ export async function openTxnSession(rawConn, { readOnly = false, autocommit = f
 // Run one statement inside the open session. A failed statement leaves the
 // session OPEN (pg marks it aborted) — the client decides commit vs rollback.
 export async function txnExec(sessionId, sql, params = []) {
-  const entry = sessions.get(sessionId);
+  const entry = ownSession(sessions.get(sessionId));
   if (!entry) return noSession();
   if (entry.readOnly) {
     // A read-only session's guarantee is only as good as the transaction that
@@ -806,7 +807,7 @@ export async function txnExec(sessionId, sql, params = []) {
 // COMMIT or ROLLBACK, then always free the connection + tunnel and drop the
 // entry — a failed COMMIT must not strand an open connection.
 export async function txnEnd(sessionId, action = 'commit') {
-  const entry = sessions.get(sessionId);
+  const entry = ownSession(sessions.get(sessionId));
   if (!entry) return noSession();
   const commit = action !== 'rollback';
   sessions.delete(sessionId);   // delete first: a concurrent end can't double-close

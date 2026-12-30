@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { getDb } from './db.js';
 import { asReadOnly } from './writeGate.js';
+import { asCaller } from './sessionOwner.js';
 
 // Password hashing with scrypt (built-in; no external deps). Stored as salt:hash hex.
 export function hashPassword(password) {
@@ -135,6 +136,6 @@ export function requireAuth(req, res, next) {
   if (!canAdmin(user.role) && needsAdmin(req.method, path)) {
     return res.status(403).json({ success: false, error: 'Only an administrator can do this on a shared server.' });
   }
-  if (viewer) return asReadOnly(next);
-  next();
+  // Who is asking goes with the request, for the sessions it opens or names (sessionOwner.js).
+  asCaller(user.id, viewer ? () => asReadOnly(next) : next);
 }
