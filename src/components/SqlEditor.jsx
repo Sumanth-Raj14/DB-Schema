@@ -41,6 +41,7 @@ import AiExplainModal from './AiExplainModal';
 import TranslateModal from './TranslateModal';
 import styles from './SqlEditor.module.css';
 import { useKeymap } from '../hooks/useKeymap';
+import { useScriptPresence } from '../hooks/useScriptPresence';
 import { chordFor, toCodeMirrorKey } from '../utils/keymap';
 import { askText, askConfirm } from '../utils/dialogs';
 import { confirmProduction } from '../utils/environment';
@@ -48,7 +49,7 @@ import {
   Play, Zap, Copy, Trash2, Download, FileJson, FileText, Database, RefreshCw, Code2,
   ChevronRight, ChevronDown, Loader, AlertTriangle, Clock, Search,
   ListTree, History as HistoryIcon, Save, FolderOpen, X, PlaySquare, BarChart3, Sparkles, Plug, Plus, ShieldAlert, Pencil, Scissors, GitCommitVertical, Bug, FunctionSquare,
-  Replace, Quote, ArrowUp, ArrowDown, Languages } from 'lucide-react';
+  Replace, Quote, ArrowUp, ArrowDown, Languages, Users } from 'lucide-react';
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
@@ -292,6 +293,7 @@ export default function SqlEditor() {
   const tabs = bank.tabs;
   const activeId = bank.activeId;
   const active = tabs.find((t) => t.id === activeId) || tabs[0] || blankTab(1);
+  const alsoOpen = useScriptPresence(active.scriptId);
 
   const setBank = useCallback((fn) => {
     setBanks((all) => {
@@ -2136,6 +2138,11 @@ ${memoryNote}`)) return;
               </button>
             </div>
             <div className={styles.paneHeaderRight}>
+              {alsoOpen.length > 0 && (
+                <span className={styles.connName} role="status">
+                  <Users size={12} style={{ verticalAlign: -2 }} /> <span>Also has this script open:</span> {alsoOpen.join(', ')}
+                </span>
+              )}
               <span className={styles.connName}>{activeConnection.name}</span>
               <span className={styles.dialectBadge}>{ENGINE_LABELS[dialectLabel] || dialectLabel}</span>
             </div>

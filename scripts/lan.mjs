@@ -14,6 +14,7 @@
 //    nobody signs themselves up, and the owner adds people from the Users panel.
 //  - the API accepts the page's LAN Origin only while sign-in is on.
 //  - databases stay read-only unless you also start with ALLOW_DB_WRITES=1.
+//  - the SQL editor shows who else has a saved script open (COLLAB=0 turns it off).
 import { spawn, spawnSync } from 'node:child_process';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +37,7 @@ if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(
 
   const server = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT, stdio: 'inherit',
-    env: { ...process.env, WEB_MODE: '1', HOST: '0.0.0.0', PORT: UI_PORT, REQUIRE_AUTH: '1' },
+    env: { ...process.env, WEB_MODE: '1', HOST: '0.0.0.0', PORT: UI_PORT, REQUIRE_AUTH: '1', COLLAB: process.env.COLLAB ?? '1' },
   });
   server.on('exit', (code) => { process.exitCode = code ?? 0; });
   process.on('SIGINT', () => { if (server.exitCode === null) server.kill(); process.exit(0); });

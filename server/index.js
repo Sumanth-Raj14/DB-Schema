@@ -155,9 +155,10 @@ app.use('/api/practice', requireAuth, practiceRouter); // learner's own uploaded
 app.use('/api/txn', requireAuth, auditMutations, txnRouter); // manual-commit editing sessions (write-mode gated)
 app.use('/api/audit', requireAuth, auditRouter);
 
-// Health check
+// Health check. `collab` says whether the collaboration socket really attached.
+let collabOn = false;
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', timestamp: new Date().toISOString(), collab: collabOn });
 });
 
 // An unknown /api route must answer in JSON. Express's default 404 is an HTML
@@ -217,9 +218,12 @@ httpServer.listen(PORT, HOST, () => {
   if (process.env.COLLAB === '1') {
     import('./collabSocket.js')
       .then(({ attachCollabAsync }) => attachCollabAsync(httpServer, { originAllowed, apiToken: API_TOKEN }))
-      .then((c) => console.log(c.enabled
-        ? `Collaboration on ws://${HOST}:${PORT}${c.path}`
-        : `Collaboration unavailable: ${c.reason}`))
+      .then((c) => {
+        collabOn = c.enabled;
+        console.log(c.enabled
+          ? `Collaboration on ws://${HOST}:${PORT}${c.path}`
+          : `Collaboration unavailable: ${c.reason}`);
+      })
       .catch((e) => console.error('Collaboration failed to start:', e.message));
   }
 

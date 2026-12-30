@@ -469,5 +469,6 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
 
   // Health
-  health: () => request('/health'),
+  // Its reply has no `success` field, which without allowFailure counts as a failure.
+  health: () => request('/health', { allowFailure: true }),
 };

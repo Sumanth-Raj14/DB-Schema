@@ -28,6 +28,10 @@ export default defineConfig({
         target: process.env.API_TARGET || 'http://localhost:3042',
         changeOrigin: true,
       },
+      '/collab': {
+        target: (process.env.API_TARGET || 'http://localhost:3042').replace(/^http/, 'ws'),
+        ws: true,
+      },
     },
   },
 })

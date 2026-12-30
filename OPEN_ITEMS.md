@@ -175,20 +175,20 @@ All twelve built, each with tests; the ones that could be exercised against some
 | 1 | Script debugger | `server/debugSession.js` | 24 tests + 21 live checks against a real database (`npm run verify:debug`) |
 | 10 | Multi-user web mode | `server/webMode.js` | 14 tests; refuses to start public-without-auth, verified by running it |
 | 11 | LDAP / OIDC sign-in | `server/ssoAuth.js` | 30 unit + 9 against a real LDAP server, incl. injection bypass attempts |
-| 12 | Real-time collaboration | `server/collab.js`, `server/collabSocket.js` | 23 + 8 fuzz (235 random interleavings) + 11 over real WebSockets |
+| 12 | Collaboration server and script presence | `server/collab.js`, `server/collabSocket.js`, `src/hooks/useScriptPresence.js` | Server: tests over real WebSockets and fuzzed interleavings. On screen: only "who else has this saved script open", checked with two signed-in browsers. Shared typing is not built. |
 | 9 | Cloud discovery (AWS/GCP/Azure) | `server/cloudExplorer.js` | 19 tests; read-only by design, asserted |
 
 Bugs this work uncovered in existing code: **JDBC never read foreign keys** (so the ERD drew no
 relationships for any JDBC database), and the Redis driver hung for ever on an unreachable host.
 
-Opt-in switches, all off by default: `SCHEDULER=1`, `COLLAB=1`, `WEB_MODE=1`.
+Opt-in switches, all off by default: `SCHEDULER=1`, `COLLAB=1`, `WEB_MODE=1`. `npm run lan` turns `COLLAB` on (`COLLAB=0` keeps it off).
 
 **Still genuinely absent:** MySQL / SQL Server / Oracle / the cloud warehouses / ODBC / SSH tunnel
 remain unverified against real servers — no embeddable option exists for them on this machine.
 The cloud SDKs and `openid-client` are optional and not installed here, so those paths are
 tested by contract rather than against a live account.
 
-**Large (multi-week/infra):** real-time collaboration (CRDT/Yjs), SSO/SAML/LDAP/SCIM, multi-tenant
+**Large (multi-week/infra):** shared typing in the editor (the server can carry it; no screen sends or draws it), SAML/SCIM, multi-tenant
 workspaces, data migration tooling, 100+ connectors, production drift monitoring, AI query-performance
 analyzer (needs live EXPLAIN), AI architect assistant.
 
