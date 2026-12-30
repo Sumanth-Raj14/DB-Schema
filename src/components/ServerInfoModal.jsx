@@ -23,6 +23,11 @@ export default function ServerInfoModal({ connectionId, onClose }) {
   }, [connectionId, kind]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   // Column names from the first row — robust to driver field-shape differences.
   const cols = rows[0] ? Object.keys(rows[0]) : [];

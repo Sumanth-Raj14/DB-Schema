@@ -49,7 +49,7 @@ export default function RelationshipModal({ fromTable, toTable, initialFromColum
       <div className={styles.modal} style={{ width: 540 }}>
         <div className={styles.header}>
           <span className={styles.title}><Link2 size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />New relationship</span>
-          <button className={styles.closeBtn} onClick={onClose}><X size={16} /></button>
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           <div className={styles.relHead}>

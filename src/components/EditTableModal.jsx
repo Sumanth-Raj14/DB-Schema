@@ -82,7 +82,7 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
       <div className={styles.modal}>
         <div className={styles.header}>
           <span className={styles.title}>{create ? 'New table' : 'Edit table'}</span>
-          <button className={styles.closeBtn} onClick={onClose}><X size={16} /></button>
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>
@@ -127,7 +127,7 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
                   return (
                     <div key={fk.name} className={styles.colRow} style={{ opacity: dropped ? 0.5 : 1 }}>
                       <Link2 size={12} className={styles.pkIcon} style={{ color: '#f472b6' }} />
-                      <span className={styles.fkText} style={{ flex: 1, fontSize: 12, textDecoration: dropped ? 'line-through' : 'none' }}>
+                      <span style={{ flex: 1, fontSize: 12, textDecoration: dropped ? 'line-through' : 'none' }}>
                         {fk.columns.join(', ')} → {fk.refTable}({fk.refColumns.join(', ')})
                       </span>
                       <button className={styles.delBtn} title={dropped ? 'Keep' : 'Drop foreign key'}

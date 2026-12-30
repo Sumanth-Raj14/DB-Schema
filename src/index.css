@@ -140,6 +140,14 @@
 /* Controls do not inherit the page font by default. */
 button, input, select, textarea { font-family: inherit; }
 
+/* A field nobody styled keeps the browser's own white, in the dark theme too.
+   :where() weighs nothing, so any class still wins. */
+:where(textarea, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'])) {
+  color: var(--text-main);
+  background-color: var(--input-bg);
+  border: 1px solid var(--border-color);
+}
+
 :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {

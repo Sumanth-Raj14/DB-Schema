@@ -81,7 +81,7 @@ function ToastContainer() {
 function App() {
   const {
     activeTab, setActiveTab, applyChanges, setActiveModal, activeModal,
-    undo, redo, toast, editorLane, rows,
+    undo, redo, toast, editorLane, rows, queryResults,
   } = useSchema();
   const mainRef = useRef(null);
   const [tourOpen, setTourOpen] = useState(false);
@@ -205,7 +205,7 @@ function App() {
       {activeModal === 'serverLogs' && <ServerLogsModal close={() => setActiveModal(null)} />}
       {activeModal === 'feedback' && <FeedbackModal close={() => setActiveModal(null)} />}
       {activeModal === 'pgObjects' && <PgObjectsModal close={() => setActiveModal(null)} />}
-      {activeModal === 'scriptEditor' && <ScriptEditor rows={rows} onClose={() => setActiveModal(null)} />}
+      {activeModal === 'scriptEditor' && <ScriptEditor rows={queryResults ?? rows} fromQuery={!!queryResults} onClose={() => setActiveModal(null)} />}
       {activeModal === 'projects' && <ProjectManager close={() => setActiveModal(null)} />}
       <Suspense fallback={null}><FormWindows /></Suspense>
       <CommandPalette />

@@ -84,7 +84,7 @@ let apiRef = api
 const toast = vi.fn()
 let connection = { id: 1, name: 'live', type: 'mssql', database: 'app' }
 vi.mock('../../src/contexts/SchemaContext', () => ({
-  useSchema: () => ({ activeConnection: connection, toast, theme: 'light', setActiveTab: vi.fn() }),
+  useSchema: () => ({ activeConnection: connection, toast, theme: 'light', setActiveTab: vi.fn(), setQueryResults: vi.fn() }),
 }))
 
 const { default: SqlEditor } = await import('../../src/components/SqlEditor.jsx')

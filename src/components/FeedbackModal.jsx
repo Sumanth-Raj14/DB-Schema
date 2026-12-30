@@ -65,31 +65,31 @@ export default function FeedbackModal({ close }) {
             forget, for you to paste wherever you track issues.
           </p>
 
-          <label className={styles.formField} style={{ display: 'block', marginBottom: 10 }}>
-            <span className={styles.formLabel}>What happened</span>
+          <label>
+            <span className={styles.fieldLabel}>What happened</span>
             <textarea
-              className={styles.formInput}
+              className={styles.input}
               rows={3}
-              style={{ width: '100%', resize: 'vertical' }}
+              style={{ resize: 'vertical' }}
               value={what}
               onChange={(e) => setWhat(e.target.value)}
               aria-label="What happened"
             />
           </label>
 
-          <label className={styles.formField} style={{ display: 'block', marginBottom: 10 }}>
-            <span className={styles.formLabel}>What you expected</span>
+          <label>
+            <span className={styles.fieldLabel}>What you expected</span>
             <textarea
-              className={styles.formInput}
+              className={styles.input}
               rows={3}
-              style={{ width: '100%', resize: 'vertical' }}
+              style={{ resize: 'vertical' }}
               value={expected}
               onChange={(e) => setExpected(e.target.value)}
               aria-label="What you expected"
             />
           </label>
 
-          <span className={styles.formLabel}>The report</span>
+          <span className={styles.fieldLabel}>The report</span>
           <pre
             style={{
               maxHeight: 220, overflow: 'auto', fontSize: 11, lineHeight: 1.5,

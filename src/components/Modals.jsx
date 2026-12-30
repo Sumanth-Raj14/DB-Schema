@@ -36,10 +36,6 @@ export default function Modals() {
 
   const close = () => setActiveModal(null);
 
-  // The feature map paints its own overlay (see App.jsx); a second one behind it
-  // would double the backdrop.
-  if (!activeModal || activeModal === 'features') return null;
-
   /* click-outside-to-close: only if click target IS the overlay */
   const onOverlayClick = (e) => {
     if (e.target === e.currentTarget) close();
@@ -53,24 +49,33 @@ export default function Modals() {
     setActiveModal,
   };
 
+  const revEng = <RevEngModal {...shared} showDesigner={() => { setEditorLane('plc'); setActiveTab('diagram'); }} />;
+  const windows = {
+    validator: <ValidatorModal {...shared} />,
+    testdata: <TestDataModal {...shared} />,
+    diff: <DiffModal {...shared} />,
+    reveng: revEng,
+    sqlImport: revEng,
+    lp: <LineProtocolModal {...shared} />,
+    newMeasurement: <MeasurementModal {...shared} mode="new" />,
+    editMeasurement: <MeasurementModal {...shared} mode="edit" />,
+    config: <ConfigModal {...shared} />,
+    importCSV: <ImportModal {...shared} importType="csv" />,
+    importJSON: <ImportModal {...shared} importType="json" />,
+    confirm: <ConfirmModal {...shared} />,
+    shortcuts: <ShortcutsModal {...shared} />,
+    importSchema: <ImportSchemaModal {...shared} />,
+    aiAssistant: <AIAssistantModal {...shared} />,
+    collaboration: <CollaborationModal {...shared} />,
+    beginnerWizard: <BeginnerWizardModal {...shared} />,
+  };
+  // Any other window (see App.jsx) paints its own overlay. A second, empty one
+  // here would lie over it, blurred, and close it on the first click.
+  if (!windows[activeModal]) return null;
+
   return (
     <div className={styles.overlay} onClick={onOverlayClick}>
-      {activeModal === 'validator'        && <ValidatorModal {...shared} />}
-      {activeModal === 'testdata'         && <TestDataModal {...shared} />}
-      {activeModal === 'diff'             && <DiffModal {...shared} />}
-      {(activeModal === 'reveng' || activeModal === 'sqlImport') && <RevEngModal {...shared} showDesigner={() => { setEditorLane('plc'); setActiveTab('diagram'); }} />}
-      {activeModal === 'lp'              && <LineProtocolModal {...shared} />}
-      {activeModal === 'newMeasurement'   && <MeasurementModal {...shared} mode="new" />}
-      {activeModal === 'editMeasurement'  && <MeasurementModal {...shared} mode="edit" />}
-      {activeModal === 'config'           && <ConfigModal {...shared} />}
-      {activeModal === 'importCSV'        && <ImportModal {...shared} importType="csv" />}
-      {activeModal === 'importJSON'       && <ImportModal {...shared} importType="json" />}
-      {activeModal === 'confirm'          && <ConfirmModal {...shared} />}
-      {activeModal === 'shortcuts'        && <ShortcutsModal {...shared} />}
-      {activeModal === 'importSchema'     && <ImportSchemaModal {...shared} />}
-      {activeModal === 'aiAssistant'      && <AIAssistantModal {...shared} />}
-      {activeModal === 'collaboration'    && <CollaborationModal {...shared} />}
-      {activeModal === 'beginnerWizard'   && <BeginnerWizardModal {...shared} />}
+      <React.Fragment key={activeModal}>{windows[activeModal]}</React.Fragment>
     </div>
   );
 }

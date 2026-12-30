@@ -73,11 +73,10 @@ export default function ServerLogsModal({ close }) {
           {connId && sources && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
               <select
-                className={styles.formSelect ?? ''}
+                className="select"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 aria-label="Log source"
-                style={{ padding: '4px 8px' }}
               >
                 {sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
@@ -116,7 +115,7 @@ export default function ServerLogsModal({ close }) {
 
           {!data?.lines && rows.length > 0 && (
             <div style={{ maxHeight: '58vh', overflow: 'auto' }}>
-              <table className={styles.guideTable ?? ''} style={{ fontSize: 11, width: '100%' }}>
+              <table style={{ fontSize: 11, width: '100%' }}>
                 <thead>
                   <tr>{fields.map((f) => <th key={f} style={{ textAlign: 'left', padding: '4px 6px' }}>{f}</th>)}</tr>
                 </thead>

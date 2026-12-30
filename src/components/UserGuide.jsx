@@ -361,7 +361,7 @@ export default function UserGuide() {
                 <tr><td><code>JSON</code> / <code>JSONB</code></td><td>Nested structures. Handy, but harder to query and index</td><td><code>settings JSONB</code></td></tr>
               </tbody>
             </table>
-            <div className={styles.guideCallout}>
+            <div className={styles.guideTip}>
               <strong>Working with the PLC model instead?</strong> Its register types (<code>u16</code>, <code>f32</code>, <code>bit0-bit15</code>&hellip;) have their own section at the end of this guide.
             </div>
           </div>
@@ -1289,7 +1289,7 @@ export default function UserGuide() {
             highlighted in <strong style={{color:'#fca5a5'}}>red</strong> in the editor — check the <strong>REG</strong>
             column and move one of them.
           </p>
-          <div className={styles.guideCallout}>
+          <div className={styles.guideTip}>
             <span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Normal</span> Bit fields
             (<code>bit0</code>&ndash;<code>bit15</code>) are <em>meant</em> to share one register — sixteen on/off
             switches packed into sixteen bits. Only non-bit overlaps are a problem.

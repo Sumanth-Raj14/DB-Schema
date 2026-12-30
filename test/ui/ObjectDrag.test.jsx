@@ -21,7 +21,7 @@ vi.mock('../../src/contexts/SchemaContext', () => ({
     activeConnection: { id: 1, name: 'shop', type: 'postgresql', database: 'shop' },
     toast,
     theme: 'light',
-    setActiveTab: vi.fn(),
+    setActiveTab: vi.fn(), setQueryResults: vi.fn(),
   }),
 }))
 

@@ -268,7 +268,7 @@ function PlanNode({ node, depth, maxCost }) {
 /* ─────────────────────────── component ─────────────────────────── */
 
 export default function SqlEditor() {
-  const { activeConnection, toast, theme, setActiveTab } = useSchema();
+  const { activeConnection, toast, theme, setActiveTab, setQueryResults } = useSchema();
 
   const connId = activeConnection?.id ?? null;
   const connKey = String(connId ?? 'none');
@@ -1564,6 +1564,9 @@ ${memoryNote}`)) return;
     return rows;
   }, [result, sortCol, sortDir]);
 
+  // The script editor works on the last result, also after this tab is left.
+  useEffect(() => { if (result) setQueryResults(sortedRows); }, [result, sortedRows, setQueryResults]);
+
   const planMax = useMemo(() => planMaxCost(explainResult?.tree || []), [explainResult]);
 
   /* ── schema explorer ── */
@@ -2625,7 +2628,7 @@ Double-click to edit`
             {!fnList.length && <div className={styles.inspectorEmpty}>No function matches that.</div>}
             {groupFunctions(fnList).map(({ group, items }) => (
               <React.Fragment key={group}>
-                <div className={styles.menuLabel ?? ''} style={{ padding: '6px 10px', fontSize: 11, opacity: 0.6 }}>{group}</div>
+                <div style={{ padding: '6px 10px', fontSize: 11, opacity: 0.6 }}>{group}</div>
                 {items.map((f) => (
                   <div key={f.name + f.args} className={styles.inspectorRow}>
                     <div className={styles.inspectorBody}>

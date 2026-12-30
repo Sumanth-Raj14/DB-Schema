@@ -498,7 +498,7 @@ export default function ConnectionManager() {
                 {SIGN_IN_HINTS[formWire] && <p className={styles.formHint}>{SIGN_IN_HINTS[formWire]}</p>}
                 <label className={styles.formLabel}>Authentication</label>
                 <select
-                  className={`select ${styles.control}`}
+                  className="select"
                   value={form.authMode || 'password'}
                   onChange={e => updateField('authMode', e.target.value === 'password' ? '' : e.target.value)}
                 >

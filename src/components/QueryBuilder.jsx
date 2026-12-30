@@ -283,7 +283,7 @@ function PlcQueryBuilder() {
               </thead>
               <tbody>
                 {gridFields.map(f => (
-                  <tr key={f.id} className={f.conf.output ? styles.rowActive : styles.rowInactive}>
+                  <tr key={f.id} className={f.conf.output ? undefined : styles.rowInactive}>
                     <td className={styles.colCell}>
                       <span className={styles.colCellPrefix}>{f.sub}.</span>{f.key}
                     </td>

@@ -339,6 +339,18 @@
   color: var(--text-main);
 }
 
+.guideCode {
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: var(--snippet-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-main);
+  font-family: 'Fira Code', monospace;
+  font-size: 12px;
+}
+
 .guideSection {
   margin-bottom: 32px;
 }

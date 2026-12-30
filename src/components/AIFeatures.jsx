@@ -185,7 +185,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
         </div>
         <div className={styles.headerActions}>
           <button className={styles.closeBtn} onClick={() => setShowSettings(s => !s)} title="AI settings"><Settings size={18} /></button>
-          <button className={styles.closeBtn} onClick={close}><X size={18} /></button>
+          <button className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
         </div>
       </div>
 
@@ -418,7 +418,7 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
           <Sparkles size={20} color="var(--brand-orange)" />
           <h2 className={styles.headerTitle}>Team Collaboration</h2>
         </div>
-        <button className={styles.closeBtn} onClick={close}><X size={18} /></button>
+        <button className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
       </div>
 
       <div className={styles.pad16}>
@@ -717,7 +717,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
           <Lightbulb size={20} color="var(--brand-orange)" />
           <h2 className={styles.headerTitle}>Quick Start Wizard</h2>
         </div>
-        <button className={styles.closeBtn} onClick={close}><X size={18} /></button>
+        <button className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
       </div>
 
       <div className={styles.pad16}>

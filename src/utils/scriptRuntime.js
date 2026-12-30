@@ -1,5 +1,5 @@
 /**
- * scriptRuntime.js — run a small user script against the rows on screen.
+ * scriptRuntime.js — run a small user script against a set of rows.
  *
  * The vendor feature this mirrors can shell out: bash, PowerShell, AppleScript,
  * arbitrary command lines, all from a saved project file. That makes opening a

@@ -523,8 +523,8 @@ async function main() {
     check('translate-query', 'an engine it was never run on is named', /Not tested on a real server: Oracle/.test(await text()));
     await shot('translate-oracle');
     await page.select(to, 'mongodb');
-    await waitText(/does not use SQL/);
-    check('translate-query', 'an engine without SQL asks for the assistant, and says a key is needed', /add your API key first/.test(await text()));
+    const mg = await result('aggregate');
+    check('translate-query', 'an engine without SQL gets its own query, whole-number division included', /^db\.orders\.aggregate\(/.test(mg) && /\$trunc/.test(mg) && /"\$limit": 2/.test(mg), mg);
     await shot('translate-mongodb');
     await page.select(to, 'mssql');
     const ms = await result('TOP 2');

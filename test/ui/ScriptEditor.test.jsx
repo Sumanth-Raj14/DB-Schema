@@ -11,6 +11,12 @@ vi.mock('../../src/utils/scriptRuntime.js', async (importOriginal) => ({
 import { runScript } from '../../src/utils/scriptRuntime.js'
 import { SCRIPT_TEMPLATES } from '../../src/utils/scriptTemplates.js'
 import ScriptEditor from '../../src/components/ScriptEditor.jsx'
+import Modals from '../../src/components/Modals.jsx'
+
+const schema = vi.hoisted(() => ({ activeModal: null }))
+vi.mock('../../src/contexts/SchemaContext', () => ({
+  useSchema: () => ({ measurements: [], rows: [], config: {}, setActiveModal: () => {}, ...schema }),
+}))
 
 const ROWS = [{ tag: 'PUMP_1', area: 'north' }, { tag: 'VALVE_2', area: 'south' }]
 
@@ -105,8 +111,23 @@ describe('ScriptEditor', () => {
   it('an empty result set still mounts and still runs', async () => {
     runScript.mockResolvedValue({ ok: true, value: [], ms: 1 })
     open([])
-    expect(screen.getByRole('dialog', { name: 'Script editor' }).textContent).toMatch(/0 rows on screen/)
+    expect(screen.getByRole('dialog', { name: 'Script editor' }).textContent).toMatch(/Rows from the PLC model.*: 0\./)
     fireEvent.click(screen.getByRole('button', { name: /Run/ }))
     expect((await screen.findByLabelText('Script result')).textContent).toMatch(/0 rows in 1 ms/)
+  })
+})
+
+describe('the shared window host', () => {
+  it.each(['scriptEditor', 'workspaces', 'pgObjects', 'somethingAddedLater'])('puts no layer of its own over %s', (id) => {
+    // An empty blurred layer lay over the script editor: unreadable, and the
+    // first click closed it.
+    schema.activeModal = id
+    expect(render(<Modals />).container).toBeEmptyDOMElement()
+  })
+
+  it('still opens its own windows', () => {
+    schema.activeModal = 'validator'
+    render(<Modals />)
+    expect(screen.getByText(/Schema Validation/)).toBeInTheDocument()
   })
 })

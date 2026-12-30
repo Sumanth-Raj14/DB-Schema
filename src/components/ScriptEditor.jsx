@@ -9,7 +9,8 @@ const TIMEOUT_MS = 2000;
 const PREVIEW_ROWS = 200;
 
 /**
- * ScriptEditor — transform the rows on screen with a small JavaScript script.
+ * ScriptEditor — transform the rows of the last query result (or, before any
+ * query has run, of the PLC model) with a small JavaScript script.
  *
  * The comparable vendor feature runs bash, PowerShell, AppleScript and plain
  * command lines straight out of a saved project file, which turns "open this
@@ -24,7 +25,7 @@ const PREVIEW_ROWS = 200;
  * Adding the dependency for syntax colour is not worth it; swap this for
  * CodeMirror the day the package is already there for another reason.
  */
-export default function ScriptEditor({ rows = [], onClose }) {
+export default function ScriptEditor({ rows = [], fromQuery = false, onClose }) {
   const [code, setCode] = useState(SCRIPT_TEMPLATES[0].code);
   const [templateId, setTemplateId] = useState(SCRIPT_TEMPLATES[0].id);
   const [result, setResult] = useState(null);
@@ -58,7 +59,8 @@ export default function ScriptEditor({ rows = [], onClose }) {
           <div>
             <h2 className={base.title}><FileCode2 size={17} /> Script editor</h2>
             <p className={base.sub}>
-              Transform the {rows.length} row{rows.length === 1 ? '' : 's'} on screen. The script gets <code>rows</code> and returns a value.
+              {fromQuery ? 'Rows from the last query result:' : 'Rows from the PLC model, until you run a query in the SQL editor:'} {rows.length}.{' '}
+              The script gets <code>rows</code> and returns a value.
             </p>
           </div>
           <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
@@ -82,15 +84,15 @@ export default function ScriptEditor({ rows = [], onClose }) {
           </div>
           {template && <p className={extra.muted}>{template.description}</p>}
 
-          <textarea
-            className={extra.mono}
-            aria-label="Script"
-            spellCheck={false}
-            rows={14}
-            style={{ width: '100%', resize: 'vertical' }}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
+          <div className={extra.field}>
+            <textarea
+              aria-label="Script"
+              spellCheck={false}
+              rows={14}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </div>
 
           {view?.kind === 'error' && (
             <div className={base.errBox} role="alert">

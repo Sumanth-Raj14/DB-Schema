@@ -14,7 +14,7 @@ export default function SqlPreviewModal({ title, sql, subtitle, onClose, toast }
       <div className={styles.modal} style={{ width: 680 }}>
         <div className={styles.header}>
           <span className={styles.title}>{title}</span>
-          <button className={styles.closeBtn} onClick={onClose}><X size={16} /></button>
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           <div className={styles.ddlHead}>
