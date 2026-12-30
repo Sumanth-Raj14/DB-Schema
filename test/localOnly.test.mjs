@@ -32,13 +32,15 @@ test('with sign-in off, only this app and this machine are answered', async (t) 
     ['a script or a command line', {}, 200],
     ['the app\'s own page', { Origin: `http://localhost:${port}`, 'Sec-Fetch-Site': 'same-origin' }, 200],
     ['the address typed into the browser', { 'Sec-Fetch-Site': 'none' }, 200],
-    ['the desktop app', { Origin: 'file://', 'Sec-Fetch-Site': 'cross-site' }, 200],
+    ['the desktop app (no Origin, measured in Electron 42)', { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'cors' }, 200],
+    ['a file:// Origin', { Origin: 'file://', 'Sec-Fetch-Site': 'cross-site' }, 200],
     ['127.0.0.1 by number', { Host: `127.0.0.1:${port}` }, 200],
     ['the IPv6 loopback name', { Host: `[::1]:${port}` }, 200],
     ['another site\'s page', { Origin: 'https://example.com' }, 403],
     ['a sandboxed or data: page', { Origin: 'null' }, 403],
-    ['another site\'s image or link', { 'Sec-Fetch-Site': 'cross-site' }, 403],
-    ['another local port\'s image or link', { 'Sec-Fetch-Site': 'same-site' }, 403],
+    ['another site\'s image', { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'no-cors' }, 403],
+    ['another site\'s link or frame', { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate' }, 403],
+    ['another local port\'s image', { 'Sec-Fetch-Site': 'same-site', 'Sec-Fetch-Mode': 'no-cors' }, 403],
     ['an outside name pointed here', { Host: `example.com:${port}` }, 403],
   ]) {
     assert.equal(await get(port, headers), want, what);

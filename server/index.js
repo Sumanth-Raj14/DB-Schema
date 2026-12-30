@@ -52,10 +52,10 @@ const HOST = process.env.HOST || '127.0.0.1';
 // and reject everything else to stop arbitrary web pages from driving the API
 // (which can execute SQL and read stored connections).
 //
-// Electron's packaged renderer IS a file:// page (main.js loads dist/index.html),
-// and Chromium sends it as the literal Origin "file://" — measured, not assumed.
-// Without this the desktop build renders but cannot make a single API call. The
-// Origin "null" (sandboxed iframes, data: URLs) is not accepted.
+// Electron's packaged renderer IS a file:// page (main.js loads dist/index.html).
+// Electron 42 sends its requests with no Origin at all (measured); "file://" is what
+// Chromium sends when it does send one. The Origin "null" (sandboxed iframes, data:
+// URLs) is not accepted.
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const FILE_ORIGIN = new Set(['file://']);
 // Network mode (npm run lan): the page is served by THIS machine on its LAN
@@ -87,11 +87,14 @@ app.use(cors({
 // With sign-in off, whatever reaches the API is trusted, so it has to come from here.
 // A page elsewhere can send a plain GET with no Origin (an image, a link), and a name
 // it controls can be pointed at 127.0.0.1: the browser shows both in these headers.
+// The desktop app is "cross-site" with no Origin too, but in `cors` mode, which a web
+// page cannot use without sending its Origin.
 const LOOPBACK_BIND = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
 const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 app.use('/api', (req, res, next) => {
   if (authEnabled()) return next();
-  const foreign = !req.headers.origin && /^(cross|same)-site$/.test(req.headers['sec-fetch-site'] || '');
+  const foreign = !req.headers.origin && /^(cross|same)-site$/.test(req.headers['sec-fetch-site'] || '')
+    && req.headers['sec-fetch-mode'] !== 'cors';
   if (foreign || (LOOPBACK_BIND && !LOOPBACK_HOST.test(req.headers.host || ''))) {
     return res.status(403).json({ success: false, error: 'Origin not allowed. With sign-in off, this server answers only this computer (localhost).' });
   }
