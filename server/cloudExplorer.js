@@ -158,7 +158,8 @@ export async function listAzure(opts = {}, loader = load) {
   const identity = await loader(SDKS.azure.identity, 'azure');
   const credential = new identity.DefaultAzureCredential();
   // PostgreSQL and MySQL flexible servers, and the logical servers of Azure SQL.
-  const lists = await Promise.all([
+  // One kind that may not be listed (no permission, say) must not hide the others.
+  const lists = await Promise.allSettled([
     [SDKS.azure.postgres, 'PostgreSQLManagementFlexibleServerClient', 'postgres', 5432],
     [SDKS.azure.mysql, 'MySQLManagementFlexibleServerClient', 'mysql', 3306],
     [SDKS.azure.sql, 'SqlManagementClient', 'sqlserver', 1433],
@@ -179,8 +180,15 @@ export async function listAzure(opts = {}, loader = load) {
       }, 'azure'));
     }
     return found;
-  }));
-  return lists.flat();
+  }).map((list, i) => list.catch((err) => {
+    err.message = `${['PostgreSQL', 'MySQL', 'Azure SQL'][i]} servers could not be listed: ${err.message}`;
+    throw err;
+  })));
+  const failed = lists.filter((r) => r.status === 'rejected').map((r) => r.reason);
+  if (failed.length === lists.length) throw failed[0];
+  const found = lists.flatMap((r) => r.value ?? []);
+  if (failed.length) found.warning = failed.map((e) => e.message).join(' ');
+  return found;
 }
 
 /** Which providers can actually be used right now. */
@@ -202,7 +210,10 @@ export async function listProvider(provider, opts = {}) {
     switch (provider) {
       case 'aws': return { success: true, provider, instances: await listAws(opts) };
       case 'gcp': return { success: true, provider, instances: await listGcp(opts) };
-      case 'azure': return { success: true, provider, instances: await listAzure(opts) };
+      case 'azure': {
+        const instances = await listAzure(opts);
+        return { success: true, provider, instances, ...(instances.warning && { warning: instances.warning }) };
+      }
       default: return { success: false, provider, error: `Unknown provider "${provider}".` };
     }
   } catch (err) {

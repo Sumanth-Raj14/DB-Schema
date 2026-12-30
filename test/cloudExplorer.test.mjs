@@ -206,4 +206,14 @@ test('Azure discovery lists PostgreSQL, MySQL and SQL servers', async () => {
   assert.deepEqual(found.map((i) => [i.name, i.connectionType, i.port, i.connectable]), [
     ['pg', 'postgresql', 5432, true], ['my', 'mysql', 3306, false], ['ms', 'mssql', 1433, true],
   ]);
+
+  // A kind that cannot be listed is named, and the others still come back.
+  const denied = class { constructor() { this.servers = { list: async function* list() { yield* await Promise.reject(new Error('denied')); } }; } };
+  sdks['@azure/arm-mysql-flexible'] = { MySQLManagementFlexibleServerClient: denied };
+  const some = await listAzure({ subscription: 'sub-1' }, async (pkg) => sdks[pkg]);
+  assert.deepEqual(some.map((i) => i.name), ['pg', 'ms']);
+  assert.equal(some.warning, 'MySQL servers could not be listed: denied');
+  sdks['@azure/arm-postgresql-flexible'] = { PostgreSQLManagementFlexibleServerClient: denied };
+  sdks['@azure/arm-sql'] = { SqlManagementClient: denied };
+  await assert.rejects(listAzure({ subscription: 'sub-1' }, async (pkg) => sdks[pkg]), /denied/);
 });

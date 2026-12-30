@@ -90,6 +90,7 @@ export default function CloudDiscoveryModal({ onUse, onClose }) {
           {listing && !listing.success && (
             <div className={base.errBox} role="alert">{listing.error}</div>
           )}
+          {listing?.warning && <div className={base.warn} role="note">{listing.warning}</div>}
           {listing?.success && (
             <table className={extra.table} aria-label="Cloud instances">
               <thead><tr><th>Name</th><th>Engine</th><th>Endpoint</th><th>Status</th><th></th></tr></thead>
