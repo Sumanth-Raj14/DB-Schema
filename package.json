@@ -138,7 +138,14 @@
     "dbwb": "bin/dbwb.mjs"
   },
   "optionalDependencies": {
+    "@aws-sdk/client-rds": "^3.1199.0",
+    "@aws-sdk/client-redshift": "^3.1199.0",
+    "@azure/arm-mysql-flexible": "^3.1.0",
+    "@azure/arm-postgresql-flexible": "^10.0.0",
+    "@azure/arm-sql": "^11.0.0",
+    "@azure/identity": "^4.14.1",
     "@google-cloud/bigquery": "^9.7.2",
+    "@google-cloud/sql": "^0.35.1",
     "snowflake-sdk": "^3.5.0"
   }
 }

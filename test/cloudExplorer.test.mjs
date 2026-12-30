@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizeInstance, engineToConnectionType, toConnection, listProvider,
-  availableProviders, PROVIDERS,
+  availableProviders, PROVIDERS, listAzure,
 } from '../server/cloudExplorer.js';
 
 /* ── engine mapping ────────────────────────────────────────────────────── */
@@ -191,4 +191,19 @@ test('the module exposes no way to modify a cloud resource', async () => {
   const dangerous = Object.keys(mod).filter((k) =>
     /delete|destroy|terminate|stop|start|reboot|modify|create(?!.*onnection)/i.test(k));
   assert.deepEqual(dangerous, [], `discovery must stay read-only, found: ${dangerous.join(', ')}`);
+});
+
+test('Azure discovery lists PostgreSQL, MySQL and SQL servers', async () => {
+  const server = (name, extra) => ({ id: `/id/${name}`, name, location: 'westeurope', fullyQualifiedDomainName: `${name}.example.net`, ...extra });
+  const client = (servers) => class { constructor(credential, subscription) { assert.equal(subscription, 'sub-1'); this.servers = { list: async function* list() { yield* servers; } }; } };
+  const sdks = {
+    '@azure/identity': { DefaultAzureCredential: class {} },
+    '@azure/arm-postgresql-flexible': { PostgreSQLManagementFlexibleServerClient: client([server('pg', { state: 'Ready', version: '16' })]) },
+    '@azure/arm-mysql-flexible': { MySQLManagementFlexibleServerClient: client([server('my', { state: 'Stopped' })]) },
+    '@azure/arm-sql': { SqlManagementClient: client([server('ms')]) },
+  };
+  const found = await listAzure({ subscription: 'sub-1' }, async (pkg) => sdks[pkg]);
+  assert.deepEqual(found.map((i) => [i.name, i.connectionType, i.port, i.connectable]), [
+    ['pg', 'postgresql', 5432, true], ['my', 'mysql', 3306, false], ['ms', 'mssql', 1433, true],
+  ]);
 });

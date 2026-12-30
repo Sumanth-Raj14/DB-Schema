@@ -10,6 +10,18 @@ After installing a tool below, **restart the API server**
 
 ---
 
+## Cloud discovery
+
+Listing the managed databases of an AWS region, a Google Cloud project or an Azure
+subscription needs the providers' own libraries. `npm install` brings them as
+*optional* dependencies (about 120 MB together); `npm install --omit=optional`
+leaves them out, and discovery then says which package is missing. Credentials are
+the ones each library already uses (environment, profile, instance role,
+`az login`); nothing is stored. Azure lists PostgreSQL and MySQL flexible servers
+and Azure SQL servers. Tested against stand-ins, **not against real accounts**.
+
+---
+
 ## Cloud data warehouses
 
 Snowflake, Google BigQuery and Databricks need nothing extra: `npm install` brings

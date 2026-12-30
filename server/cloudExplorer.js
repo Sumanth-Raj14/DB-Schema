@@ -25,7 +25,12 @@ const SDKS = {
     redshift: '@aws-sdk/client-redshift',
   },
   gcp: { sql: '@google-cloud/sql' },
-  azure: { postgres: '@azure/arm-postgresql' },
+  azure: {
+    postgres: '@azure/arm-postgresql-flexible',
+    mysql: '@azure/arm-mysql-flexible',
+    sql: '@azure/arm-sql',
+    identity: '@azure/identity',
+  },
 };
 
 export const PROVIDERS = ['aws', 'gcp', 'azure'];
@@ -143,45 +148,50 @@ export async function listGcp(opts = {}) {
 
 /* ── Azure ─────────────────────────────────────────────────────────────── */
 
-export async function listAzure(opts = {}) {
+export async function listAzure(opts = {}, loader = load) {
   const subscription = opts.subscription || process.env.AZURE_SUBSCRIPTION_ID || '';
   if (!subscription) {
     const err = new Error('An Azure subscription id is required (AZURE_SUBSCRIPTION_ID).');
     err.code = 'NO_SUBSCRIPTION';
     throw err;
   }
-  const pg = await load(SDKS.azure.postgres, 'azure');
-  const identity = await load('@azure/identity', 'azure');
-  const Client = pg.PostgreSQLManagementFlexibleServerClient || pg.PostgreSQLManagementClient;
-  const client = new Client(new identity.DefaultAzureCredential(), subscription);
-
-  const out = [];
-  for await (const s of client.servers.list()) {
-    out.push(normalizeInstance({
-      id: s.id,
-      name: s.name,
-      engine: 'postgres',
-      engineVersion: s.version || '',
-      host: s.fullyQualifiedDomainName || '',
-      port: 5432,
-      status: s.state,
-      region: s.location,
-    }, 'azure'));
-  }
-  return out;
+  const identity = await loader(SDKS.azure.identity, 'azure');
+  const credential = new identity.DefaultAzureCredential();
+  // PostgreSQL and MySQL flexible servers, and the logical servers of Azure SQL.
+  const lists = await Promise.all([
+    [SDKS.azure.postgres, 'PostgreSQLManagementFlexibleServerClient', 'postgres', 5432],
+    [SDKS.azure.mysql, 'MySQLManagementFlexibleServerClient', 'mysql', 3306],
+    [SDKS.azure.sql, 'SqlManagementClient', 'sqlserver', 1433],
+  ].map(async ([pkg, className, engine, port]) => {
+    const sdk = await loader(pkg, 'azure');
+    const Client = sdk[className] || sdk.default[className];
+    const found = [];
+    for await (const s of new Client(credential, subscription).servers.list()) {
+      found.push(normalizeInstance({
+        id: s.id,
+        name: s.name,
+        engine,
+        engineVersion: s.version || '',
+        host: s.fullyQualifiedDomainName || '',
+        port,
+        status: s.state || 'Ready',   // Azure SQL may not say
+        region: s.location,
+      }, 'azure'));
+    }
+    return found;
+  }));
+  return lists.flat();
 }
 
 /** Which providers can actually be used right now. */
 export async function availableProviders() {
   const out = {};
   for (const p of PROVIDERS) {
-    const pkg = Object.values(SDKS[p])[0];
-    try {
-      await import(pkg);
-      out[p] = { available: true };
-    } catch {
-      out[p] = { available: false, install: pkg };
+    const missing = [];
+    for (const pkg of Object.values(SDKS[p])) {
+      try { await import(pkg); } catch { missing.push(pkg); }
     }
+    out[p] = missing.length ? { available: false, install: missing.join(' ') } : { available: true };
   }
   return out;
 }
