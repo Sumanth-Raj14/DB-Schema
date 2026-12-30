@@ -104,31 +104,6 @@ export default function DatabaseBrowser() {
   // Tools launched from the global toolbar. Each request carries a timestamp so
   // the same tool can be asked for twice; the request is cleared once honoured.
   const { browserAction, setBrowserAction } = useSchema();
-  // Held in a ref rather than named in the dep array below: a dep array is
-  // evaluated the moment the hook runs, and `ensureComplete` is declared
-  // further down — listing it there throws "cannot access before
-  // initialization" and takes the whole browser out. The ref gives the effect
-  // the current one without that.
-  const ensureCompleteRef = useRef(null);
-  useEffect(() => {
-    if (!browserAction) return;
-    const open = {
-      compare: async () => { if (await ensureCompleteRef.current?.('A schema comparison')) setSchemaCompareOpen(true); },
-      logical: () => setLogicalOpen(true),
-      dictionary: () => setDictOpen(true),
-      search: () => setSearchOpen(true),
-      serverInfo: () => setServerInfoOpen(true),
-      sessions: () => setShowSessions(true),
-      users: () => setUserAdminOpen(true),
-      exportSql: async () => { if (await ensureCompleteRef.current?.('Exporting the schema')) setSqlExport(true); },
-      connections: () => setShowManager(true),
-      diagram: () => setView('diagram'),
-      list: () => setView('list'),
-    }[browserAction.name];
-    if (open) open();
-    setBrowserAction(null);
-  }, [browserAction, setBrowserAction]);
-
   // Track the active connection as an open tab.
   useEffect(() => {
     if (!activeConnection) return;
@@ -389,7 +364,31 @@ export default function DatabaseBrowser() {
     return next;
   }, [schema, loadSchemaDetail, toast]);
 
-  useEffect(() => { ensureCompleteRef.current = ensureComplete; }, [ensureComplete]);
+  // Below ensureComplete, which the dependency list names: higher up it would not exist yet.
+  useEffect(() => {
+    if (!browserAction) return;
+    // These two read the whole schema. Coming from another tab, it is still on its way:
+    // keep the request until it arrives, or drop it if it cannot be read.
+    if ((browserAction.name === 'compare' || browserAction.name === 'exportSql') && !schema) {
+      if (error || !activeConnection) setBrowserAction(null);
+      return;
+    }
+    const open = {
+      compare: async () => { if (await ensureComplete('A schema comparison')) setSchemaCompareOpen(true); },
+      logical: () => setLogicalOpen(true),
+      dictionary: () => setDictOpen(true),
+      search: () => setSearchOpen(true),
+      serverInfo: () => setServerInfoOpen(true),
+      sessions: () => setShowSessions(true),
+      users: () => setUserAdminOpen(true),
+      exportSql: async () => { if (await ensureComplete('Exporting the schema')) setSqlExport(true); },
+      connections: () => setShowManager(true),
+      diagram: () => setView('diagram'),
+      list: () => setView('list'),
+    }[browserAction.name];
+    if (open) open();
+    setBrowserAction(null);
+  }, [browserAction, setBrowserAction, schema, error, activeConnection, ensureComplete]);
 
   // A backup needs every schema, not the ones a big database has loaded so far.
   const backupModel = async () => {

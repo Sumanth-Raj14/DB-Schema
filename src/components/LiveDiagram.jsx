@@ -345,10 +345,12 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // A schema-compare result paints over the user's own table colours while it is
   // showing. It is deliberately not persisted: it describes a comparison, not
   // the schema, and leaving it on disk would make an old diff look like a choice.
-  const colorsShown = useMemo(
-    () => (compareOverlay ? { ...colorsEff, ...compareOverlay.tints } : colorsEff),
-    [colorsEff, compareOverlay],
-  );
+  const colorsShown = useMemo(() => {
+    if (!compareOverlay) return colorsEff;
+    // A comparison names tables; cards and their colours are known by schema and table.
+    const found = tables.flatMap((t) => (compareOverlay.tints[t.name] ? [[nodeId(t.schema, t.name), compareOverlay.tints[t.name]]] : []));
+    return { ...colorsEff, ...Object.fromEntries(found) };
+  }, [colorsEff, compareOverlay, tables]);
   const notesEff = useMemo(() => (activeViewDef ? (activeViewDef.notes || []) : meta.notes), [activeViewDef, meta.notes]);
 
   // Active view filters the rendered table set; everything downstream (layout,

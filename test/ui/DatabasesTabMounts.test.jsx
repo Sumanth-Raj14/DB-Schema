@@ -28,6 +28,7 @@ vi.mock('../../src/utils/api', () => {
     introspectSchema: vi.fn(async () => ({
       success: true,
       database: 'main',
+      level: 'full', // as the server marks a whole read
       tables: [{
         name: 'orders', schema: 'main', type: 'table', primaryKey: ['id'], foreignKeys: [],
         columns: [{ name: 'id', type: 'INTEGER', nullable: false, isPk: true, ordinal: 0 }],
@@ -64,5 +65,16 @@ describe('the Databases tab mounts', () => {
     expect(await screen.findAllByText('shop')).not.toHaveLength(0)
     await vi.waitFor(() => expect(api.introspectSchema).toHaveBeenCalled())
     await vi.waitFor(() => expect(api.listVirtualFks).toHaveBeenCalledWith(7, ''))
+  })
+
+  it.each([['compare', 'Schema compare'], ['exportSql', null]])('a %s asked for from another tab opens once the schema is there', async (name, dialog) => {
+    ctx.activeConnection = { id: 7, name: 'shop', type: 'sqlite', filepath: '/tmp/shop.db' }
+    ctx.browserAction = { name, at: 1 }
+    ctx.setBrowserAction = vi.fn(() => { ctx.browserAction = null })
+    render(<DatabaseBrowser />)
+    // The compare window is a dialog; the SQL preview is known by its title.
+    expect(dialog ? await screen.findByRole('dialog', { name: dialog }) : await screen.findByText(/Schema SQL —/)).toBeInTheDocument()
+    delete ctx.browserAction
+    delete ctx.setBrowserAction
   })
 })

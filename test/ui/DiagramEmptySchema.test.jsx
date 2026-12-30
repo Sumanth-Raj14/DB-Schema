@@ -68,3 +68,13 @@ describe('ERD on a database whose public schema is empty', () => {
     expect(screen.queryByText(/No tables or views in/)).toBeNull()
   })
 })
+
+describe('a schema comparison on the diagram', () => {
+  it('colours the tables it names', () => {
+    const tints = { orders: 'orange' }
+    const { container } = render(<LiveDiagram model={model(EMPTY_PUBLIC)} schemaName="sales" toast={() => {}} connectionId={1} compareOverlay={{ tints, summary: '1 changed' }} />)
+    const tinted = [...container.querySelectorAll('[style*="--tint-orange-text"]')].map((el) => el.textContent)
+    expect(tinted.some((text) => text.includes('orders'))).toBe(true)
+    expect(tinted.some((text) => text.includes('customers'))).toBe(false)
+  })
+})
