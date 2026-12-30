@@ -56,9 +56,10 @@ test('the API base is absolute when there is no origin to be relative to', () =>
 
 test('the server CORS allow-list covers the origin a packaged renderer sends', () => {
   const srv = read('server', 'index.js');
-  // Chromium sends the literal "file://" (measured); other engines send "null".
+  // Chromium sends the literal "file://" (measured). "null" is what sandboxed frames
+  // and data: pages send, so it is refused (test/localOnly.test.mjs).
   assert.match(srv, /['"]file:\/\/['"]/, "CORS must accept the 'file://' origin");
-  assert.match(srv, /['"]null['"]/, "CORS must accept the 'null' origin");
+  assert.doesNotMatch(srv, /new Set\(\[[^\]]*['"]null['"]/, "CORS must not accept the 'null' origin");
 });
 
 test('CORS still rejects arbitrary web origins', () => {
