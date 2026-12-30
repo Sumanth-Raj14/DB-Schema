@@ -196,6 +196,46 @@ try {
       if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `server-info-${tab}.png`) });
     }
     report(tabs.length === 5 && counts.every(Boolean), `Server info on SQLite: ${tabs.map((t, i) => `${t} ${counts[i]}`).join(', ')}`);
+
+    // The data grid with a real keyboard and mouse: each way out of it, and what each one keeps.
+    await closeAll();
+    await press('[data-tour="tab-database"]');
+    const node = await page.waitForFunction(() => [...document.querySelectorAll('span[class*="label"]')].find((e) => e.textContent === 'customers'), { timeout: 15000 });
+    await node.asElement().click({ button: 'right' });
+    await press('button', 'View data');
+    const grid = '[aria-label="Data — customers"]';
+    const there = () => page.evaluate((s) => !!document.querySelector(s), grid);
+    const asked = () => page.evaluate(() => document.querySelectorAll('[aria-modal="true"]').length);
+    const escape = async () => { await page.keyboard.press('Escape'); await sleep(250); };
+    const says = (text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15000 }, text);
+    await page.waitForSelector(`${grid} tbody td span`);
+    await press(`${grid} button[title^="Import rows"]`);
+    await says('Import data');
+    await escape();
+    report(await there() && !(await page.evaluate(() => document.body.innerText.includes('Import data'))), 'data grid: Escape in the import window closes that window only');
+    await press(`${grid} button[title^="Manual-commit"]`);
+    await says('TXN · 0 pending');
+    const cell = await page.evaluateHandle((s) => [...document.querySelectorAll(`${s} tbody span`)].find((e) => e.textContent === 'Ada').closest('td'), grid);
+    await cell.asElement().click({ count: 2 });
+    await page.waitForSelector(`${grid} tbody input[class*="cellInput"]`);
+    await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control');
+    await page.keyboard.type('Eve'); await page.keyboard.press('Enter');
+    await says('TXN · 1 pending');
+    const box = await (await page.$(grid)).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 12); await page.mouse.down(); await page.mouse.move(4, 4, { steps: 4 }); await page.mouse.up(); await sleep(250);
+    report(await there() && !(await asked()), 'data grid: a drag that ends outside it leaves it open');
+    const kept = [];
+    for (const way of [escape, () => page.mouse.click(4, 4), () => press(`${grid} button[title="Close (Esc)"]`)]) {
+      await way(); await sleep(250);
+      await escape();                                  // the question keeps the key to itself
+      kept.push(await there() && await asked() === 1);
+      await press('[aria-modal="true"] button', 'Cancel'); await sleep(250);
+    }
+    report(kept.every(Boolean), 'data grid: Escape, a click outside and X each ask before uncommitted changes are dropped', kept.join());
+    await press(`${grid} button[title="Close (Esc)"]`);
+    await press('[aria-modal="true"] button', 'Discard');
+    await sleep(300);
+    report(!(await there()), 'data grid: closes once the loss is accepted');
   }));
   report(looked >= 25, `${looked} windows were opened and looked at`);
   report(pageErrors.length === 0, 'no uncaught errors in the page', pageErrors.slice(0, 3).join(' | '));
