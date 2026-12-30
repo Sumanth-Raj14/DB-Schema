@@ -3442,7 +3442,6 @@
  "The path does not exist, points at a directory, or the process cannot reach it. SQLite will create a missing file but not a missing directory.": "Il percorso non esiste, punta a una directory oppure il processo non può raggiungerlo. SQLite crea un file mancante, ma non una directory mancante.",
  "The payoff": "Il vantaggio",
  "The plan could not be made.": "Impossibile creare il piano.",
- "The print window was blocked — allow pop-ups for this site": "La finestra di stampa è stata bloccata: consentire i popup per questo sito",
  "The project and its saved items go{0}; the connections and tables themselves are untouched.": "Il progetto e i suoi elementi salvati vengono eliminati{0}; le connessioni e le tabelle non vengono modificate.",
  "The project has no form called \"{0}\".": "Il progetto non ha alcuna maschera chiamata \"{0}\".",
  "The quickest way to see what values a field actually holds.": "Il modo più rapido per vedere quali valori contiene davvero un campo.",

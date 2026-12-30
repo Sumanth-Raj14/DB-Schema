@@ -3442,7 +3442,6 @@
  "The path does not exist, points at a directory, or the process cannot reach it. SQLite will create a missing file but not a missing directory.": "Шлях не існує, вказує на каталог або недоступний процесу. SQLite створить відсутній файл, але не відсутній каталог.",
  "The payoff": "Переваги",
  "The plan could not be made.": "Не вдалося скласти план.",
- "The print window was blocked — allow pop-ups for this site": "Вікно друку заблоковано — дозвольте спливні вікна для цього сайту",
  "The project and its saved items go{0}; the connections and tables themselves are untouched.": "Проєкт і збережені в ньому елементи буде видалено{0}; самі з'єднання й таблиці залишаться без змін.",
  "The project has no form called \"{0}\".": "У проєкті немає форми з назвою «{0}».",
  "The quickest way to see what values a field actually holds.": "Найшвидший спосіб побачити, які значення справді містить поле.",

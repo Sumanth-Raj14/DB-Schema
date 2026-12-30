@@ -3442,7 +3442,6 @@
  "The path does not exist, points at a directory, or the process cannot reach it. SQLite will create a missing file but not a missing directory.": "パスが存在しない、ディレクトリを指している、またはプロセスから到達できません。SQLite は存在しないファイルを作成しますが、存在しないディレクトリは作成しません。",
  "The payoff": "得られる効果",
  "The plan could not be made.": "計画を作成できませんでした。",
- "The print window was blocked — allow pop-ups for this site": "印刷ウィンドウがブロックされました — このサイトのポップアップを許可してください",
  "The project and its saved items go{0}; the connections and tables themselves are untouched.": "プロジェクトと保存済みの項目が削除されます{0}。接続とテーブル自体には影響しません。",
  "The project has no form called \"{0}\".": "プロジェクトに「{0}」という名前のフォームはありません。",
  "The quickest way to see what values a field actually holds.": "フィールドに実際に含まれる値を確認する最も手早い方法です。",

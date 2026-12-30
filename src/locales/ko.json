@@ -3442,7 +3442,6 @@
  "The path does not exist, points at a directory, or the process cannot reach it. SQLite will create a missing file but not a missing directory.": "경로가 없거나, 디렉터리를 가리키거나, 프로세스가 접근할 수 없습니다. SQLite는 없는 파일은 만들지만 없는 디렉터리는 만들지 않습니다.",
  "The payoff": "얻는 효과",
  "The plan could not be made.": "계획을 만들 수 없습니다.",
- "The print window was blocked — allow pop-ups for this site": "인쇄 창이 차단되었습니다 — 이 사이트의 팝업을 허용하세요",
  "The project and its saved items go{0}; the connections and tables themselves are untouched.": "프로젝트와 저장된 항목이 삭제됩니다{0}. 연결과 테이블 자체는 영향을 받지 않습니다.",
  "The project has no form called \"{0}\".": "프로젝트에 이름이 \"{0}\"인 양식이 없습니다.",
  "The quickest way to see what values a field actually holds.": "필드에 실제로 어떤 값이 있는지 확인하는 가장 빠른 방법입니다.",
