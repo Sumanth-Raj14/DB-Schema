@@ -4438,5 +4438,11 @@
  "Sign in → Sign in with single sign-on": "Вход → Войти через единый вход",
  "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "Задайте REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET и OIDC_REDIRECT_URI, который заканчивается на /api/auth/oidc/callback. OIDC_ALLOW_CLAIM и OIDC_ALLOW_VALUE ограничивают, кто может войти.",
  "For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.": "Для учётной записи Windows укажите пользователя в виде DOMAIN\\user. Для Microsoft Entra ID выберите его ниже и оставьте оба поля пустыми, чтобы использовать вход в Azure на компьютере, где работает это приложение, или введите CLIENT_ID@TENANT_ID и секрет клиента.",
- "Microsoft Entra ID": "Microsoft Entra ID"
+ "Microsoft Entra ID": "Microsoft Entra ID",
+ "Your changes are not saved.": "Ваши изменения не сохранены.",
+ "Another person or another tab saved this model after you opened it. The version you do not choose is kept in Team Collaboration, under Server Versions.": "Другой человек или другая вкладка сохранили эту модель после того, как вы её открыли. Невыбранная версия сохранится в разделе «Совместная работа», в версиях на сервере.",
+ "Load the saved version": "Загрузить сохранённую версию",
+ "Keep my version": "Оставить мою версию",
+ "Could not do that, so nothing was changed. Try again.": "Не получилось, поэтому ничего не изменено. Повторите попытку.",
+ "Also has this script open:": "Этот скрипт также открыт у:"
 }

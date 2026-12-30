@@ -43,8 +43,14 @@ const LS_KEYS = {
   rows:         'bbf_schema_react',
   config:       'bbf_cfg_react',
   version:      'bbf_schema_version',
-  history:      'bbf_history_react'   // undo/redo cache (offline fallback for reload-survival)
+  history:      'bbf_history_react',  // undo/redo cache (offline fallback for reload-survival)
+  base:         'bbf_working_base'    // server revision the model cached above came from
 };
+
+// Work the server has not confirmed is also kept under a key of the tab's own, so
+// neither a reload nor another tab's successful save can drop it.
+const UNSAVED_PREFIX = 'bbf_unsaved_';
+const modelOf = (d) => JSON.stringify([d.measurements, d.rows, d.config]);
 
 // Cap on persisted undo/redo entries so the working-state blob stays reasonable.
 const MAX_PERSISTED_HISTORY = 100;
@@ -126,6 +132,22 @@ function loadHistoryCache() {
     return normalizeHistory(JSON.parse(raw)) || { history: [], historyIndex: -1 };
   } catch {
     return { history: [], historyIndex: -1 };
+  }
+}
+
+// Unsaved work left in this browser: this tab's own from before a reload if there
+// is any, otherwise another tab's.
+// ponytail: a tab that is still open cannot be told from a closed one, so a new tab may
+// show an open one's refused work too; asking over a BroadcastChannel would tell them apart.
+function findUnsaved() {
+  try {
+    const keys = Object.keys(localStorage).filter(k => k.startsWith(UNSAVED_PREFIX));
+    const own = UNSAVED_PREFIX + sessionStorage.getItem('bbf_tab');
+    const key = keys.includes(own) ? own : keys[0];
+    const kept = key && JSON.parse(localStorage.getItem(key));
+    return kept && isValidMeasurements(kept.doc?.measurements) && isValidRows(kept.doc?.rows) ? { ...kept, key } : null;
+  } catch {
+    return null;
   }
 }
 
@@ -393,6 +415,121 @@ export function SchemaProvider({ children }) {
     setPendingChanges(0);
   }, []);
 
+  /* -- saving the working copy -- */
+
+  // The server numbers the saves of the working copy. A save names the number this
+  // tab's model came from, and is refused when someone has saved since.
+  const [tabId] = useState(() => Math.random().toString(36).slice(2));
+  const [initialBase] = useState(() => loadJSON(LS_KEYS.base, 0, Number.isInteger));
+  const baseRef = useRef(initialBase);
+  const modelRef = useRef(null);
+  modelRef.current = { measurements, rows, config };
+  const [initialModel] = useState(() => modelOf({ measurements, rows, config }));
+  const syncedRef = useRef(initialModel); // the model that needs no keeping: saved, or as opened
+  const queueRef = useRef(null);          // the newest document not yet sent
+  const sendingRef = useRef(false);
+  const conflictRef = useRef(false);
+  const [saveConflict, setSaveConflict] = useState(false);
+
+  const setConflict = useCallback((on) => {
+    conflictRef.current = on;
+    setSaveConflict(on);
+  }, []);
+
+  const setBase = useCallback((rev) => {
+    if (!Number.isInteger(rev)) return;
+    baseRef.current = rev;
+    saveJSON(LS_KEYS.base, rev);
+  }, []);
+  // localStorage is shared by every tab: whoever writes the model also writes its revision.
+  useEffect(() => { saveJSON(LS_KEYS.base, baseRef.current); }, [measurements, rows, config]);
+
+  const workingDoc = useCallback(() => ({
+    ...modelRef.current,
+    history: history.current,
+    historyIndex: historyIndex.current,
+  }), []);
+
+  const keepUnsaved = useCallback((doc) => {
+    const kept = { base: baseRef.current, writer: tabId, doc };
+    try {
+      sessionStorage.setItem('bbf_tab', tabId);
+      localStorage.setItem(UNSAVED_PREFIX + tabId, JSON.stringify(kept));
+    } catch { // full: keep the model without its undo stacks
+      const { measurements, rows, config } = doc;
+      saveJSON(UNSAVED_PREFIX + tabId, { ...kept, doc: { measurements, rows, config } });
+    }
+  }, [tabId]);
+
+  const dropUnsaved = useCallback(() => {
+    try { localStorage.removeItem(UNSAVED_PREFIX + tabId); } catch { /* ignore */ }
+  }, [tabId]);
+
+  // One save at a time, each based on the revision the one before it returned: two
+  // on their way at once would make a single tab refuse itself.
+  const flush = useCallback(async () => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    while (queueRef.current && !conflictRef.current) {
+      const doc = queueRef.current;
+      queueRef.current = null;
+      const sent = modelOf(doc);
+      let res;
+      try {
+        res = await api.saveWorkingSchema(BACKEND_SCHEMA_NAME, doc, baseRef.current, tabId);
+      } catch { // offline: the kept copy holds the work
+        continue;
+      }
+      if (res?.success) {
+        setBase(res.rev);
+        syncedRef.current = sent;
+        if (modelOf(modelRef.current) === sent) dropUnsaved();
+        else keepUnsaved(modelRef.current);
+        setLastSavedTime(Date.now()); // drives the existing autosave indicator
+      } else if (res?.code === 'CONFLICT') {
+        // Nothing to ask when theirs is exactly what we are sending.
+        if (res.doc && modelOf(res.doc) === sent) {
+          setBase(res.rev);
+          queueRef.current ??= doc;
+        } else {
+          setConflict(true);
+        }
+      } else if (res?.code === 'READ_ONLY') {
+        syncedRef.current = sent; // this account cannot save, so there is nothing to hold for it
+        dropUnsaved();
+      }
+    }
+    sendingRef.current = false;
+    // Did not get through: keep it with its undo stacks (too big to write on every edit).
+    if (modelOf(modelRef.current) !== syncedRef.current) keepUnsaved(workingDoc());
+  }, [tabId, setBase, setConflict, keepUnsaved, dropUnsaved, workingDoc]);
+
+  // Just before the model is replaced: work the server does not have is filed as a
+  // version, again if more is typed meanwhile. Throws when it cannot be filed, so that
+  // nothing gets replaced.
+  const setAside = useCallback(async () => {
+    let filed = syncedRef.current;
+    while (modelOf(modelRef.current) !== filed) {
+      const model = modelRef.current;
+      await api.saveSchemaVersion(BACKEND_SCHEMA_NAME, model, 'Unsaved changes, kept when another copy was loaded');
+      filed = modelOf(model);
+    }
+  }, []);
+
+  // The person's choice to write over what was saved meanwhile, which is filed first.
+  const keepMine = useCallback(async () => {
+    const res = await api.getWorkingSchema(BACKEND_SCHEMA_NAME);
+    if (!Number.isInteger(res?.rev)) throw new Error(res?.error || 'Request failed');
+    if (res.doc) {
+      const { measurements, rows, config } = res.doc;
+      await api.saveSchemaVersion(BACKEND_SCHEMA_NAME, { measurements, rows, config }, 'Replaced by another copy of the model');
+    }
+    setBase(res.rev);
+    setConflict(false);
+    queueRef.current = workingDoc();
+    await flush();
+  }, [setBase, setConflict, workingDoc, flush]);
+
   /* -- backend sync (Epic 1) -- */
 
   const setBackendSync = useCallback((on) => {
@@ -405,16 +542,24 @@ export function SchemaProvider({ children }) {
   // version. Returns true if anything was loaded. localStorage stays as offline cache.
   const loadFromServer = useCallback(async () => {
     let doc = null;
-    try { doc = (await api.getWorkingSchema(BACKEND_SCHEMA_NAME))?.doc; } catch { /* none yet */ }
-    if (!doc) {
+    let rev;
+    try { ({ doc, rev } = await api.getWorkingSchema(BACKEND_SCHEMA_NAME)); } catch { /* none yet */ }
+    if (!doc && !conflictRef.current) {
       try { doc = (await api.getLatestSchema(BACKEND_SCHEMA_NAME))?.version?.doc; } catch { /* none */ }
     }
     if (!doc || !isValidMeasurements(doc.measurements) || !isValidRows(doc.rows)) return false;
+    await setAside();
     skipNextSyncRef.current = true; // don't echo the freshly-loaded doc back to the server
     setMeasurements(doc.measurements);
     setRows(doc.rows);
     if (isValidConfig(doc.config)) setConfig(doc.config);
-    applyHistoryFromDoc(doc); // restore undo/redo stacks when the working doc carries them
+    // Restore undo/redo stacks when the working doc carries them. After a refused save,
+    // ours must go either way: undo would put our copy back over theirs.
+    applyHistoryFromDoc(conflictRef.current ? { history: [], historyIndex: -1, ...doc } : doc);
+    setBase(rev);
+    queueRef.current = null;
+    dropUnsaved();
+    setConflict(false);
     lastSaved.current = {
       measurements: JSON.parse(JSON.stringify(doc.measurements)),
       rows: JSON.parse(JSON.stringify(doc.rows)),
@@ -425,16 +570,33 @@ export function SchemaProvider({ children }) {
     if (doc.config) saveJSON(LS_KEYS.config, doc.config);
     setPendingChanges(0);
     return true;
-  }, [applyHistoryFromDoc]);
+  }, [applyHistoryFromDoc, setAside, setBase, setConflict, dropUnsaved]);
 
   // Load only the mutable working document (measurements/rows/config + undo/redo).
   // Used by the always-on boot hydrate; unlike loadFromServer it does NOT fall back
   // to a committed version, so it never resurrects an old snapshot over local edits.
   const loadWorkingState = useCallback(async () => {
-    let doc = null;
-    try { doc = (await api.getWorkingSchema(BACKEND_SCHEMA_NAME))?.doc; } catch { return false; }
+    let res = null;
+    try { res = await api.getWorkingSchema(BACKEND_SCHEMA_NAME); } catch { /* offline */ }
+    // Read after the answer: a tab that saved while we waited has dropped its copy by now.
+    const kept = findUnsaved();
+    let doc = res?.doc;
+    const unsent = !!kept && !(doc && modelOf(doc) === modelOf(kept.doc));
+    // Re-filed below under this tab's key; removed first so two copies need not fit.
+    if (kept) localStorage.removeItem(kept.key);
+    if (unsent) {
+      // Work that never reached the server goes back on screen. The autosave then sends
+      // it, or the server refuses it because someone has saved since.
+      doc = kept.doc;
+      // The server's copy may be that tab's own last save, the reply to which it never saw.
+      setBase(kept.writer && res?.writer === kept.writer ? res.rev : kept.base);
+      keepUnsaved(doc);
+      syncedRef.current = null;
+    } else {
+      setBase(res?.rev);
+    }
     if (!doc || !isValidMeasurements(doc.measurements) || !isValidRows(doc.rows)) return false;
-    skipNextSyncRef.current = true; // don't echo the freshly-loaded doc back to the server
+    skipNextSyncRef.current = !unsent; // don't echo the freshly-loaded doc back to the server
     setMeasurements(doc.measurements);
     setRows(doc.rows);
     if (isValidConfig(doc.config)) setConfig(doc.config);
@@ -449,12 +611,15 @@ export function SchemaProvider({ children }) {
     if (doc.config) saveJSON(LS_KEYS.config, doc.config);
     setPendingChanges(0);
     return true;
-  }, [applyHistoryFromDoc]);
+  }, [applyHistoryFromDoc, setBase, keepUnsaved]);
 
   // Restore a specific server version by id into the working model.
   const restoreServerVersion = useCallback(async (id) => {
     const doc = (await api.getSchemaVersion(BACKEND_SCHEMA_NAME, id))?.version?.doc;
     if (!doc || !isValidMeasurements(doc.measurements) || !isValidRows(doc.rows)) return false;
+    await setAside();
+    queueRef.current = null;
+    dropUnsaved();
     skipNextSyncRef.current = true;
     setMeasurements(doc.measurements);
     setRows(doc.rows);
@@ -469,7 +634,7 @@ export function SchemaProvider({ children }) {
     if (doc.config) saveJSON(LS_KEYS.config, doc.config);
     setPendingChanges(0);
     return true;
-  }, []);
+  }, [setAside, dropUnsaved]);
 
   // Commit the current working model as an immutable server version.
   const commitToServer = useCallback(async (message = '') => {
@@ -508,22 +673,18 @@ export function SchemaProvider({ children }) {
   // with pre-load state; skips the echo right after a server hydrate.
   useEffect(() => {
     if (!hydrated) return;
-    if (skipNextSyncRef.current) { skipNextSyncRef.current = false; return; }
+    const model = modelOf({ measurements, rows, config });
+    if (skipNextSyncRef.current) { skipNextSyncRef.current = false; syncedRef.current = model; return; }
+    // Kept at once, not after the delay: a reload within that second must not lose it.
+    if (model !== syncedRef.current) keepUnsaved({ measurements, rows, config });
+    else dropUnsaved();
     const t = setTimeout(() => {
-      const doc = {
-        measurements,
-        rows,
-        config,
-        history: history.current,
-        historyIndex: historyIndex.current,
-      };
       persistHistoryCache(); // fast local cache first (survives an offline reload)
-      api.saveWorkingSchema(BACKEND_SCHEMA_NAME, doc)
-        .then(() => setLastSavedTime(Date.now())) // drives the existing autosave indicator
-        .catch(() => { /* offline — localStorage retains the working copy */ });
+      queueRef.current = workingDoc();
+      flush();
     }, 1000);
     return () => clearTimeout(t);
-  }, [hydrated, measurements, rows, config, persistHistoryCache]);
+  }, [hydrated, measurements, rows, config, persistHistoryCache, workingDoc, keepUnsaved, dropUnsaved, flush]);
 
   /* -- toasts -- */
 
@@ -701,6 +862,9 @@ export function SchemaProvider({ children }) {
     // backend sync (Epic 1)
     backendSync, setBackendSync, loadFromServer, commitToServer, restoreServerVersion,
 
+    // a save the server refused because someone saved since
+    saveConflict, keepMine,
+
     // constants
     SWATCHES
   }), [
@@ -745,7 +909,9 @@ export function SchemaProvider({ children }) {
     setBackendSync,
     loadFromServer,
     commitToServer,
-    restoreServerVersion
+    restoreServerVersion,
+    saveConflict,
+    keepMine
   ]);
 
   return (

@@ -131,6 +131,14 @@ export function getDb() {
     // Mutable live working state (distinct from immutable versions). Guarded for installs
     // created before this column existed.
     try { db.exec(`ALTER TABLE schemas ADD COLUMN working_doc TEXT`); } catch { /* exists */ }
+    // Counts the saves of working_doc, so one based on an older copy can be refused. A copy
+    // saved before the column existed is revision 1: 0 means "has never seen a saved copy".
+    // working_writer is the browser tab that made the last save.
+    try { db.exec(`ALTER TABLE schemas ADD COLUMN working_writer TEXT`); } catch { /* exists */ }
+    try {
+      db.exec(`ALTER TABLE schemas ADD COLUMN working_rev INTEGER NOT NULL DEFAULT 0`);
+      db.exec(`UPDATE schemas SET working_rev=1 WHERE working_doc IS NOT NULL`);
+    } catch { /* exists */ }
     db.exec(`
       CREATE TABLE IF NOT EXISTS schema_versions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

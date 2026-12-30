@@ -4438,5 +4438,11 @@
  "Sign in → Sign in with single sign-on": "Iniciar sesión → Entrar con inicio de sesión único",
  "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "Defina REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET y OIDC_REDIRECT_URI, que termina en /api/auth/oidc/callback. OIDC_ALLOW_CLAIM y OIDC_ALLOW_VALUE limitan quién puede iniciar sesión.",
  "For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.": "Para una cuenta de Windows, escriba el usuario como DOMAIN\\user. Para Microsoft Entra ID, elíjalo abajo y deje ambos campos vacíos para usar el inicio de sesión de Azure del equipo que ejecuta esta aplicación, o escriba CLIENT_ID@TENANT_ID y el secreto de cliente.",
- "Microsoft Entra ID": "Microsoft Entra ID"
+ "Microsoft Entra ID": "Microsoft Entra ID",
+ "Your changes are not saved.": "Sus cambios no se han guardado.",
+ "Another person or another tab saved this model after you opened it. The version you do not choose is kept in Team Collaboration, under Server Versions.": "Otra persona u otra pestaña guardó este modelo después de que usted lo abriera. La versión que no elija se conserva en Colaboración en equipo, en Versiones del servidor.",
+ "Load the saved version": "Cargar la versión guardada",
+ "Keep my version": "Conservar mi versión",
+ "Could not do that, so nothing was changed. Try again.": "No se pudo hacer, así que no se cambió nada. Inténtelo de nuevo.",
+ "Also has this script open:": "También tienen abierto este script:"
 }

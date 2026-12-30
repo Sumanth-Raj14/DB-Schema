@@ -127,7 +127,8 @@ function PlcTableEditor() {
     rows, measurements, selectedSub,
     updateRow, deleteRow, duplicateRow, moveRow, addRow,
     config, setActiveModal, setSelectedField, toast, pendingChanges,
-    lastSavedTime
+    lastSavedTime,
+    saveConflict
   } = useSchema();
 
   const tbodyRef   = useRef(null);
@@ -965,8 +966,8 @@ function PlcTableEditor() {
         <span className={styles.statusSep} />
         <span>Modified: <strong>{pendingChanges}</strong></span>
         <span className={styles.statusSep} />
-        <span style={{ color: pendingChanges > 0 ? 'var(--accent-orange)' : 'var(--accent-green)', fontSize: 10 }}>
-          {pendingChanges > 0 ? '● Unsaved' : '● Auto-saved ' + new Date(lastSavedTime).toLocaleTimeString()}
+        <span style={{ color: pendingChanges > 0 || saveConflict ? 'var(--accent-orange)' : 'var(--accent-green)', fontSize: 10 }}>
+          {pendingChanges > 0 || saveConflict ? '● Unsaved' : '● Auto-saved ' + new Date(lastSavedTime).toLocaleTimeString()}
         </span>
         <span className={styles.statusSep} />
         <span className={styles.helpHint}>

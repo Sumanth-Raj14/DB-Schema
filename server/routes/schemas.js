@@ -42,16 +42,23 @@ router.post('/:name/versions', (req, res) => {
   }
 });
 
-// Upsert the mutable working document (continuous sync, not a version).
+// Upsert the mutable working document (continuous sync, not a version). `base` is the
+// revision the sender's copy came from: a copy that someone else (another `writer`) has
+// saved since then is not written over. The sender's own save, its reply lost, is.
 router.put('/:name/working', (req, res) => {
   try {
-    const { doc } = req.body;
+    const { doc, base = null, writer = null } = req.body;
     if (doc == null) return res.status(400).json({ success: false, error: 'doc is required' });
     const docStr = typeof doc === 'string' ? doc : JSON.stringify(doc);
     const db = getDb();
     const sid = schemaId(db, req.params.name);
-    db.prepare(`UPDATE schemas SET working_doc=?, updated_at=datetime('now') WHERE id=?`).run(docStr, sid);
-    res.json({ success: true });
+    const { changes } = db.prepare(`UPDATE schemas SET working_doc=?, working_rev=working_rev+1, working_writer=?, updated_at=datetime('now')
+      WHERE id=? AND (working_doc IS NULL OR ? IS NULL OR working_rev=? OR working_writer=?)`).run(docStr, writer, sid, base, base, writer);
+    const row = db.prepare('SELECT working_doc, working_rev FROM schemas WHERE id=?').get(sid);
+    if (!changes) {
+      return res.status(409).json({ success: false, code: 'CONFLICT', error: 'The model has been saved since your copy was loaded', rev: row.working_rev, doc: JSON.parse(row.working_doc) });
+    }
+    res.json({ success: true, rev: row.working_rev });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -61,9 +68,9 @@ router.put('/:name/working', (req, res) => {
 router.get('/:name/working', (req, res) => {
   try {
     const db = getDb();
-    const s = db.prepare('SELECT working_doc, updated_at FROM schemas WHERE name=?').get(req.params.name);
-    if (!s || !s.working_doc) return res.status(404).json({ success: false, error: 'No working document' });
-    res.json({ success: true, doc: JSON.parse(s.working_doc), updated_at: s.updated_at });
+    const s = db.prepare('SELECT working_doc, working_rev, working_writer, updated_at FROM schemas WHERE name=?').get(req.params.name);
+    if (!s || !s.working_doc) return res.status(404).json({ success: false, error: 'No working document', rev: 0 });
+    res.json({ success: true, doc: JSON.parse(s.working_doc), rev: s.working_rev, writer: s.working_writer, updated_at: s.updated_at });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

@@ -4438,5 +4438,11 @@
  "Sign in → Sign in with single sign-on": "サインイン → シングルサインオンでサインイン",
  "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "REQUIRE_AUTH=1、OIDC_ISSUER、OIDC_CLIENT_ID、OIDC_CLIENT_SECRET、OIDC_REDIRECT_URI（末尾は /api/auth/oidc/callback）を設定してください。 OIDC_ALLOW_CLAIM と OIDC_ALLOW_VALUE で、サインインできる人を限定します。",
  "For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.": "Windows アカウントの場合は、ユーザーを DOMAIN\\user の形式で入力します。Microsoft Entra ID の場合は下で選択し、このアプリを実行しているコンピューターの Azure サインインを使うなら両方の欄を空にし、そうでなければ CLIENT_ID@TENANT_ID とクライアント シークレットを入力します。",
- "Microsoft Entra ID": "Microsoft Entra ID"
+ "Microsoft Entra ID": "Microsoft Entra ID",
+ "Your changes are not saved.": "変更は保存されていません。",
+ "Another person or another tab saved this model after you opened it. The version you do not choose is kept in Team Collaboration, under Server Versions.": "このモデルを開いた後に、別の人または別のタブが保存しました。選ばなかったバージョンは、「チームコラボレーション」の「サーバーのバージョン」に残ります。",
+ "Load the saved version": "保存されたバージョンを読み込む",
+ "Keep my version": "自分のバージョンを残す",
+ "Could not do that, so nothing was changed. Try again.": "実行できなかったため、何も変更されていません。もう一度お試しください。",
+ "Also has this script open:": "このスクリプトを開いている他のユーザー:"
 }

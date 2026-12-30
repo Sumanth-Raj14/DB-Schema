@@ -4438,5 +4438,11 @@
  "Sign in → Sign in with single sign-on": "로그인 → 싱글 사인온으로 로그인",
  "Set REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI, which ends in /api/auth/oidc/callback. OIDC_ALLOW_CLAIM and OIDC_ALLOW_VALUE limit who may sign in.": "REQUIRE_AUTH=1, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI(/api/auth/oidc/callback으로 끝남)를 설정하세요. OIDC_ALLOW_CLAIM과 OIDC_ALLOW_VALUE로 로그인할 수 있는 사람을 제한합니다.",
  "For a Windows account, enter the user as DOMAIN\\user. For Microsoft Entra ID, choose it below and leave both fields empty to use the Azure sign-in of the computer running this app, or enter CLIENT_ID@TENANT_ID and the client secret.": "Windows 계정은 사용자를 DOMAIN\\user 형식으로 입력하세요. Microsoft Entra ID는 아래에서 선택한 뒤, 이 앱을 실행하는 컴퓨터의 Azure 로그인을 쓰려면 두 칸을 모두 비워 두고, 그렇지 않으면 CLIENT_ID@TENANT_ID와 클라이언트 암호를 입력하세요.",
- "Microsoft Entra ID": "Microsoft Entra ID"
+ "Microsoft Entra ID": "Microsoft Entra ID",
+ "Your changes are not saved.": "변경 사항이 저장되지 않았습니다.",
+ "Another person or another tab saved this model after you opened it. The version you do not choose is kept in Team Collaboration, under Server Versions.": "모델을 연 뒤에 다른 사람이나 다른 탭이 저장했습니다. 선택하지 않은 버전은 팀 공동 작업의 서버 버전에 보관됩니다.",
+ "Load the saved version": "저장된 버전 불러오기",
+ "Keep my version": "내 버전 유지",
+ "Could not do that, so nothing was changed. Try again.": "작업을 수행하지 못해 아무것도 바뀌지 않았습니다. 다시 시도하세요.",
+ "Also has this script open:": "이 스크립트를 함께 열어 둔 사람:"
 }

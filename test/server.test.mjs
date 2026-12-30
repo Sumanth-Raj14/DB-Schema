@@ -45,6 +45,33 @@ test('working doc: PUT then GET round-trips and overwrites', async () => {
   assert.equal(w.body.doc.measurements.length, 2);
 });
 
+test('working doc: a save based on a copy that has been saved over is refused', async () => {
+  const url = '/schemas/shared/working';
+  const doc = (id) => ({ measurements: [{ id }], rows: [], config: {} });
+  assert.equal((await get(url)).body.rev, 0);
+  assert.equal((await put(url, { doc: doc('first'), base: 0 })).rev, 1);
+
+  // The other person also started from nothing: told, and given what is there now.
+  const late = await put(url, { doc: doc('late'), base: 0 });
+  assert.equal(late.success, false);
+  assert.equal(late.code, 'CONFLICT');
+  assert.equal(late.rev, 1);
+  assert.deepEqual(late.doc, doc('first'));
+  assert.deepEqual((await get(url)).body.doc, doc('first'));
+
+  // A committed version is not a save of the working copy.
+  await post('/schemas/shared/versions', { doc: doc('version') });
+  assert.equal((await put(url, { doc: doc('second'), base: 1 })).rev, 2);
+  assert.equal((await put(url, { doc: doc('stale'), base: 1 })).code, 'CONFLICT');
+  assert.deepEqual((await get(url)).body.doc, doc('second'));
+
+  // A tab that never saw the reply to its own save may still save again; no other may.
+  assert.equal((await put(url, { doc: doc('third'), base: 2, writer: 'tab-a' })).rev, 3);
+  assert.equal((await put(url, { doc: doc('other'), base: 2, writer: 'tab-b' })).code, 'CONFLICT');
+  assert.equal((await put(url, { doc: doc('fourth'), base: 2, writer: 'tab-a' })).rev, 4);
+  assert.equal((await get(url)).body.writer, 'tab-a');
+});
+
 test('connections: rejects unsupported engine type, accepts a supported one', async () => {
   const bad = await post('/connections', { name: 'x', type: 'nosuchdb' });
   assert.equal(bad.success, false);

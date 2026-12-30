@@ -4,6 +4,7 @@ import { AlertTriangle, Check, Info, X } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import FeatureMapModal from './components/FeatureMapModal';
 import PromptHost from './components/PromptHost';
+import SaveConflictBar from './components/SaveConflictBar';
 import WorkspacesModal from './components/WorkspacesModal';
 import ServerLogsModal from './components/ServerLogsModal';
 import FeedbackModal from './components/FeedbackModal';
@@ -210,6 +211,7 @@ function App() {
       <Suspense fallback={null}><FormWindows /></Suspense>
       <CommandPalette />
       <PromptHost />
+      <SaveConflictBar />
       <ToastContainer />
       {tourOpen && (
         <Tour

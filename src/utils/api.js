@@ -246,8 +246,9 @@ export const api = {
   listSchemaVersions: (name) => request(`/schemas/${encodeURIComponent(name)}/versions`),
   getSchemaVersion: (name, id) => request(`/schemas/${encodeURIComponent(name)}/versions/${id}`),
   getLatestSchema: (name) => request(`/schemas/${encodeURIComponent(name)}/latest`),
-  saveWorkingSchema: (name, doc) => request(`/schemas/${encodeURIComponent(name)}/working`, { method: 'PUT', body: JSON.stringify({ doc }) }),
-  getWorkingSchema: (name) => request(`/schemas/${encodeURIComponent(name)}/working`),
+  // `base` is the revision the copy came from, `writer` this tab. Refusals come back as envelopes: 409 'CONFLICT'.
+  saveWorkingSchema: (name, doc, base, writer) => request(`/schemas/${encodeURIComponent(name)}/working`, { method: 'PUT', body: JSON.stringify({ doc, base, writer }), allowFailure: true }),
+  getWorkingSchema: (name) => request(`/schemas/${encodeURIComponent(name)}/working`, { allowFailure: true }),
   deleteSchemaVersion: (name, id) => request(`/schemas/${encodeURIComponent(name)}/versions/${id}`, { method: 'DELETE' }),
 
   // AI assistant (proxied through the backend). Multi-provider: anthropic | openai | gemini | openrouter.
