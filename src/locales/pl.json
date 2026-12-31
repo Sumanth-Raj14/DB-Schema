@@ -638,7 +638,6 @@
  "Combine conditions": "Łączenie warunków",
  "Comma ,": "Przecinek ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "Tabele rozdzielone przecinkami bez WHERE — to złączenie krzyżowe.",
- "Comma-separated, for spreadsheets": "Wartości rozdzielone przecinkami, do arkuszy kalkulacyjnych",
  "Command": "Polecenie",
  "Command denied on table": "Odmowa wykonania polecenia na tabeli",
  "Command line (dbwb)": "Wiersz polecenia (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "Zapisany dla tego połączenia kod Init SQL nie jest uruchamiany w tej bazie danych.",
  "SSH password or key passphrase": "Hasło SSH lub hasło klucza",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "Opcjonalny. Używany zamiast hasła; jeśli ma hasło, wpisz je powyżej",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "Wybrano {0} — Host, Port i Baza danych wypełniają luki w adresie URL"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "Wybrano {0} — Host, Port i Baza danych wypełniają luki w adresie URL",
+ "CSV options": "Opcje CSV",
+ "Separator": "Separator",
+ "Comma": "Przecinek",
+ "Semicolon": "Średnik",
+ "Pipe": "Kreska pionowa",
+ "Quote character": "Znak cudzysłowu",
+ "Double quote": "Cudzysłów",
+ "Single quote": "Apostrof",
+ "Quote values": "Cytowanie wartości",
+ "Only when needed": "Tylko gdy potrzeba",
+ "Every value": "Każda wartość",
+ "Empty value (NULL)": "Pusta wartość (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "Tekst rozdzielany dla arkuszy, zgodnie z opcjami CSV"
 }

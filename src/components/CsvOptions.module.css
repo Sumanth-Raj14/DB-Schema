@@ -1,0 +1,17 @@
+.inline, .floating { position: relative; font-size: 12px; }
+.summary { cursor: pointer; padding: 4px; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.summary:hover { color: var(--accent-primary); }
+.panel { display: flex; flex-direction: column; gap: 6px; padding: 6px 4px; }
+.floating .panel {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 40;
+  min-width: 250px; padding: 10px;
+  background: var(--bg-panel); border: 1px solid var(--border-color);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0,0,0,0.45));
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-main); white-space: nowrap; }
+.row select, .row input {
+  width: 130px; box-sizing: border-box; padding: 3px 6px; font-size: 12px; outline: none;
+  background: var(--input-bg); color: var(--text-main);
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+}
+.row select:focus, .row input:focus { border-color: var(--accent-primary); }

@@ -638,7 +638,6 @@
  "Combine conditions": "Combinare condizioni",
  "Comma ,": "Virgola ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "Tabelle separate da virgole senza WHERE: si tratta di un cross join.",
- "Comma-separated, for spreadsheets": "Separato da virgole, per i fogli di calcolo",
  "Command": "Comando",
  "Command denied on table": "Comando negato sulla tabella",
  "Command line (dbwb)": "Riga di comando (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "L'SQL iniziale salvato per questa connessione non viene eseguito su questo database.",
  "SSH password or key passphrase": "Password SSH o passphrase della chiave",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "Facoltativa. Usata al posto della password; se ha una passphrase, inserirla sopra",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} selezionato: Host, Porta e Database compilano gli spazi nell’URL"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} selezionato: Host, Porta e Database compilano gli spazi nell’URL",
+ "CSV options": "Opzioni CSV",
+ "Separator": "Separatore",
+ "Comma": "Virgola",
+ "Semicolon": "Punto e virgola",
+ "Pipe": "Barra verticale",
+ "Quote character": "Carattere di virgolette",
+ "Double quote": "Virgolette doppie",
+ "Single quote": "Apostrofo",
+ "Quote values": "Valori tra virgolette",
+ "Only when needed": "Solo se necessario",
+ "Every value": "Ogni valore",
+ "Empty value (NULL)": "Valore vuoto (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "Testo delimitato per fogli di calcolo, secondo le opzioni CSV"
 }

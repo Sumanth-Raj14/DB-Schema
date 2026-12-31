@@ -346,12 +346,16 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // A schema-compare result paints over the user's own table colours while it is
   // showing. It is deliberately not persisted: it describes a comparison, not
   // the schema, and leaving it on disk would make an old diff look like a choice.
-  const colorsShown = useMemo(() => {
-    if (!compareOverlay) return colorsEff;
+  const diffColors = useMemo(() => {
+    if (!compareOverlay) return null;
     // A comparison names tables; cards and their colours are known by schema and table.
-    const found = tables.flatMap((t) => (compareOverlay.tints[t.name] ? [[nodeId(t.schema, t.name), compareOverlay.tints[t.name]]] : []));
-    return { ...colorsEff, ...Object.fromEntries(found) };
-  }, [colorsEff, compareOverlay, tables]);
+    // The same name can be in several schemas: keep to the compared one when it is here.
+    const scoped = tables.some((t) => t.schema === compareOverlay.schema);
+    return Object.fromEntries(tables
+      .filter((t) => compareOverlay.tints[t.name] && (!scoped || t.schema === compareOverlay.schema))
+      .map((t) => [nodeId(t.schema, t.name), compareOverlay.tints[t.name]]));
+  }, [compareOverlay, tables]);
+  const colorsShown = useMemo(() => (diffColors ? { ...colorsEff, ...diffColors } : colorsEff), [colorsEff, diffColors]);
   const notesEff = useMemo(() => (activeViewDef ? (activeViewDef.notes || []) : meta.notes), [activeViewDef, meta.notes]);
 
   // Active view filters the rendered table set; everything downstream (layout,
@@ -1124,6 +1128,11 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     return edges.map((e) => out.get(e.id)).filter(Boolean);
   }, [edges, positionsEff, shownTables, displayMode]);
 
+  // While a comparison is on show, what did not change is faded, so what did is
+  // easy to find. When nothing on screen changed, nothing is faded.
+  const fading = !!diffColors && shownTables.some((t) => diffColors[nodeId(t.schema, t.name)]);
+  const unchanged = (id) => fading && !diffColors[id];
+
   // Level-of-detail: at a low zoom the full column lists are unreadable noise, so
   // nodes collapse to filled "map" cards (see the node render below). Above the
   // threshold the full DataGrip-style cards return. Keeps 100+ tables browsable.
@@ -1707,7 +1716,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
               if (visibleIds && !visibleIds.has(g.fromId) && !visibleIds.has(g.toId)) return null;
               return (
                 <Edge key={g.e.id} g={g} notation={notation} act={act} detail={showDetail}
-                  hot={!!activeEdges?.has(g.e.id)} dim={!!activeEdges && !activeEdges.has(g.e.id)} />
+                  hot={!!activeEdges?.has(g.e.id)} dim={activeEdges ? !activeEdges.has(g.e.id) : unchanged(g.fromId) && unchanged(g.toId)} />
               );
             })}
             {relDrag && (
@@ -1727,7 +1736,8 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             return (
               <TableCard key={id} t={t} id={id} x={p.x} y={p.y} w={p.w} h={p.h} act={act}
                 zoom={showDetail ? 1 : zoom} showDetail={showDetail} displayMode={displayMode} showTypes={showTypes}
-                dim={!!(neighborNames && !neighborNames.has(t.name) && !selected.has(t.name)) || !!(search.trim() && !matched)}
+                dim={!!(neighborNames && !neighborNames.has(t.name) && !selected.has(t.name)) || !!(search.trim() && !matched)
+                  || (unchanged(id) && !matched && !selected.has(t.name) && hovered !== t.name && !neighborNames?.has(t.name))}
                 isSelected={selected.has(t.name)} matched={matched} query={search.trim().toLowerCase()}
                 tint={colorsShown[id]} locked={locked} pending={pending} />
             );

@@ -638,7 +638,6 @@
  "Combine conditions": "Поєднання умов",
  "Comma ,": "Кома ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "Таблиці через кому без WHERE — це перехресне з'єднання.",
- "Comma-separated, for spreadsheets": "Значення через кому, для електронних таблиць",
  "Command": "Команда",
  "Command denied on table": "Відмовлено у виконанні команди для таблиці",
  "Command line (dbwb)": "Командний рядок (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "Збережений для цього з'єднання Init SQL у цій базі даних не виконується.",
  "SSH password or key passphrase": "Пароль SSH або парольна фраза ключа",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "Необов'язково. Використовується замість пароля; якщо ключ має парольну фразу, введіть її вище",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "Вибрано {0}: хост, порт і база даних підставляються в пропуски URL"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "Вибрано {0}: хост, порт і база даних підставляються в пропуски URL",
+ "CSV options": "Параметри CSV",
+ "Separator": "Роздільник",
+ "Comma": "Кома",
+ "Semicolon": "Крапка з комою",
+ "Pipe": "Вертикальна риска",
+ "Quote character": "Символ лапок",
+ "Double quote": "Подвійні лапки",
+ "Single quote": "Одинарні лапки",
+ "Quote values": "Значення в лапках",
+ "Only when needed": "Лише за потреби",
+ "Every value": "Кожне значення",
+ "Empty value (NULL)": "Порожнє значення (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "Текст із роздільниками для таблиць, за параметрами CSV"
 }

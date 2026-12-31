@@ -11,6 +11,9 @@ import { findParams, bindParams, coerceValue, reconcile } from '../utils/sqlPara
 import { resultEditability, pkFor, editableColumns } from '../utils/resultEdit';
 import { formatSql } from '../utils/sqlFormat';
 import { exportRowsToExcel } from '../utils/exportUtils';
+import { rowsToCsv } from '../utils/delimitedText';
+import { loadCsvOptions } from '../utils/csvOptions';
+import CsvOptions from './CsvOptions';
 import { rowsToXml, rowsToParquet } from '../utils/rowExport';
 import { saveResponseToFile, canStreamToDisk, humanBytes } from '../utils/downloadStream';
 import { expand, editorSnippet, snippetsFor, allSnippets } from '../utils/snippets';
@@ -122,18 +125,6 @@ function relTime(ts) {
   if (diff < 3600) return `${Math.round(diff / 60)}m ago`;
   if (diff < 86400) return `${Math.round(diff / 3600)}h ago`;
   return t.toLocaleDateString();
-}
-
-function csvEscape(v) {
-  if (v == null) return '';
-  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-
-function toCSV(fields, rows) {
-  const head = fields.map(csvEscape).join(',');
-  const body = rows.map((r) => fields.map((f) => csvEscape(r[f])).join(',')).join('\n');
-  return head + '\n' + body;
 }
 
 // `content` is text for CSV/JSON/XML and an ArrayBuffer for Parquet; Blob takes both.
@@ -1515,7 +1506,7 @@ Run against "${activeConnection.name}" anyway?`,
 
   const exportCSV = () => {
     if (!result) return;
-    downloadBlob(`query-results-${stamp()}.csv`, toCSV(result.fields, sortedRows), 'text/csv;charset=utf-8');
+    downloadBlob(`query-results-${stamp()}.csv`, rowsToCsv(result.fields, sortedRows, loadCsvOptions()), 'text/csv;charset=utf-8');
     toast('Exported CSV', 'success');
   };
   const exportJSON = () => {
@@ -1563,7 +1554,7 @@ ${memoryNote}`)) return;
     setExporting(0);
     try {
       const res = await api.exportStream(activeConnection.id, {
-        sql: sqlNow, database: dbArg, format, filename: `query-results-${stamp()}`,
+        sql: sqlNow, database: dbArg, format, filename: `query-results-${stamp()}`, csv: loadCsvOptions(),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -2242,6 +2233,7 @@ ${memoryNote}`)) return;
                   </button>
                   <button type="button" className={`btn btn-ghost ${styles.iconBtn}`} onClick={exportParquet} title="Export Parquet — columnar, for DuckDB / Spark / pandas"><Download size={13} /> Parquet</button>
                   <button type="button" className={`btn btn-ghost ${styles.iconBtn}`} onClick={() => setShowReport(true)} title="Printable report"><FileText size={13} /> Report</button>
+                  <CsvOptions floating />
                 </span>
               )}
               {outputTab === 'results' && result?.rows?.length > 0 && (

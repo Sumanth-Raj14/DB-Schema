@@ -320,7 +320,7 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
                 {!inSync && onShowOnDiagram && (
                   <button
                     className={styles.showOnDiagram}
-                    onClick={() => { onShowOnDiagram(compareTints(diff), compareSummary(diff)); onClose(); }}
+                    onClick={() => { onShowOnDiagram(compareTints(diff), compareSummary(diff), srcSchema); onClose(); }}
                     title="Tint the ER diagram by what changed"
                   >
                     Show these differences on the diagram

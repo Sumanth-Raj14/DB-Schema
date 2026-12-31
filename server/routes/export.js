@@ -7,6 +7,7 @@ import { decryptConnSecrets } from '../crypto.js';
 import {
   pageSql, FORMATS, contentTypeFor, makeWriter, fileNameFor,
 } from '../exportStream.js';
+import { csvOptionsError } from '../../src/utils/delimitedText.js';
 
 /**
  * export.js — stream a result set straight to a file.
@@ -53,6 +54,14 @@ router.get('/stream', async (req, res) => {
     return res.status(400).json({ success: false, error: 'connectionId and sql are required' });
   }
   const fmt = FORMATS.includes(String(format)) ? String(format) : 'csv';
+  const csv = {
+    delimiter: String(req.query.delimiter ?? ','),
+    quote: String(req.query.quote ?? '"'),
+    alwaysQuote: req.query.quoteAll === '1',
+    nullLiteral: String(req.query.nullText ?? ''),
+  };
+  const badCsv = fmt === 'csv' && csvOptionsError(csv);
+  if (badCsv) return res.status(400).json({ success: false, error: badCsv });
 
   const conn = loadConnection(connectionId);
   if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
@@ -134,7 +143,7 @@ router.get('/stream', async (req, res) => {
   // about consistency can check rather than assume.
   res.setHeader('X-Export-Snapshot', reader ? 'one-query' : snapshot ? 'repeatable-read' : 'none');
 
-  writer = makeWriter(fmt, { fields: first.fields || [], table: table || 'exported', kind });
+  writer = makeWriter(fmt, { fields: first.fields || [], table: table || 'exported', kind, csv });
 
   /** Write, and wait when the socket's buffer is full — otherwise memory grows. */
   const write = (text) => new Promise((resolve) => {

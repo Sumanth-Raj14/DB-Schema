@@ -638,7 +638,6 @@
  "Combine conditions": "Сочетание условий",
  "Comma ,": "Запятая ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "Таблицы через запятую без WHERE — это перекрёстное соединение.",
- "Comma-separated, for spreadsheets": "Значения через запятую, для электронных таблиц",
  "Command": "Команда",
  "Command denied on table": "Команда для таблицы запрещена",
  "Command line (dbwb)": "Командная строка (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "Сохранённый для этого подключения Init SQL в этой базе данных не выполняется.",
  "SSH password or key passphrase": "Пароль SSH или парольная фраза ключа",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "Необязательно. Используется вместо пароля; если у ключа есть парольная фраза, введите её выше",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "Выбран {0}: хост, порт и база данных подставляются в пропуски URL"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "Выбран {0}: хост, порт и база данных подставляются в пропуски URL",
+ "CSV options": "Параметры CSV",
+ "Separator": "Разделитель",
+ "Comma": "Запятая",
+ "Semicolon": "Точка с запятой",
+ "Pipe": "Вертикальная черта",
+ "Quote character": "Символ кавычек",
+ "Double quote": "Двойная кавычка",
+ "Single quote": "Одинарная кавычка",
+ "Quote values": "Значения в кавычках",
+ "Only when needed": "Только при необходимости",
+ "Every value": "Каждое значение",
+ "Empty value (NULL)": "Пустое значение (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "Текст с разделителями для таблиц, по параметрам CSV"
 }

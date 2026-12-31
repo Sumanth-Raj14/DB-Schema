@@ -19,7 +19,9 @@ import RowSqlMenu from './RowSqlMenu';
 import { tableKey, loadFilters, saveFilter, deleteFilter, loadLayouts, saveLayout, deleteLayout, applyLayout } from '../utils/gridPrefs';
 import { exportRowsToExcel } from '../utils/exportUtils';
 import { rowsToXml, rowsToParquet, rowsToHtml, rowsToInsertSql } from '../utils/rowExport';
-import { toClipboardTsv } from '../utils/delimitedText';
+import { toClipboardTsv, rowsToCsv } from '../utils/delimitedText';
+import { loadCsvOptions } from '../utils/csvOptions';
+import CsvOptions from './CsvOptions';
 import { nextSort, sortPosition, sortDirection, frozenOffsets, frozenWidth } from '../utils/gridSort';
 import { childFilterFor, describeReference } from '../utils/references';
 import { ddlKind } from '../utils/objectDdl';
@@ -108,17 +110,6 @@ function download(filename, content, mime) {
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function toCSV(columns, rows) {
-  const esc = (v) => {
-    if (v == null) return '';
-    const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const head = columns.map((c) => esc(c.name)).join(',');
-  const body = rows.map((r) => columns.map((c) => esc(r[c.name])).join(',')).join('\n');
-  return `${head}\n${body}`;
 }
 
 /**
@@ -969,7 +960,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
   const exportSelected = () => {
     const chosen = rows.filter((r) => { const k = rowKey(r); return k && selected.has(k); });
     if (!chosen.length) return;
-    download(`${table.name}_selected.csv`, toCSV(columns, chosen), 'text/csv;charset=utf-8');
+    download(`${table.name}_selected.csv`, rowsToCsv(columns.map((c) => c.name), chosen, loadCsvOptions()), 'text/csv;charset=utf-8');
   };
 
   // ── Insert ───────────────────────────────────────────────────────────────────
@@ -1077,7 +1068,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
   const warnCap = () => {
     if (rows.length > XLS_MAX) toast?.(`Limited to the first ${XLS_MAX.toLocaleString()} of ${rows.length.toLocaleString()} loaded rows.`, 'warn');
   };
-  const exportCSV = () => { if (bigOk(rows.length)) download(`${base}.csv`, toCSV(columns, rows), 'text/csv;charset=utf-8'); };
+  const exportCSV = () => { if (bigOk(rows.length)) download(`${base}.csv`, rowsToCsv(columns.map((c) => c.name), rows, loadCsvOptions()), 'text/csv;charset=utf-8'); };
   const exportJSON = () => { if (bigOk(rows.length)) download(`${base}.json`, JSON.stringify(rows, null, 2), 'application/json'); };
   const exportExcel = () => {
     if (!bigOk(Math.min(rows.length, XLS_MAX))) return;
@@ -1182,7 +1173,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
                 </div>
                 <div className={styles.popList}>
                   {[
-                    ['csv', 'CSV', exportCSV, 'Comma-separated, for spreadsheets'],
+                    ['csv', 'CSV', exportCSV, 'Delimited text for spreadsheets, written as the CSV options say'],
                     ['json', 'JSON', exportJSON, 'One array of row objects'],
                     ['excel', 'Excel', exportExcel, `Opens in Excel / LibreOffice (first ${XLS_MAX.toLocaleString()} rows)`],
                     ['xml', 'XML', exportXML, 'One element per row, nulls marked xsi:nil'],
@@ -1200,6 +1191,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
                     </button>
                   ))}
                 </div>
+                <CsvOptions />
               </div>
             )}
           </div>
@@ -1862,7 +1854,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
             </span>
           </div>
           <div className={styles.footR}>
-            {sortCol && <span className={styles.sortNote}>sorted by {sortCol} {sortDir}</span>}
+            {sortCol && <span className={styles.sortNote}>sorted by {sortList.map((s) => `${s.col} ${s.dir}`).join(', ')}</span>}
           </div>
         </div>
       </div>

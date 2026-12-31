@@ -944,7 +944,7 @@ export default function DatabaseBrowser() {
         connections={connections}
         activeConnection={{ ...activeConn, database: activeDb || activeConn.database }}
         toast={toast}
-        onShowOnDiagram={(tints, summary) => { setCompareOverlay({ tints, summary }); setView('diagram'); }}
+        onShowOnDiagram={(tints, summary, schema) => { setCompareOverlay({ tints, summary, schema }); setView('diagram'); }}
       />
       <DataDictionaryModal
         open={dictOpen}

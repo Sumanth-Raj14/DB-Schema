@@ -22,6 +22,7 @@
 import { pageClause } from './bind.js';
 import { nPrefix } from '../src/utils/rowSql.js';
 import { maskLiterals } from '../src/utils/sqlInspect.js';
+import { formatDelimited } from '../src/utils/delimitedText.js';
 
 /** Strip the trailing semicolon so the statement can be wrapped. */
 export function stripTrailer(sql) {
@@ -81,17 +82,7 @@ export function contentTypeFor(format) {
 
 /** One field, quoted for a delimited file. */
 export function csvField(value, delimiter = ',') {
-  if (value === null || value === undefined) return '';
-  let s = value;
-  if (s instanceof Date) s = s.toISOString();
-  else if (typeof s === 'object') s = JSON.stringify(s);
-  else s = String(s);
-  // Quote when the value contains the delimiter, a quote or a line break —
-  // otherwise the row silently gains a column when it is read back.
-  if (s.includes(delimiter) || s.includes('"') || s.includes('\n') || s.includes('\r')) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+  return formatDelimited([[value]], { delimiter });
 }
 
 /** A SQL literal for an INSERT-statement export. */
@@ -118,16 +109,18 @@ export function sqlLiteral(value, kind) {
  * pair of rows and a closing bracket, and none of that can be decided from one
  * page alone.
  */
-export function makeWriter(format, { fields = [], table = 'exported', kind } = {}) {
+export function makeWriter(format, { fields = [], table = 'exported', kind, csv } = {}) {
   const quote = ['mysql', 'bigquery', 'databricks'].includes(kind) ? '`' : '"';
   const ident = (n) => kind === 'mssql' ? `[${String(n).replaceAll(']', ']]')}]` : quote + (kind === 'bigquery' ? String(n).replace(/[\\`]/g, '\\$&') : String(n).replaceAll(quote, quote + quote)) + quote;
   const cols = [...fields];
   let started = false;
   let headerDone = false;
   let count = 0;
-  const delimiter = format === 'tsv' ? '\t' : ',';
   const delimited = format === 'csv' || format === 'tsv';
-  const headerLine = () => cols.map((c) => csvField(c, delimiter)).join(delimiter) + '\n';
+  // The user's separator, quoting and NULL text apply to CSV; TSV stays what its name says.
+  const options = format === 'tsv' ? { delimiter: '\t' } : csv;
+  const line = (values) => formatDelimited([values], options);
+  const headerLine = () => line(cols) + '\n';
 
   return {
     /**
@@ -168,7 +161,7 @@ export function makeWriter(format, { fields = [], table = 'exported', kind } = {
           `INSERT INTO ${ident(table)} (${colList}) VALUES (${cols.map((c) => sqlLiteral(r[c], kind)).join(', ')});`,
         ).join('\n') + '\n';
       }
-      return prefix + rows.map((r) => cols.map((c) => csvField(r[c], delimiter)).join(delimiter)).join('\n') + '\n';
+      return prefix + rows.map((r) => line(cols.map((c) => r[c]))).join('\n') + '\n';
     },
 
     /** Text to emit after the last page. */

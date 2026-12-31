@@ -638,7 +638,6 @@
  "Combine conditions": "조건 결합",
  "Comma ,": "쉼표 ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "WHERE 없이 쉼표로 구분된 테이블 — 교차 조인입니다.",
- "Comma-separated, for spreadsheets": "쉼표로 구분, 스프레드시트용",
  "Command": "명령",
  "Command denied on table": "테이블에 대한 명령 거부됨",
  "Command line (dbwb)": "명령줄 (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "이 연결에 저장된 초기화 SQL은 이 데이터베이스에서는 실행되지 않습니다.",
  "SSH password or key passphrase": "SSH 비밀번호 또는 키 암호",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "선택 사항입니다. 비밀번호 대신 사용합니다. 암호가 있으면 위에 입력하세요",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} 선택됨 — 호스트, 포트, 데이터베이스가 URL의 빈칸을 채웁니다"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} 선택됨 — 호스트, 포트, 데이터베이스가 URL의 빈칸을 채웁니다",
+ "CSV options": "CSV 옵션",
+ "Separator": "구분 기호",
+ "Comma": "쉼표",
+ "Semicolon": "세미콜론",
+ "Pipe": "세로 막대",
+ "Quote character": "따옴표 문자",
+ "Double quote": "큰따옴표",
+ "Single quote": "작은따옴표",
+ "Quote values": "값에 따옴표 사용",
+ "Only when needed": "필요할 때만",
+ "Every value": "모든 값",
+ "Empty value (NULL)": "빈 값 (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "스프레드시트용 구분 텍스트. CSV 옵션에 따라 작성됩니다"
 }

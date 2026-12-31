@@ -638,7 +638,6 @@
  "Combine conditions": "条件の組み合わせ",
  "Comma ,": "カンマ ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "WHERE のないカンマ区切りのテーブル — クロス結合になります。",
- "Comma-separated, for spreadsheets": "コンマ区切り、表計算ソフト向け",
  "Command": "コマンド",
  "Command denied on table": "テーブルに対するコマンドが拒否されました",
  "Command line (dbwb)": "コマンドライン (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "この接続に保存された初期化 SQL は、このデータベースでは実行されません。",
  "SSH password or key passphrase": "SSH パスワードまたは鍵のパスフレーズ",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "省略できます。パスワードの代わりに使います。パスフレーズがある場合は上に入力してください",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} を選択しました — ホスト、ポート、データベースが URL の空欄に入ります"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} を選択しました — ホスト、ポート、データベースが URL の空欄に入ります",
+ "CSV options": "CSV の設定",
+ "Separator": "区切り文字",
+ "Comma": "カンマ",
+ "Semicolon": "セミコロン",
+ "Pipe": "縦棒",
+ "Quote character": "引用符",
+ "Double quote": "二重引用符",
+ "Single quote": "一重引用符",
+ "Quote values": "値を引用符で囲む",
+ "Only when needed": "必要な場合のみ",
+ "Every value": "すべての値",
+ "Empty value (NULL)": "空の値 (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "表計算ソフト向けの区切りテキスト。CSV の設定に従います"
 }

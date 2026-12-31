@@ -638,7 +638,6 @@
  "Combine conditions": "Combiner des conditions",
  "Comma ,": "Virgule ,",
  "Comma-separated tables with no WHERE — this is a cross join.": "Tables séparées par des virgules sans WHERE — il s'agit d'une jointure croisée.",
- "Comma-separated, for spreadsheets": "Séparé par des virgules, pour les tableurs",
  "Command": "Commande",
  "Command denied on table": "Commande refusée sur la table",
  "Command line (dbwb)": "Ligne de commande (dbwb)",
@@ -4459,5 +4458,18 @@
  "Init SQL saved for this connection is not run on this database.": "Le SQL d'initialisation enregistré pour cette connexion n'est pas exécuté sur cette base de données.",
  "SSH password or key passphrase": "Mot de passe SSH ou phrase secrète de la clé",
  "Optional. Used instead of the password; if it has a passphrase, enter that above": "Facultatif. Utilisée à la place du mot de passe ; si elle a une phrase secrète, saisissez-la ci-dessus",
- "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} sélectionné — Hôte, Port et Base de données complètent les blancs de l’URL"
+ "{0} selected — Host, Port and Database fill the blanks in the URL": "{0} sélectionné — Hôte, Port et Base de données complètent les blancs de l’URL",
+ "CSV options": "Options CSV",
+ "Separator": "Séparateur",
+ "Comma": "Virgule",
+ "Semicolon": "Point-virgule",
+ "Pipe": "Barre verticale",
+ "Quote character": "Caractère de guillemet",
+ "Double quote": "Guillemet double",
+ "Single quote": "Guillemet simple",
+ "Quote values": "Mettre entre guillemets",
+ "Only when needed": "Seulement si nécessaire",
+ "Every value": "Chaque valeur",
+ "Empty value (NULL)": "Valeur vide (NULL)",
+ "Delimited text for spreadsheets, written as the CSV options say": "Texte délimité pour tableurs, selon les options CSV"
 }

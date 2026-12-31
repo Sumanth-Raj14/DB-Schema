@@ -160,8 +160,14 @@ export const api = {
   // Returns the raw Response, NOT parsed JSON: the whole point is that the body
   // is a stream the caller pipes to disk. Parsing it here would put the entire
   // file back in memory, which is the limitation this endpoint exists to remove.
-  exportStream: (connectionId, { sql, database, format = 'csv', filename, table } = {}) => {
+  exportStream: (connectionId, { sql, database, format = 'csv', filename, table, csv } = {}) => {
     const qs = new URLSearchParams({ connectionId: String(connectionId), sql, format });
+    if (csv) {
+      qs.set('delimiter', csv.delimiter);
+      qs.set('quote', csv.quote);
+      if (csv.alwaysQuote) qs.set('quoteAll', '1');
+      if (csv.nullLiteral) qs.set('nullText', csv.nullLiteral);
+    }
     if (database) qs.set('database', database);
     if (filename) qs.set('filename', filename);
     if (table) qs.set('table', table);
