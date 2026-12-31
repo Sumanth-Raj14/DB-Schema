@@ -74,12 +74,32 @@ export function sqlType(row, dialect) {
   return t;
 }
 
+// The server's own type, default and column options for a column read from a server. Used only
+// for the dialect that server speaks: any other dialect gets the model's mapping, which every
+// engine accepts. A row with no dialect recorded is trusted as before.
+function serverColumn(row, dialect) {
+  const live = row?.live;
+  return live && (live.dialect === undefined || live.dialect === dialect) ? live : null;
+}
+
+// A serial default names a sequence of the source database, which a new table does not have.
+const SEQUENCE_DEFAULT = /^nextval\(/i;
+
 function columnClause(row, dialect) {
-  let s = `${safe(row.key)} ${sqlType(row, dialect)}`;
+  const live = serverColumn(row, dialect);
+  const type = live?.type || sqlType(row, dialect);
+  const dflt = row.def && !(live && SEQUENCE_DEFAULT.test(row.def)) ? (live ? row.def : sqlDefault(row.def)) : null;
+  if (dialect === 'mysql' && live) {
+    let s = `${safe(row.key)} ${mysqlColumnDef(type, live, row.nn && !row.pk, dflt)}`;
+    if (row.pk) s += ' PRIMARY KEY';
+    if (row.uq && !row.pk) s += ' UNIQUE';
+    return s;
+  }
+  let s = `${safe(row.key)} ${type}`;
   if (row.pk) s += ' PRIMARY KEY';
   if (row.nn && !row.pk) s += ' NOT NULL';
   if (row.uq && !row.pk) s += ' UNIQUE';
-  if (row.def) s += ` DEFAULT ${sqlDefault(row.def)}`;
+  if (dflt) s += ` DEFAULT ${dflt}`;
   return s;
 }
 
@@ -185,9 +205,11 @@ function alterModify(table, row, dialect, changed = null, other = null) {
   const touches = (a) => !changed || changed.includes(a);
   // A column read from a server goes by its real type: the model's few would turn text into a
   // number. A model row whose type did not change keeps the server's.
-  const type = row.live?.type || (!touches('dtype') && !touches('itype') && other?.live?.type) || sqlType(row, dialect);
+  const own = serverColumn(row, dialect);
+  const theirs = serverColumn(other, dialect);
+  const type = own?.type || (!touches('dtype') && !touches('itype') && theirs?.type) || sqlType(row, dialect);
   // A default read from a server is already SQL.
-  const dflt = row.def ? (row.live ? row.def : sqlDefault(row.def)) : null;
+  const dflt = row.def ? (own ? row.def : sqlDefault(row.def)) : null;
   const out = [];
 
   if (dialect === 'sqlite') {
@@ -197,7 +219,7 @@ function alterModify(table, row, dialect, changed = null, other = null) {
   if (dialect === 'mysql') {
     // MySQL MODIFY rewrites the whole column definition. What the model has no field for comes
     // from whichever of the two was read from a server.
-    out.push(`ALTER TABLE ${table} MODIFY COLUMN ${col} ${mysqlColumnDef(type, row.live || other?.live || {}, row.nn && !row.pk, dflt)};`);
+    out.push(`ALTER TABLE ${table} MODIFY COLUMN ${col} ${mysqlColumnDef(type, own || theirs || {}, row.nn && !row.pk, dflt)};`);
   } else {
     // postgresql / mssql: separate statements per concern.
     if (touches('dtype') || touches('itype') || touches('w')) {

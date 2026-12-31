@@ -23,7 +23,7 @@ export function mapSqlType(sqlType) {
 }
 
 // Convert one introspected table's columns into model `rows`.
-function columnsToRows(tableName, columns) {
+function columnsToRows(tableName, columns, dialect) {
   return (columns || []).map((c) => {
     const { dtype, itype } = mapSqlType(c.type);
     const fkRef = c.fkRef || null;
@@ -46,6 +46,8 @@ function columnsToRows(tableName, columns) {
       desc: `${c.type}${c.maxLength ? `(${c.maxLength})` : ''}`,
       // What the model has no field for, and MySQL drops from a column restated without it.
       live: {
+        // The SQL dialect this was read from: its type and default are only valid for that dialect.
+        dialect: dialect || null,
         // The real type: `dtype` above is one of a few, and a column must not be rewritten as that.
         type: c.maxLength > 0 && /char|binary/i.test(c.type) && !/\(/.test(c.type) ? `${c.type}(${c.maxLength})` : c.type,
         collation: c.collation, comment: c.comment, isAutoIncrement: c.isAutoIncrement, generated: c.generated,
@@ -55,7 +57,7 @@ function columnsToRows(tableName, columns) {
 }
 
 // Build a { measurements, rows } snapshot from an introspection API result.
-export function normalizeIntrospection(apiResult) {
+export function normalizeIntrospection(apiResult, dialect = null) {
   const tables = (apiResult && apiResult.tables) || [];
   const SWATCHES = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
   const measurements = [];
@@ -72,7 +74,7 @@ export function normalizeIntrospection(apiResult) {
       regEnd: '?',
       objType: isViewObj ? 'view' : 'table',
     });
-    rows = rows.concat(columnsToRows(t.name, t.columns));
+    rows = rows.concat(columnsToRows(t.name, t.columns, dialect));
   });
 
   // Routines (procedures/functions/triggers) become definition objects carrying their
@@ -96,9 +98,9 @@ export function normalizeIntrospection(apiResult) {
 // Compare two live databases (A vs B). Normalizes both introspection results and
 // diffs them: the returned change-set describes what would transform A into B.
 // `diffSchemas` is injected to avoid an import cycle (same pattern as computeDrift).
-export function compareIntrospections(diffSchemas, introA, introB) {
-  const base = normalizeIntrospection(introA);   // A
-  const target = normalizeIntrospection(introB); // B
+export function compareIntrospections(diffSchemas, introA, introB, dialectA = null, dialectB = null) {
+  const base = normalizeIntrospection(introA, dialectA);   // A
+  const target = normalizeIntrospection(introB, dialectB); // B
   const diff = diffSchemas(base, target);
   return { identical: diff.identical, diff, base, target };
 }
@@ -108,8 +110,8 @@ export function compareIntrospections(diffSchemas, introA, introB) {
 //   LIVE database INTO the model — i.e. the reconciliation migration.
 // `diffSchemas` is injected to keep this module free of a hard import cycle and
 // trivially unit-testable.
-export function computeDrift(diffSchemas, model, introspectionResult) {
-  const live = normalizeIntrospection(introspectionResult);
+export function computeDrift(diffSchemas, model, introspectionResult, dialect = null) {
+  const live = normalizeIntrospection(introspectionResult, dialect);
   const target = { measurements: model.measurements || [], rows: model.rows || [] };
   const diff = diffSchemas(live, target);
   return {

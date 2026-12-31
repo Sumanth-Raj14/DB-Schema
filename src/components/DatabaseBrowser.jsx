@@ -3,6 +3,7 @@ import { api } from '../utils/api';
 import { useSchema } from '../contexts/SchemaContext';
 import { diffSchemas, generateMigration } from '../utils/schemaDiff';
 import { computeDrift, compareIntrospections } from '../utils/introspectNormalize';
+import { CATALOG_BY_TYPE } from '../utils/engineCatalog';
 import { buildRelationalSchema, isSystemDatabase, isSystemSchema } from '../utils/relationalModel';
 import { ENGINE_LABELS } from '../utils/engines';
 import ConnectionManager from './ConnectionManager';
@@ -56,6 +57,10 @@ import { handoff } from './handoff';
 // component's early returns (a function-scoped `const` here lands in the TDZ and
 // crashed the Databases tab whenever saved connections existed).
 const DB_LABELS = ENGINE_LABELS;
+
+// The dropdown's dialects, and an engine's own dialect: the server's column types are valid only in it.
+const DRIFT_DIALECTS = ['postgresql', 'mysql', 'sqlite', 'mssql', 'clickhouse'];
+const dialectOf = (type) => CATALOG_BY_TYPE[type]?.dialect || null;
 
 export default function DatabaseBrowser() {
   const { activeConnection, toast, setActiveModal, setActiveConnection, measurements, rows } = useSchema();
@@ -479,7 +484,9 @@ export default function DatabaseBrowser() {
       toast('Your model is empty — nothing to compare against', 'error');
       return;
     }
-    const result = computeDrift(diffSchemas, { measurements, rows }, schema);
+    const dialect = dialectOf(activeConnection?.type);
+    const result = computeDrift(diffSchemas, { measurements, rows }, schema, dialect);
+    if (DRIFT_DIALECTS.includes(dialect)) setDriftDialect(dialect);
     setDriftTitle('Drift: live DB vs model');
     setDrift(result);
     toast(result.inSync ? 'Live DB is in sync with your model' : `Drift detected: ${result.diff.totalChanges} change(s)`, result.inSync ? 'success' : 'warn');
@@ -491,7 +498,10 @@ export default function DatabaseBrowser() {
     try {
       const other = await api.introspectSchema(Number(otherId));
       if (!other.success) { toast(`Could not read target DB: ${other.error}`, 'error'); return; }
-      const result = compareIntrospections(diffSchemas, schema, other);
+      const dialect = dialectOf(activeConnection?.type);
+      const otherType = connections.find(c => String(c.id) === String(otherId))?.type;
+      const result = compareIntrospections(diffSchemas, schema, other, dialect, dialectOf(otherType));
+      if (DRIFT_DIALECTS.includes(dialect)) setDriftDialect(dialect);
       const otherName = connections.find(c => String(c.id) === String(otherId))?.name || 'target';
       setDriftTitle(`Compare: ${activeConnection.name} → ${otherName}`);
       setDrift({ inSync: result.identical, diff: result.diff });

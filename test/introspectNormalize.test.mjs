@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mapSqlType, normalizeIntrospection, computeDrift, compareIntrospections } from '../src/utils/introspectNormalize.js';
-import { diffSchemas } from '../src/utils/schemaDiff.js';
+import { diffSchemas, generateMigration } from '../src/utils/schemaDiff.js';
 
 test('mapSqlType: maps SQL types to model dtype/itype (bigint is wide, smallint is i16)', () => {
   assert.deepEqual(mapSqlType('bigint'), { dtype: 'i32', itype: 'integer' });
@@ -72,4 +72,38 @@ test('computeDrift: detects a missing table as drift', () => {
   const drift = computeDrift(diffSchemas, model, live);
   assert.equal(drift.inSync, false);
   assert.ok(drift.diff.addedTables.some(t => t.table.id === 'orders'));
+});
+
+// A compare script that creates a table or adds a column keeps the server's own type and default,
+// because a text column written as INT is data loss. Another dialect gets the model's mapping.
+const LIVE_B = { tables: [{ name: 'n', columns: [
+  { name: 'id', type: 'integer', nullable: false, isPk: true, default: "nextval('n_id_seq'::regclass)" },
+  { name: 'body', type: 'text', nullable: true, default: "'it''s'" },
+  { name: 'created', type: 'timestamp without time zone', nullable: false, default: 'now()' },
+] }] };
+
+test('compare script: a new table keeps the server type and default in the same dialect', () => {
+  const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, LIVE_B, 'postgresql', 'postgresql').diff, 'postgresql');
+  assert.match(sql, /CREATE TABLE n \(/);
+  assert.match(sql, /\n {4}id integer PRIMARY KEY,/, sql); // a serial default names the source's sequence, so it is left out
+  assert.match(sql, /\n {4}body text DEFAULT 'it''s',/, sql);
+  assert.match(sql, /\n {4}created timestamp without time zone NOT NULL DEFAULT now\(\)\n/, sql);
+});
+
+test('compare script: a new column keeps the server type and default in the same dialect', () => {
+  const before = { tables: [{ name: 'n', columns: [LIVE_B.tables[0].columns[0]] }] };
+  const sql = generateMigration(compareIntrospections(diffSchemas, before, LIVE_B, 'postgresql', 'postgresql').diff, 'postgresql');
+  assert.ok(sql.includes("ALTER TABLE n ADD COLUMN body text DEFAULT 'it''s';"), sql);
+});
+
+test('compare script: another dialect gets the model mapping, never the other engine\'s type', () => {
+  const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, LIVE_B, 'postgresql', 'postgresql').diff, 'mssql');
+  assert.doesNotMatch(sql, /\btext\b|timestamp without/, sql);
+  assert.match(sql, /\n {4}body INT /, sql);
+});
+
+test('compare script: a MySQL column in a new table keeps its collation and comment', () => {
+  const my = { tables: [{ name: 'n', columns: [{ name: 'title', type: 'varchar(50)', nullable: false, default: "'x'", collation: 'utf8mb4_bin', comment: "it's" }] }] };
+  const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, my, 'mysql', 'mysql').diff, 'mysql');
+  assert.ok(sql.includes("title varchar(50) COLLATE utf8mb4_bin NOT NULL DEFAULT 'x' COMMENT 'it''s'"), sql);
 });
