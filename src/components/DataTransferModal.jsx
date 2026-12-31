@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   X, ArrowRightLeft, ArrowRight, Key, Loader2, CheckCircle2, AlertTriangle, Database,
 } from 'lucide-react';
@@ -91,11 +91,14 @@ export default function DataTransferModal({
   }, [targetConnId, sourceConnectionId, sourceDatabase]);
 
   // ── Introspect the chosen database → target tables ─────────────────────────
+  const latestLoad = useRef(0);   // an answer is used only if no later load or choice replaced it
   const loadTables = useCallback(async () => {
     if (!targetConnId) return;
+    const mine = ++latestLoad.current;
     setLoadingSchema(true); setSchemaError(''); setTables([]); setTargetKey('');
     try {
       const res = await api.introspectSchema(targetConnId, targetDb || undefined);
+      if (mine !== latestLoad.current) return;
       if (res?.success) {
         const model = buildRelationalSchema(res, { engine: targetConn?.type });
         setTables(allTables(model).filter((t) => t.kind === 'table'));
@@ -103,16 +106,17 @@ export default function DataTransferModal({
         setSchemaError(res?.error || 'Could not read the target schema');
       }
     } catch (err) {
-      setSchemaError(err.message);
+      if (mine === latestLoad.current) setSchemaError(err.message);
     } finally {
-      setLoadingSchema(false);
+      if (mine === latestLoad.current) setLoadingSchema(false);
     }
   }, [targetConnId, targetDb, targetConn]);
 
   // Re-introspect whenever the connection or database settles.
   useEffect(() => {
     if (!targetConnId) return;
-    if (!isSqlite && dbList && dbList.length && !targetDb) return; // wait for a db pick
+    // Not before the database list is back and one is picked: reading twice would clear the chosen table.
+    if (dbList === null || (!isSqlite && dbList.length && !targetDb)) { latestLoad.current++; return; }
     loadTables();
   }, [targetConnId, targetDb, isSqlite, dbList, loadTables]);
 

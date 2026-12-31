@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 
 vi.mock('../../src/utils/api', () => ({ api: { fetchRows: vi.fn(), updateRow: vi.fn(), deleteRow: vi.fn(), txnBegin: vi.fn(), txnEnd: vi.fn(), bulkInsert: vi.fn(), transferData: vi.fn(), listDatabases: vi.fn(), introspectSchema: vi.fn() } }))
 vi.mock('../../src/utils/relationalModel', async (orig) => ({ ...await orig(), buildRelationalSchema: () => ({}), allTables: () => [{ kind: 'table', schema: 'main', name: 'copy', columns: [{ name: 'id' }] }] }))
@@ -130,6 +130,31 @@ describe('A production connection', () => {
     cancel()
     await waitFor(() => expect(prompt(title)).toBeNull())
     expect(api.transferData).not.toHaveBeenCalled()
+  })
+
+  const transfer = () => render(<DataTransferModal connections={live} sourceConnectionId={1} sourceTable={table} sourceColumns={columns} onClose={() => {}} toast={vi.fn()} />)
+
+  it('reads the target tables once the database is known, so a picked table stays picked', async () => {
+    let arrive
+    api.listDatabases.mockReturnValue(new Promise((r) => { arrive = r }))
+    transfer()
+    await act(async () => {})
+    expect(api.introspectSchema).not.toHaveBeenCalled()
+    await act(async () => arrive({ success: true, databases: ['d'], current: 'd' }))
+    await screen.findByRole('option', { name: /copy/ })
+    expect(api.introspectSchema.mock.calls).toEqual([['1', 'd']])
+  })
+
+  it('ignores the tables of a database that was left before they arrived', async () => {
+    let late
+    api.listDatabases.mockResolvedValue({ success: true, databases: [], current: 'a' })
+    api.introspectSchema.mockReturnValueOnce(new Promise((r) => { late = r }))
+    transfer()
+    await waitFor(() => expect(api.introspectSchema).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByDisplayValue('a'), { target: { value: 'b' } })
+    await screen.findByRole('option', { name: /copy/ })
+    await act(async () => late({ success: false, error: 'from the database left behind' }))
+    expect(screen.queryByText('from the database left behind')).toBeNull()
   })
 
   it('asks before a form saves or deletes', async () => {
