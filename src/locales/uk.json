@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "Крок {0}: {1}",
  "Steps": "Кроки",
  "Stopped after the failure —": "Зупинено після помилки —",
- "Stopped at the first table that failed; the tables before it were filled.": "Зупинено на першій таблиці з помилкою; попередні таблиці заповнено.",
  "Stopped at the transfer cap — this is": "Зупинено на ліміті перенесення — це",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "Зберігайте великі дані у файлах, а в рядку таблиці — лише шлях, або розділіть завелику інструкцію.",
  "Stored Procedure": "Збережена процедура",
@@ -4603,5 +4602,13 @@
  "Rows go to": "Куди йдуть рядки",
  "This sub-report has {0} rows.": "Рядків у цьому підзвіті: {0}.",
  "This report has a sub-report. Print it from the report designer.": "У цьому звіті є підзвіт. Надрукуйте його з конструктора звітів.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "Запит зупинився на найбільшій кількості рядків, яку віддає джерело, тому рядки й підсумки можуть бути неповними."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Запит зупинився на найбільшій кількості рядків, яку віддає джерело, тому рядки й підсумки можуть бути неповними.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "Зупинено на першій таблиці з помилкою; таблиці перед нею заповнено, а в списку перебігу вказано, скільки рядків у кожній.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "Файл {0} більший за {1} МБ — це максимум для файлу в комірці.",
+ "The dump was not made.": "Дамп не створено.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "Дамп завантажено, але {0} тут версії {1}, старішої за сервер ({2}). У ньому може чогось бракувати: перевірте його або встановіть новіші клієнтські утиліти.",
+ "The dump was downloaded.": "Дамп завантажено.",
+ "Dumping…": "Створення дампу…",
+ "Download a {0} backup": "Завантажити резервну копію {0}",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Цей файл створює власна програма дампу бази даних. У цьому списку його немає; відновлюйте його програмою командного рядка самої бази даних."
 }

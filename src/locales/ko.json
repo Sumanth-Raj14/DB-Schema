@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "단계 {0}: {1}",
  "Steps": "단계",
  "Stopped after the failure —": "실패 후 중지됨 —",
- "Stopped at the first table that failed; the tables before it were filled.": "처음 실패한 테이블에서 중지되었습니다. 그 이전 테이블은 채워졌습니다.",
  "Stopped at the transfer cap — this is": "전송 한도에서 중지되었습니다 — 이는 테이블 전체가",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "큰 데이터는 파일로 저장하고 행에는 경로를 두거나, 너무 긴 문을 나누세요.",
  "Stored Procedure": "저장 프로시저",
@@ -4603,5 +4602,13 @@
  "Rows go to": "행 대상",
  "This sub-report has {0} rows.": "이 하위 보고서의 행 수: {0}",
  "This report has a sub-report. Print it from the report designer.": "이 보고서에는 하위 보고서가 있습니다. 보고서 디자이너에서 인쇄하세요.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "쿼리가 원본이 제공하는 최대 행 수에서 멈춰 행과 합계가 부족할 수 있습니다."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "쿼리가 원본이 제공하는 최대 행 수에서 멈춰 행과 합계가 부족할 수 있습니다.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "처음 실패한 테이블에서 중지했습니다. 그 앞의 테이블은 채워졌으며 진행 목록에 각 테이블의 행 수가 표시됩니다.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "{0}이(가) {1}MB보다 큽니다. 셀에 넣을 수 있는 파일은 최대 {1}MB입니다.",
+ "The dump was not made.": "덤프를 만들지 못했습니다.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "덤프를 다운로드했지만 여기의 {0}은(는) 버전 {1}로 서버({2})보다 오래되었습니다. 일부가 빠졌을 수 있으니 확인하거나 최신 클라이언트 도구를 설치하세요.",
+ "The dump was downloaded.": "덤프를 다운로드했습니다.",
+ "Dumping…": "덤프하는 중…",
+ "Download a {0} backup": "{0} 백업 다운로드",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "이 파일은 데이터베이스의 자체 덤프 프로그램이 만듭니다. 여기 목록에는 표시되지 않으며, 데이터베이스의 자체 명령줄 프로그램으로 복원하세요."
 }

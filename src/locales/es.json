@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "Paso {0}: {1}",
  "Steps": "Pasos",
  "Stopped after the failure —": "Se detuvo tras el error —",
- "Stopped at the first table that failed; the tables before it were filled.": "Se detuvo en la primera tabla con error; las anteriores se rellenaron.",
  "Stopped at the transfer cap — this is": "Se detuvo en el límite de transferencia: esta",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "Guarde los contenidos grandes como archivos y conserve una ruta en la fila, o divida la instrucción demasiado larga.",
  "Stored Procedure": "Procedimiento almacenado",
@@ -4603,5 +4602,13 @@
  "Rows go to": "Las filas van a",
  "This sub-report has {0} rows.": "Filas de este subinforme: {0}.",
  "This report has a sub-report. Print it from the report designer.": "Este informe tiene un subinforme. Imprímalo desde el diseñador de informes.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "Una consulta se detuvo en el máximo de filas que da su origen, por lo que las filas y los totales pueden estar incompletos."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Una consulta se detuvo en el máximo de filas que da su origen, por lo que las filas y los totales pueden estar incompletos.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "Se detuvo en la primera tabla con error; las anteriores se rellenaron y la lista de progreso indica cuántas filas tiene cada una.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "{0} supera los {1} MB, el máximo para un archivo en una celda.",
+ "The dump was not made.": "No se hizo el volcado.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "El volcado se descargó, pero {0} es aquí la versión {1}, anterior a la del servidor ({2}). Puede faltar algo: revíselo o instale herramientas cliente más recientes.",
+ "The dump was downloaded.": "Se descargó el volcado.",
+ "Dumping…": "Volcando…",
+ "Download a {0} backup": "Descargar una copia con {0}",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Este archivo lo crea el programa de volcado de la propia base de datos. No aparece en esta lista; restáurelo con el programa de línea de comandos de la base de datos."
 }

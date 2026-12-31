@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "Шаг {0}: {1}",
  "Steps": "Шаги",
  "Stopped after the failure —": "Остановлено после ошибки —",
- "Stopped at the first table that failed; the tables before it were filled.": "Остановлено на первой таблице с ошибкой; таблицы до неё заполнены.",
  "Stopped at the transfer cap — this is": "Остановлено по лимиту переноса — это",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "Храните большие данные в файлах, а в строке — путь к ним, или разделите слишком длинную инструкцию.",
  "Stored Procedure": "Хранимая процедура",
@@ -4603,5 +4602,13 @@
  "Rows go to": "Куда идут строки",
  "This sub-report has {0} rows.": "Строк в этом подотчёте: {0}.",
  "This report has a sub-report. Print it from the report designer.": "В этом отчёте есть подотчёт. Напечатайте его из конструктора отчётов.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "Запрос остановился на максимальном числе строк, которое отдаёт источник, поэтому строки и итоги могут быть неполными."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Запрос остановился на максимальном числе строк, которое отдаёт источник, поэтому строки и итоги могут быть неполными.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "Остановлено на первой таблице с ошибкой; таблицы перед ней заполнены, а в списке хода выполнения указано, сколько строк в каждой.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "Файл {0} больше {1} МБ — это максимум для файла в ячейке.",
+ "The dump was not made.": "Дамп не создан.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "Дамп загружен, но {0} здесь версии {1}, старше сервера ({2}). В нём может чего-то не хватать: проверьте его или установите более новые клиентские утилиты.",
+ "The dump was downloaded.": "Дамп загружен.",
+ "Dumping…": "Создание дампа…",
+ "Download a {0} backup": "Скачать резервную копию {0}",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Этот файл создаёт собственная программа дампа базы данных. В этом списке он не появляется; восстанавливайте его программой командной строки самой базы данных."
 }

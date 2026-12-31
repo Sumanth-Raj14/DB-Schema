@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "Krok {0}: {1}",
  "Steps": "Kroki",
  "Stopped after the failure —": "Zatrzymano po błędzie —",
- "Stopped at the first table that failed; the tables before it were filled.": "Zatrzymano na pierwszej tabeli z błędem; wcześniejsze tabele zostały wypełnione.",
  "Stopped at the transfer cap — this is": "Zatrzymano na limicie transferu — to",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "Przechowuj duże dane jako pliki, a w wierszu trzymaj ścieżkę, albo podziel zbyt długą instrukcję.",
  "Stored Procedure": "Procedura składowana",
@@ -4603,5 +4602,13 @@
  "Rows go to": "Wiersze trafiają do",
  "This sub-report has {0} rows.": "Wiersze w tym podraporcie: {0}.",
  "This report has a sub-report. Print it from the report designer.": "Ten raport ma podraport. Wydrukuj go w projektancie raportów.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "Zapytanie zatrzymało się na największej liczbie wierszy, jaką daje źródło, więc wiersze i sumy mogą być niepełne."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Zapytanie zatrzymało się na największej liczbie wierszy, jaką daje źródło, więc wiersze i sumy mogą być niepełne.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "Zatrzymano na pierwszej tabeli, która się nie powiodła; wcześniejsze tabele zostały wypełnione, a lista postępu pokazuje, ile wierszy ma każda z nich.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "{0} jest większy niż {1} MB, a to najwięcej, ile może mieć plik w komórce.",
+ "The dump was not made.": "Zrzut nie powstał.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "Zrzut pobrano, ale {0} ma tu wersję {1}, starszą niż serwer ({2}). Może czegoś brakować: sprawdź go lub zainstaluj nowsze narzędzia klienckie.",
+ "The dump was downloaded.": "Zrzut został pobrany.",
+ "Dumping…": "Tworzenie zrzutu…",
+ "Download a {0} backup": "Pobierz kopię zapasową {0}",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Ten plik tworzy własny program zrzutu bazy danych. Nie pojawia się na tej liście; przywróć go programem wiersza poleceń bazy danych."
 }

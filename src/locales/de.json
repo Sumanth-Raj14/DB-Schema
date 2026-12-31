@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "Schritt {0}: {1}",
  "Steps": "Schritte",
  "Stopped after the failure —": "Nach dem Fehler angehalten —",
- "Stopped at the first table that failed; the tables before it were filled.": "Bei der ersten fehlgeschlagenen Tabelle angehalten; die Tabellen davor wurden gefüllt.",
  "Stopped at the transfer cap — this is": "Am Übertragungslimit angehalten — dies ist",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "Speichern Sie große Inhalte als Dateien und in der Zeile nur einen Pfad, oder teilen Sie die übergroße Anweisung auf.",
  "Stored Procedure": "Gespeicherte Prozedur",
@@ -4603,5 +4602,13 @@
  "Rows go to": "Zeilen gehen an",
  "This sub-report has {0} rows.": "Zeilen in diesem Unterbericht: {0}.",
  "This report has a sub-report. Print it from the report designer.": "Dieser Bericht hat einen Unterbericht. Drucken Sie ihn im Berichtsdesigner.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "Eine Abfrage hat bei der höchsten Zeilenzahl ihrer Quelle aufgehört; Zeilen und Summen sind daher möglicherweise unvollständig."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Eine Abfrage hat bei der höchsten Zeilenzahl ihrer Quelle aufgehört; Zeilen und Summen sind daher möglicherweise unvollständig.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "Bei der ersten fehlgeschlagenen Tabelle angehalten; die Tabellen davor wurden gefüllt, und die Fortschrittsliste zeigt, wie viele Zeilen jede hat.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "{0} ist größer als {1} MB, mehr darf eine Datei in einer Zelle nicht haben.",
+ "The dump was not made.": "Der Dump wurde nicht erstellt.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "Der Dump wurde heruntergeladen, aber {0} hat hier Version {1} und ist älter als der Server ({2}). Es kann etwas fehlen: Prüfen Sie ihn oder installieren Sie neuere Client-Werkzeuge.",
+ "The dump was downloaded.": "Der Dump wurde heruntergeladen.",
+ "Dumping…": "Dump wird erstellt…",
+ "Download a {0} backup": "{0}-Sicherung herunterladen",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Das Dump-Programm der Datenbank erstellt diese Datei. Sie wird hier nicht aufgeführt; stellen Sie sie mit dem Kommandozeilenprogramm der Datenbank wieder her."
 }

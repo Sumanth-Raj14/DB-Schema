@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "Passaggio {0}: {1}",
  "Steps": "Passaggi",
  "Stopped after the failure —": "Interrotto dopo l'errore —",
- "Stopped at the first table that failed; the tables before it were filled.": "Interrotto alla prima tabella non riuscita; le tabelle precedenti sono state popolate.",
  "Stopped at the transfer cap — this is": "Interrotto al limite di trasferimento: questa",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "Memorizzare i contenuti voluminosi come file e conservare un percorso nella riga, oppure suddividere l'istruzione troppo lunga.",
  "Stored Procedure": "Stored procedure",
@@ -4603,5 +4602,13 @@
  "Rows go to": "Le righe vanno a",
  "This sub-report has {0} rows.": "Righe di questo sottoreport: {0}.",
  "This report has a sub-report. Print it from the report designer.": "Questo report ha un sottoreport. Stamparlo dal designer dei report.",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "Una query si è fermata al numero massimo di righe fornito dalla sua origine, quindi righe e totali potrebbero essere incompleti."
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Una query si è fermata al numero massimo di righe fornito dalla sua origine, quindi righe e totali potrebbero essere incompleti.",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "Interrotto alla prima tabella non riuscita; le tabelle precedenti sono state riempite e l'elenco di avanzamento indica quante righe ha ciascuna.",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "{0} supera {1} MB, il massimo per un file in una cella.",
+ "The dump was not made.": "Il dump non è stato creato.",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "Il dump è stato scaricato, ma qui {0} è la versione {1}, precedente a quella del server ({2}). Potrebbe mancare qualcosa: controllalo o installa strumenti client più recenti.",
+ "The dump was downloaded.": "Il dump è stato scaricato.",
+ "Dumping…": "Creazione del dump…",
+ "Download a {0} backup": "Scarica un backup {0}",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Questo file è creato dal programma di dump del database. Non compare in questo elenco; ripristinalo con il programma a riga di comando del database."
 }

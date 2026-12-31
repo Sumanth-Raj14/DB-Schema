@@ -3202,7 +3202,6 @@
  "Step {0}: {1}": "ステップ {0}: {1}",
  "Steps": "ステップ",
  "Stopped after the failure —": "失敗後に停止しました —",
- "Stopped at the first table that failed; the tables before it were filled.": "最初に失敗したテーブルで停止しました。それより前のテーブルにはデータが入力されています。",
  "Stopped at the transfer cap — this is": "転送の上限で停止しました — これはテーブル全体では",
  "Store large payloads as files and keep a path in the row, or split the oversized statement.": "大きなデータはファイルとして保存して行にはパスを持たせるか、長すぎる文を分割します。",
  "Stored Procedure": "ストアドプロシージャ",
@@ -4603,5 +4602,13 @@
  "Rows go to": "行の送り先",
  "This sub-report has {0} rows.": "このサブレポートの行数: {0}",
  "This report has a sub-report. Print it from the report designer.": "このレポートにはサブレポートがあります。レポートデザイナーから印刷してください。",
- "A query stopped at the most rows its source gives, so rows and totals may be short.": "クエリがデータ元の返せる最大行数で打ち切られたため、行や合計が不足している可能性があります。"
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "クエリがデータ元の返せる最大行数で打ち切られたため、行や合計が不足している可能性があります。",
+ "Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.": "最初に失敗したテーブルで停止しました。それより前のテーブルは入力済みです。各テーブルの行数は進行状況の一覧に表示されます。",
+ "{0} is larger than {1} MB, the most a file in a cell may be.": "{0} は {1} MB を超えています。セルに入れられるファイルは {1} MB までです。",
+ "The dump was not made.": "ダンプは作成されませんでした。",
+ "The dump was downloaded, but {0} here is version {1}, older than the server ({2}). It may leave things out: check it, or install newer client tools.": "ダンプはダウンロードされましたが、ここの {0} はバージョン {1} で、サーバー ({2}) より古いものです。一部が含まれない可能性があります。内容を確認するか、新しいクライアントツールをインストールしてください。",
+ "The dump was downloaded.": "ダンプをダウンロードしました。",
+ "Dumping…": "ダンプ中…",
+ "Download a {0} backup": "{0} のバックアップをダウンロード",
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "このファイルはデータベース付属のダンプ プログラムが作成します。ここの一覧には表示されません。復元にはデータベース付属のコマンドライン プログラムを使ってください。"
 }
