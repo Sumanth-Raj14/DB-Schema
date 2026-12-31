@@ -623,9 +623,10 @@ refused and 12 give other rows with a hint that names the difference (LIMIT is
 counted for each field, `elapsed()` starts with a 0, `SHOW TAG VALUES` covers one
 day, ties of `first()`); 10 of the differences counted before were the check's
 own, which sent those queries to InfluxDB 3 as SQL. Into it, of 168: 98 the same
-rows, 16 refused, 38 other rows with a warning and 16 with a hint only. The
-warning is for what InfluxDB 3 gives nothing for, mostly COUNT(*) by a tag and
-DISTINCT; 29 results that are right on InfluxDB 1.8 carry it too, as the
+rows, 16 refused, 38 other rows with a warning and 16 with a hint only. These
+were counted while what InfluxDB 3 gives nothing for was a warning; it is now a
+hint, and the run has not been repeated. It is mostly about COUNT(*) by a tag and
+DISTINCT; 29 results that are right on InfluxDB 1.8 had it too, as the
 translator does not know which server a query is for. No form was found that is
 right on both where a tag is missing from a row. It takes SQL itself, so there
 PostgreSQL is the language to choose.

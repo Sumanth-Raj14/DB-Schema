@@ -442,7 +442,7 @@ class Select {
   }
   /** The groups by themselves, and a SELECT around them for what InfluxQL does not do with groups: conditions, order, names. */
   around(list) {
-    if (!list.length) this.say(FOR_THREE);
+    if (!list.length) this.say.hint(FOR_THREE);
     const { q } = this, src = { id: `around ${q.from.id}`, as: 'groups', filled: new Set() };
     const keys = q.group.map((e) => ({ e, as: this.bucket(e) ? 'time' : this.at(e).name })), used = new Set(keys.map((k) => k.as));
     const found = list.map((e) => { let as = q.select.find((s) => s.e && same(s.e) === same(e))?.as ?? (e.a?.is === 'col' ? `${e.name}_${e.a.name}` : e.name); while (used.has(as)) as += '_1'; used.add(as); if (e.name === 'count') src.filled.add(as); return { e, as }; });
@@ -475,7 +475,7 @@ class Select {
     for (const e of list) if (e.a && e.a.is !== 'col') own.set(same(e.a), own.get(same(e.a)) ?? { e: e.a, as: `value${own.size ? own.size + 1 : ''}` });
     // Compared with 1.8 on the same data: InfluxDB 3 gives nothing for this form, and no other form tried
     // still counted the rows that lack the tag on 1.8.
-    if (byRow) this.say(FOR_THREE);
+    if (byRow) this.say.hint(FOR_THREE);
     if (own.size || stars) {
       const plainOnes = [...new Set([...(this.below ? [...tags, ...texts].map(id) : []), ...list.filter((e) => field(e.a)).map((e) => id(this.at(e.a).name)), ...(row && !byRow ? [row] : [])])];
       from = inside({ items: [...(stars ? ['*'] : plainOnes), ...[...own.values()].map((x) => `${this.math(x.e)} AS ${x.as}`)], from, where, by: byRow ? [row] : [] }); where = true;
@@ -532,7 +532,7 @@ export const toInflux = (q, say) => {
   say.hint('This is what InfluxDB 1 and 2 answer. InfluxDB 3 reads some InfluxQL in another way; it takes SQL too.');
   const made = write(new Select(q, say).build());
   if (/\btop\(/.test(made)) say.hint('InfluxDB 3 gives the rows of top() in the order of their time, not of their values.');
-  if (/FROM \(/.test(made) && /\btime AS /.test(made) && /\b(top|difference|moving_average|cumulative_sum)\(/.test(made)) say(FOR_THREE);
+  if (/FROM \(/.test(made) && /\btime AS /.test(made) && /\b(top|difference|moving_average|cumulative_sum)\(/.test(made)) say.hint(FOR_THREE);
   return { text: influxLanguage(made, 3) === 'influxql' ? made : `/* InfluxQL */ ${made}` };
 };
 

@@ -68,13 +68,14 @@ test('numbers and columns that InfluxQL cannot read', () => {
 });
 
 // InfluxDB 3 against 1.8 with the same data: what is written or read differently there is said.
-test('SQL to InfluxQL: what InfluxDB 3 gives nothing for carries a warning', () => {
-  const warned = (r) => r.notes.some((n) => /InfluxDB 3 gives no rows/.test(n));
+test('SQL to InfluxQL: what InfluxDB 3 gives nothing for is said as a hint', () => {
+  const said = (r) => r.hints.some((n) => /InfluxDB 3 gives no rows/.test(n));
   for (const sql of ['SELECT count(*) FROM readings', 'SELECT machine, count(*) AS n FROM readings GROUP BY machine', 'SELECT DISTINCT machine FROM readings', 'SELECT machine, max(time) AS seen FROM readings GROUP BY machine']) {
     const r = to(sql);
-    assert.ok(r.success && warned(r), sql);
+    assert.ok(r.success && said(r), sql);
+    assert.ok(!r.notes.some((n) => /InfluxDB 3 gives no rows/.test(n)), sql);
   }
-  for (const sql of ['SELECT speed FROM readings', 'SELECT machine, max(speed) AS s FROM readings GROUP BY machine']) assert.equal(warned(to(sql)), false, sql);
+  for (const sql of ['SELECT speed FROM readings', 'SELECT machine, max(speed) AS s FROM readings GROUP BY machine']) assert.equal(said(to(sql)), false, sql);
   assert.ok(to('SELECT time, speed FROM readings ORDER BY speed DESC LIMIT 3').hints.some((h) => /top\(\) in the order of their time/.test(h)));
 });
 
