@@ -18,7 +18,7 @@
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 
 const run = promisify(execFile);
@@ -201,7 +201,26 @@ export async function showAt(dir, file, hash) {
 export function readScript(name, dir = repoDir()) {
   const file = safeRepoPath(dir, name);
   if (!existsSync(file)) return null;
-  return readFileSync(file, 'utf8');
+  // A link that arrived with a pull may point anywhere on this machine.
+  const rel = relative(realpathSync(dir), realpathSync(file));
+  if (rel.startsWith('..') || isAbsolute(rel)) throw new Error('That script is a link to a file outside the repository.');
+  return readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+}
+
+/**
+ * Every script in the working tree, including ones this app never saved (pulled
+ * from someone else). Names are what readScript and commitScript take: relative,
+ * forward slashes, no ".sql". Links and dot-folders are left out.
+ */
+export function listScriptFiles(dir = repoDir()) {
+  if (!existsSync(dir)) return [];
+  const walk = (at) => readdirSync(at, { withFileTypes: true }).flatMap((e) => {
+    if (e.name.startsWith('.')) return [];
+    const full = join(at, e.name);
+    if (e.isDirectory()) return walk(full);
+    return e.isFile() && e.name.endsWith('.sql') ? [relative(dir, full).replace(/\\/g, '/').slice(0, -4)] : [];
+  });
+  return walk(dir).sort((a, b) => a.localeCompare(b));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

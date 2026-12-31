@@ -5,7 +5,8 @@
  * whole-schema seeder (SchemaSeedPanel) draw values from ONE implementation
  * rather than two that drift. Pure: no React, no DOM.
  */
-import { compilePattern } from './regexGen';
+import { compilePattern } from './regexGen.js';
+import { LOCALES } from './mockLocales.js';
 
 const NULL_PCT = 0.08;          // small null rate applied only to Auto on nullable columns
 
@@ -19,6 +20,8 @@ const CITIES = ['London', 'Paris', 'Tokyo', 'New York', 'Berlin', 'Madrid', 'Rom
 const COUNTRIES = ['United States', 'Canada', 'United Kingdom', 'Germany', 'France', 'Spain', 'Italy', 'Japan', 'Australia', 'India', 'Brazil', 'Mexico', 'Netherlands', 'Sweden', 'Norway', 'Portugal', 'Ireland', 'Singapore', 'Kenya', 'Chile'];
 const EMAIL_DOMAINS = ['example.com', 'mail.com', 'test.org', 'demo.net', 'inbox.io'];
 
+const ENGLISH = { first: FIRST, last: LAST, city: CITIES };
+
 // ── Small helpers ─────────────────────────────────────────────────────────────
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -26,6 +29,16 @@ export const num = (v, fallback) => { const n = Number(v); return Number.isFinit
 const pad = (n) => String(n).padStart(2, '0');
 const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fmtDateTime = (d) => `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+const fullName = ({ first, last, full }) => {
+  const f = pick(first), l = pick(last);
+  return full ? full(f, l) : `${f} ${l}`;
+};
+/** A name as it goes into an address: plain Latin letters, or an English one where there are none. */
+const mailName = (name, instead) => {
+  const plain = (s) => s.toLowerCase().normalize('NFD').replace(/ß/g, 'ss').replace(/ł/g, 'l').replace(/[^a-z]/g, '');
+  return plain(name) || plain(pick(instead));
+};
 
 function uuidv4() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -49,7 +62,8 @@ const DEF_TO = fmtDate(new Date());
 const DEF_FROM = fmtDate(new Date(Date.now() - 31536000000));
 
 // ── Generator registry ────────────────────────────────────────────────────────
-// Each entry: { label, params?: [{ key, kind, label, def, wide? }], fn(i, params, col) }.
+// Each entry: { label, params?: [{ key, kind, label, def, wide? }], fn(i, params, col, people) },
+// where `people` holds the names and cities of the chosen language; `people: true` marks who uses it.
 // `auto` and `skip` are special-cased and carry no fn.
 export const GENERATORS = {
   auto: { label: 'Auto (by type)' },
@@ -59,14 +73,14 @@ export const GENERATORS = {
   decimal: { label: 'Decimal', params: [{ key: 'min', kind: 'number', label: 'min', def: 0 }, { key: 'max', kind: 'number', label: 'max', def: 1000 }, { key: 'precision', kind: 'number', label: 'prec', def: 2 }], fn: (i, p) => { const min = num(p.min, 0), max = num(p.max, 1000), prec = Math.max(0, Math.min(10, num(p.precision, 2))); return (min + Math.random() * (max - min)).toFixed(prec); } },
   boolean: { label: 'Boolean', fn: () => Math.random() < 0.5 },
   uuid: { label: 'UUID v4', fn: () => uuidv4() },
-  fullname: { label: 'Full name', fn: () => `${pick(FIRST)} ${pick(LAST)}` },
-  firstname: { label: 'First name', fn: () => pick(FIRST) },
-  lastname: { label: 'Last name', fn: () => pick(LAST) },
-  email: { label: 'Email', fn: () => `${pick(FIRST).toLowerCase()}.${pick(LAST).toLowerCase()}${randInt(1, 999)}@${pick(EMAIL_DOMAINS)}` },
+  fullname: { label: 'Full name', people: true, fn: (i, p, col, people) => fullName(people) },
+  firstname: { label: 'First name', people: true, fn: (i, p, col, people) => pick(people.first) },
+  lastname: { label: 'Last name', people: true, fn: (i, p, col, people) => pick(people.last) },
+  email: { label: 'Email', people: true, fn: (i, p, col, people) => `${mailName(pick(people.first), FIRST)}.${mailName(pick(people.last), LAST)}${randInt(1, 999)}@${pick(EMAIL_DOMAINS)}` },
   company: { label: 'Company', fn: () => `${pick(COMPANY_A)} ${pick(COMPANY_B)}` },
   words: { label: 'Word(s) / Lorem', params: [{ key: 'count', kind: 'number', label: '#', def: 3 }], fn: (i, p) => { const n = Math.max(1, num(p.count, 3)); return Array.from({ length: n }, () => pick(WORDS)).join(' '); } },
   sentence: { label: 'Sentence', fn: () => { const s = Array.from({ length: randInt(6, 12) }, () => pick(WORDS)).join(' '); return s.charAt(0).toUpperCase() + s.slice(1) + '.'; } },
-  city: { label: 'City', fn: () => pick(CITIES) },
+  city: { label: 'City', people: true, fn: (i, p, col, people) => pick(people.city) },
   country: { label: 'Country', fn: () => pick(COUNTRIES) },
   date: { label: 'Date', params: [{ key: 'from', kind: 'date', label: 'from', def: DEF_FROM }, { key: 'to', kind: 'date', label: 'to', def: DEF_TO }], fn: (i, p) => fmtDate(randDate(p.from, p.to)) },
   datetime: { label: 'Datetime', params: [{ key: 'from', kind: 'date', label: 'from', def: DEF_FROM }, { key: 'to', kind: 'date', label: 'to', def: DEF_TO }], fn: (i, p) => fmtDateTime(randDate(p.from, p.to)) },
@@ -139,7 +153,7 @@ export function defaultGen(col) {
 }
 
 /** Generate one cell value for a column given its config and row index. */
-export function genCell(col, i, cfg) {
+export function genCell(col, i, cfg, locale) {
   let genId = cfg.gen;
   let params = cfg.params;
   if (genId === 'auto') {
@@ -150,5 +164,5 @@ export function genCell(col, i, cfg) {
   }
   if (genId === 'null') return null;
   const g = GENERATORS[genId];
-  return g && g.fn ? g.fn(i, params || {}, col) : null;
+  return g && g.fn ? g.fn(i, params || {}, col, LOCALES[locale] || ENGLISH) : null;
 }

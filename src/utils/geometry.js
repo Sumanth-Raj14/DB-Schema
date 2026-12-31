@@ -12,6 +12,8 @@
  * from the path strings, so nothing here can inject markup.
  */
 
+import worldLand from './worldLand.js';
+
 const GEOM_TYPES = {
   1: 'Point', 2: 'LineString', 3: 'Polygon',
   4: 'MultiPoint', 5: 'MultiLineString', 6: 'MultiPolygon', 7: 'GeometryCollection',
@@ -190,14 +192,15 @@ const fmt = (n) => (Math.round(n * 100) / 100);
  *
  * @returns {{ width, height, paths: {d:string, fill:boolean}[], points: [number,number][], bounds, count }|null}
  */
-export function geometryToSvg(geometry, { size = 240, padding = 8 } = {}) {
+export function geometryToSvg(geometry, { size = 240, padding = 8, view = null } = {}) {
   const g = typeof geometry === 'object' && geometry?.type ? geometry : parseGeometry(geometry);
   if (!g) return null;
   const pts = allPoints(g);
   if (!pts.length) return null;
 
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
+  // `view` fixes the window instead of fitting it, so two shapes share one projection.
+  const xs = view ? [view.minX, view.maxX] : pts.map((p) => p[0]);
+  const ys = view ? [view.minY, view.maxY] : pts.map((p) => p[1]);
   const minX = Math.min(...xs); const maxX = Math.max(...xs);
   const minY = Math.min(...ys); const maxY = Math.max(...ys);
   const spanX = maxX - minX || 1;
@@ -239,5 +242,83 @@ export function geometryToSvg(geometry, { size = 240, padding = 8 } = {}) {
     bounds: { minX, minY, maxX, maxY },
     count: pts.length,
     type: g.type,
+  };
+}
+
+// ── World map ────────────────────────────────────────────────────────────────
+
+// Coordinate systems whose numbers are degrees of longitude and latitude. The
+// datums differ by metres at most, which a 1:110m outline cannot show.
+const LON_LAT_SRIDS = new Set([4326, 4269, 4267, 4258, 4283, 4617, 4674, 4490, 4167]);
+
+/** The coordinate system a value names itself (EWKT, EWKB, old GeoJSON), or 0. */
+function valueSrid(value) {
+  if (typeof value === 'string') {
+    const s = value.trim();
+    const ewkt = /^SRID\s*=\s*(\d+)\s*;/i.exec(s);
+    if (ewkt) return Number(ewkt[1]);
+    if (s[0] === '{') { try { return valueSrid(JSON.parse(s)); } catch { return 0; } }
+    const bytes = hexToBytes(s);
+    if (!bytes) return 0;
+    const head = new DataView(bytes.buffer);
+    const little = head.getUint8(0) === 1;
+    return head.getUint32(1, little) & 0x20000000 ? head.getUint32(5, little) : 0;
+  }
+  const name = String(value?.crs?.properties?.name || value?.geometry?.crs?.properties?.name || '');
+  if (!name) return 0;
+  if (/CRS84$/i.test(name)) return 4326;
+  return Number(/(\d+)$/.exec(name)?.[1] ?? -1);   // a named system we cannot read is not assumed
+}
+
+/**
+ * Whether a shape may be drawn on the world map.
+ *   'yes'   the data says its coordinates are longitude and latitude
+ *   'maybe' nothing says, and the numbers fit the globe: only the user knows
+ *   'no'    another coordinate system, or numbers that are not on the globe
+ */
+export function mapFit(value, geometry, columnType) {
+  const pts = allPoints(geometry);
+  if (!pts.length || !pts.every(([x, y]) => Math.abs(x) <= 180 && Math.abs(y) <= 90)) return 'no';
+  const type = String(columnType || '');
+  const declared = /^\s*geo(?:metry|graphy)\s*\(\s*\w+\s*,\s*(\d+)\s*\)/i.exec(type);
+  const srid = valueSrid(value) || Number(declared?.[1] ?? 0);
+  if (srid) return LON_LAT_SRIDS.has(srid) ? 'yes' : 'no';
+  // GeoJSON is longitude and latitude by definition (RFC 7946), and so is a geography column.
+  const geoJson = typeof value === 'object' || String(value).trim().startsWith('{');
+  return geoJson || /geography/i.test(type) ? 'yes' : 'maybe';
+}
+
+const LAND = {
+  type: 'MultiPolygon',
+  coordinates: worldLand.map((ring) => [
+    Array.from({ length: ring.length / 2 }, (_, i) => [ring[2 * i] / 10, ring[2 * i + 1] / 10]),
+  ]),
+};
+
+/**
+ * A shape on the world outline, flat longitude/latitude projection: a 2:1 window
+ * on the globe around it, the land there, and the shape on top. Call it only for
+ * a shape mapFit() did not refuse.
+ * ponytail: a shape that crosses the date line is drawn the long way round.
+ */
+export function mapOnWorld(geometry, { size = 420 } = {}) {
+  const fitted = geometryToSvg(geometry);
+  if (!fitted) return null;
+  const { minX, maxX, minY, maxY } = fitted.bounds;
+  // At least 90 degrees wide, so there is always some coast to place it by.
+  const w = Math.min(360, Math.max(90, (maxX - minX) * 1.4, (maxY - minY) * 2.8));
+  const h = w / 2;
+  const start = (mid, span, edge) => Math.min(edge - span, Math.max(-edge, mid - span / 2));
+  const x = start((minX + maxX) / 2, w, 180);
+  const y = start((minY + maxY) / 2, h, 90);
+  const opts = { size, padding: 0, view: { minX: x, minY: y, maxX: x + w, maxY: y + h } };
+  const shape = geometryToSvg(geometry, opts);
+  const scale = size / w;
+  // A line or area too small to see at this scale gets a ring around it.
+  const tiny = shape.paths.length > 0 && Math.max(maxX - minX, maxY - minY) * scale < 6;
+  return {
+    ...shape,
+    land: geometryToSvg(LAND, opts).paths,
+    ring: tiny ? [((minX + maxX) / 2 - x) * scale, shape.height - ((minY + maxY) / 2 - y) * scale] : null,
   };
 }

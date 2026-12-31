@@ -13,6 +13,7 @@ vi.mock('../../src/utils/api', () => {
   const known = {
     getConnections: async () => ({ connections: [{ id: 7, name: 'shop', type: 'sqlite' }] }),
     listDatabases: async () => ({ success: true, databases: [] }),
+    objectDependencies: async () => ({ success: true, referencedBy: [{ table: 'orders', columns: ['user_id'], refColumns: ['id'] }] }),
     introspectSchema: async () => ({ success: true, database: 'main', level: 'full', tables: [
       table('users', [col('id', true)]),
       table('orders', [col('id', true), col('user_id', false)], [{ column: 'user_id', refTable: 'users', refColumn: 'id' }]),
@@ -34,4 +35,14 @@ it('following a key opens the matching row, with the way back to what refers to 
   act(() => grid.onClose())
   fireEvent.click(screen.getByTitle(/Browse users rows/))
   expect(grid.initialFilter).toBeNull()
+})
+
+it('dropping a column other tables point at says which before it runs', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  render(<LiveTableEditor />)
+  fireEvent.click(await screen.findByTitle('main.users'))
+  fireEvent.click(screen.getByTitle('Mark column dropped'))
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Apply to database/ })) })
+  expect(confirm.mock.calls[0][0]).toContain('Foreign keys point at a column being dropped: orders (user_id)')
+  confirm.mockRestore()
 })

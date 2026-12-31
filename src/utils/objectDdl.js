@@ -233,7 +233,7 @@ export function createSequenceSql(kind, {
   bits.push(`INCREMENT BY ${num(increment)}`);
   if (minValue !== undefined && minValue !== null && minValue !== '') bits.push(`MINVALUE ${num(minValue)}`);
   if (maxValue !== undefined && maxValue !== null && maxValue !== '') bits.push(`MAXVALUE ${num(maxValue)}`);
-  bits.push(cycle ? 'CYCLE' : 'NO CYCLE');
+  bits.push(cycle ? 'CYCLE' : kind === 'oracle' ? 'NOCYCLE' : 'NO CYCLE');
   return bits.join(' ');
 }
 
@@ -243,8 +243,8 @@ export function alterSequenceSql(kind, { schema, name, restartWith, increment })
   const target = qualify(kind, schema, name);
   const bits = [];
   if (restartWith !== undefined && restartWith !== null && restartWith !== '') {
-    // SQL Server spells it RESTART WITH; Postgres accepts RESTART WITH too.
-    bits.push(`RESTART WITH ${num(restartWith)}`);
+    // SQL Server and Postgres spell it RESTART WITH; Oracle (18c on) wants START in the middle.
+    bits.push(`RESTART ${kind === 'oracle' ? 'START ' : ''}WITH ${num(restartWith)}`);
   }
   if (increment !== undefined && increment !== null && increment !== '') {
     bits.push(`INCREMENT BY ${num(increment)}`);
@@ -255,6 +255,8 @@ export function alterSequenceSql(kind, { schema, name, restartWith, increment })
 
 /** A number that is definitely a number — never interpolate free text. */
 function num(v) {
+  // Digits stay as typed: a 64-bit start value must not be rounded on the way.
+  if (/^-?\d+$/.test(String(v).trim())) return String(v).trim();
   const n = Number(v);
   if (!Number.isFinite(n) || !Number.isInteger(n)) throw new Error(`"${v}" is not a whole number.`);
   return String(n);

@@ -6,8 +6,10 @@ import { api } from '../utils/api';
 import { backdrop } from '../utils/backdrop';
 import {
   replaceSql, dropSql, wrapView, supportedTypes, replaceMode, sourceSql, createSequenceSql,
+  alterSequenceSql,
   ddlKind, objectsFromSchema, pickSource,
 } from '../utils/objectDdl';
+import DropImpact from './DropImpact';
 import styles from './ObjectEditorModal.module.css';
 
 /**
@@ -40,6 +42,8 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
   const [newName, setNewName] = useState('');
   const [triggerTable, setTriggerTable] = useState('');
   const [confirmDrop, setConfirmDrop] = useState('');
+  const [seqStart, setSeqStart] = useState('');   // text of the two sequence boxes
+  const [seqStep, setSeqStep] = useState('');
 
   const connId = connection?.id;
   const exec = useCallback(
@@ -52,6 +56,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
     setSelected(obj);
     setPlan(null); setResults([]); setConfirmDrop(''); setCreating(null);
     setTriggerTable(obj.table || '');
+    setSeqStart(''); setSeqStep('');
     setDraft(obj.definition || '');
 
     const q = sourceSql(kind, obj);
@@ -106,18 +111,16 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
       // Ask what else breaks BEFORE showing the confirm. "This removes the
       // object permanently" is true of a leaf view and of the table four other
       // views are built on, and those are not the same decision.
-      let impact = '';
+      let impact = null;
       try {
-        const r = await api.objectDependencies(connId, {
+        impact = await api.objectDependencies(connId, {
           database, schema: selected.schema, name: selected.name,
         });
-        if (r?.success && r.summary) impact = ` ${r.summary}`;
-        else if (r?.partial) impact = ' (this engine cannot report view dependencies, so anything built on it will not have been checked)';
-      } catch { /* the drop is still allowed; it just goes unannotated */ }
+      } catch { /* the drop is still allowed; DropImpact says it was not checked */ }
 
       setPlan({
         statements: [stmt], destructive: true, isDrop: true,
-        warning: `This removes the object permanently.${impact}`,
+        warning: 'This removes the object permanently.', impact,
       });
     } catch (e) { toast?.(e.message, 'error'); }
   };
@@ -153,6 +156,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
 
   const startNew = (type) => {
     setCreating(type); setSelected(null); setPlan(null); setResults([]); setNewName(''); setTriggerTable('');
+    setSeqStart('1'); setSeqStep('1');
     setDraft(type === 'view' ? 'SELECT 1 AS example'
       : type === 'sequence' ? ''
         : `-- write the full CREATE ${type.toUpperCase()} statement here`);
@@ -161,10 +165,23 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
   const createSequence = () => {
     try {
       setPlan({
-        statements: [createSequenceSql(kind, { name: newName.trim(), start: 1, increment: 1 })],
+        statements: [createSequenceSql(kind, { name: newName.trim(), start: seqStart || 1, increment: seqStep || 1 })],
         destructive: false, warning: '',
       });
     } catch (e) { toast?.(e.message, 'error'); }
+  };
+
+  const alterSequence = () => {
+    setResults([]);
+    try {
+      setPlan({
+        statements: [alterSequenceSql(kind, {
+          schema: selected.schema, name: selected.name, restartWith: seqStart, increment: seqStep,
+        })],
+        destructive: !!seqStart,
+        warning: seqStart ? 'Restarting a sequence can hand out numbers that are already in use.' : '',
+      });
+    } catch (e) { toast?.(e.message, 'error'); setPlan(null); }
   };
 
   const needsTable = kind === 'postgres' && (selected?.type === 'trigger' || creating === 'trigger');
@@ -280,9 +297,21 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
 
                 {(creating === 'sequence' || selected?.type === 'sequence') ? (
                   <div className={styles.seqNote}>
-                    A sequence has no editable body. {creating === 'sequence'
-                      ? 'Name it and create it with START 1 / INCREMENT 1, then adjust it from the SQL console.'
-                      : 'Use the SQL console for ALTER SEQUENCE, or drop it below.'}
+                    <div className={styles.confirmRow}>
+                      {creating ? 'Start with' : 'Restart with'}
+                      <input
+                        type="number" step="1" className={styles.input} value={seqStart}
+                        onChange={(e) => { setSeqStart(e.target.value); setPlan(null); }}
+                        aria-label={creating ? 'Start with' : 'Restart with'}
+                      />
+                      Increment by
+                      <input
+                        type="number" step="1" className={styles.input} value={seqStep}
+                        onChange={(e) => { setSeqStep(e.target.value); setPlan(null); }}
+                        aria-label="Increment by"
+                      />
+                    </div>
+                    {!creating && <p>Leave a box empty to keep what the sequence has now.</p>}
                   </div>
                 ) : (
                   <textarea
@@ -300,7 +329,11 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
                       Review CREATE SEQUENCE
                     </button>
                   ) : (
-                    <button className={styles.btn} disabled={selected?.type === 'sequence'} onClick={review}>
+                    <button
+                      className={styles.btn}
+                      disabled={selected?.type === 'sequence' && !seqStart && !seqStep}
+                      onClick={selected?.type === 'sequence' ? alterSequence : review}
+                    >
                       Review changes
                     </button>
                   )}
@@ -323,6 +356,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
                         <AlertTriangle size={14} /> {plan.warning}
                       </div>
                     )}
+                    {plan.isDrop && <DropImpact impact={plan.impact} />}
                     {plan.statements.map((s, i) => (
                       <pre key={i} className={styles.sql}>{s}</pre>
                     ))}

@@ -1,10 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { Award, Trophy, Lock, CheckCircle2, Printer, Download, Upload } from 'lucide-react';
 import styles from './AchievementsPanel.module.css';
+import { TRACK_ORDER, trackOf } from '../learn/tracks';
 
-// Difficulty tracks, in display order. Mirrors LearnPanel's TRACK_ORDER.
-const TRACKS = ['Beginner', 'Intermediate', 'Advanced', 'Hands-on'];
-const trackOf = (l) => (TRACKS.includes(l.track) ? l.track : 'Beginner');
 const lessonId = (l) => l.id || l.slug || l.title;
 
 // Tier badges by total lessons complete. `need: null` means "all lessons".
@@ -102,7 +100,7 @@ export default function AchievementsPanel({ lessons = [], progress, quizResults 
       if (!map.has(t)) map.set(t, []);
       map.get(t).push(l);
     }
-    return TRACKS.filter((t) => map.has(t)).map((t) => ({ track: t, items: map.get(t) }));
+    return TRACK_ORDER.filter((t) => map.has(t)).map((t) => ({ track: t, items: map.get(t) }));
   }, [lessons]);
 
   const completed = useMemo(

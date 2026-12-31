@@ -13,6 +13,7 @@ import PracticeView from './PracticeView';
 import UserGuide from './UserGuide';
 import { conceptVisuals } from './conceptVisuals';
 import { quizzes } from '../learn/quizzes';
+import { TRACK_ORDER, trackOf } from '../learn/tracks';
 import styles from './LearnPanel.module.css';
 
 // Namespace imports: the learn modules + cheat sheet are authored alongside this
@@ -39,15 +40,6 @@ const LS_KEY = 'bbf_learn_progress';
 const QUIZ_LS_KEY = 'bbf_quiz_results';
 const REVIEW_LS_KEY = 'bbf_learn_review'; // lesson ids the learner has gotten wrong
 
-// Difficulty tracks, rendered in this order. Anything missing/unknown → Beginner.
-// 'Hands-on' holds the writable sandbox lessons (lesson.sandbox === true).
-// Teaching order, absolute beginner first. Foundations comes before the original
-// Beginner track because it assumes literally no prior knowledge.
-const TRACK_ORDER = [
-  'Foundations', 'Beginner', 'Querying', 'Intermediate',
-  'Aggregation', 'Relationships', 'Advanced', 'Design', 'Operations', 'Hands-on',
-];
-const trackOf = (l) => (TRACK_ORDER.includes(l.track) ? l.track : 'Beginner');
 // A write lesson is graded by effect wherever it sits, so the track is free to be
 // topical ('Design', 'Operations') rather than lumping every write into Hands-on.
 

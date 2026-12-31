@@ -109,6 +109,16 @@ export function filterObjects(objects, text) {
   return (objects || []).filter((o) => matches(o, terms));
 }
 
+/** How close a name is to a plain word: 0 exact, 1 starts with it, 2 starts a word in it, 3 otherwise. */
+export function matchScore(name, word) {
+  const n = String(name ?? '').toLowerCase();
+  const w = String(word ?? '').toLowerCase();
+  if (n === w) return 0;
+  if (n.startsWith(w)) return 1;
+  // A match at a word boundary beats one buried mid-word.
+  return new RegExp(`[_.\\s-]${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n) ? 2 : 3;
+}
+
 /**
  * Rank matches so the most likely one is first.
  *
@@ -120,14 +130,7 @@ export function rankMatches(objects, text) {
   const filtered = filterObjects(objects, text);
   if (!raw || /[*?/!:]/.test(raw)) return filtered;   // a pattern has no obvious ranking
 
-  const score = (o) => {
-    const n = String(o?.name ?? '').toLowerCase();
-    if (n === raw) return 0;
-    if (n.startsWith(raw)) return 1;
-    // A match at a word boundary beats one buried mid-word.
-    if (new RegExp(`[_.\\s-]${raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n)) return 2;
-    return 3;
-  };
+  const score = (o) => matchScore(o?.name, raw);
   return [...filtered].sort((a, b) => score(a) - score(b)
     || String(a?.name ?? '').localeCompare(String(b?.name ?? '')));
 }

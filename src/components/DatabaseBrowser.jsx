@@ -156,9 +156,9 @@ export default function DatabaseBrowser() {
   // referenced row. Resolves the table by name across all visible schemas.
   // (Declared AFTER fullModel — referencing it in the dep array before its
   // declaration is a temporal-dead-zone crash.)
-  const openTableData = useCallback((tableName, filter) => {
+  const openTableData = useCallback((tableName, filter, schema) => {
     const all = (fullModel?.schemas || []).flatMap((s) => [...s.tables, ...s.views]);
-    const t = all.find((x) => x.name === tableName);
+    const t = all.find((x) => x.name === tableName && (!schema || x.schema === schema));
     if (!t) { toast?.(`Table "${tableName}" not found`, 'warn'); return; }
     setDataFilter(filter || null);
     setDataView(t);

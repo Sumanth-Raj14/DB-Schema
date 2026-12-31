@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getDb } from '../db.js';
 import {
   gitAvailable, ensureRepo, status, log, commitScript, diff, showAt, repoDir,
-  listVersions, getVersion, lineDiff,
+  listVersions, getVersion, lineDiff, listScriptFiles, readScript,
 } from '../vcs.js';
 
 // Version control. Two independent things: local history (every save keeps the
@@ -74,6 +74,25 @@ router.get('/git/status', async (_req, res) => {
     });
   }
   res.json({ success: true, available: true, version: avail.version, dir: repoDir(), initialised: true, ...st });
+});
+
+// Scripts present in the folder, whether or not this app put them there.
+router.get('/git/files', (_req, res) => {
+  try {
+    res.json({ success: true, files: listScriptFiles(), dir: repoDir() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+router.get('/git/file', (req, res) => {
+  try {
+    const content = readScript(req.query.name);
+    if (content === null) return res.status(404).json({ success: false, error: 'That script is no longer in the git folder.' });
+    res.json({ success: true, content });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
 });
 
 router.post('/git/init', async (_req, res) => {

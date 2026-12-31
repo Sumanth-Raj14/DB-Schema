@@ -155,31 +155,33 @@ export function flattenTree(roots, expanded) {
 /**
  * Filter the tree by a query. A node is kept if it (or any descendant) matches;
  * matching branches are returned already-expanded so hits are visible.
+ * With `rank` (lower is closer) the branch holding the closest hit comes first at
+ * every level; equals keep their order.
  * @returns {{node: TreeNode, depth: number, expandable: boolean}[]}
  */
-export function filterTree(roots, query, predicate = null) {
+export function filterTree(roots, query, predicate = null, rank = null) {
   const q = query.trim().toLowerCase();
   if (!q) return null;
-  const out = [];
+  const UNRANKED = Number.MAX_SAFE_INTEGER;
   // An optional predicate replaces the plain substring test — SchemaTree passes
   // one built from objectFilter so `inv*`, `/re/`, `!tmp`, `type:` and
   // `schema:` work. Without it the historical substring behaviour is kept.
   const match = predicate || ((node) => node.label.toLowerCase().includes(q));
   const walk = (nodes, depth) => {
-    let anyKept = false;
+    const kept = [];
     for (const node of nodes) {
-      const kids = resolve(node.children);
       const selfMatch = match(node);
-      const startIdx = out.length;
-      out.push({ node, depth, expandable: hasChildren(node) }); // tentative
-      const childKept = walk(kids, depth + 1);
-      if (selfMatch || childKept) anyKept = true;
-      else out.splice(startIdx, 1); // drop this node; nothing under it matched
+      const kids = walk(resolve(node.children), depth + 1);
+      if (!selfMatch && !kids.length) continue; // nothing here or under it matched
+      const own = selfMatch && rank ? rank(node) : UNRANKED;
+      kept.push({
+        best: Math.min(own, ...kids.map((k) => k.best)),
+        rows: [{ node, depth, expandable: hasChildren(node) }, ...kids.flatMap((k) => k.rows)],
+      });
     }
-    return anyKept;
+    return kept.sort((a, b) => a.best - b.best);
   };
-  walk(roots, 0);
-  return out;
+  return walk(roots, 0).flatMap((k) => k.rows);
 }
 
 /** Collect every expandable node id (for "Expand All"). */

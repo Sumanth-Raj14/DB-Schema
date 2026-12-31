@@ -8,7 +8,7 @@ vi.mock('../../src/utils/api', () => ({
   api: {
     listDatabases: vi.fn(), introspectSchema: vi.fn(), listHistory: vi.fn(), listVirtualFks: vi.fn(),
     listScripts: vi.fn(), saveScript: vi.fn(), updateScript: vi.fn(), deleteScript: vi.fn(),
-    scriptHistory: vi.fn(), scriptVersion: vi.fn(),
+    scriptHistory: vi.fn(), scriptVersion: vi.fn(), gitFiles: vi.fn(), gitFile: vi.fn(),
   },
 }))
 // One object for every render: the editor re-derives its loaders from activeConnection's identity.
@@ -189,3 +189,19 @@ describe('browser storage full', () => {
     expect(told[0][1]).toBe('error')
   })
 })
+
+describe('a script that is only in the git folder', () => {
+  it('is listed in the Scripts menu and opens under its file name', async () => {
+    api.gitFiles.mockResolvedValue({ success: true, files: ['team/pulled'] })
+    api.gitFile.mockResolvedValue({ success: true, content: 'SELECT 42' })
+    await mount()
+    openMenu()
+    const item = await screen.findByRole('button', { name: 'team/pulled' })
+    await act(async () => { fireEvent.click(item) })
+    expect(api.gitFile).toHaveBeenCalledWith('team/pulled')
+    expect(text()).toBe('SELECT 42')
+    // The name stays on the tab after the editor is closed, so Commit still means that file.
+    await waitFor(() => expect(localStorage.getItem(Object.keys(localStorage).find((k) => /tabs/i.test(k)))).toContain('team/pulled'))
+  })
+})
+

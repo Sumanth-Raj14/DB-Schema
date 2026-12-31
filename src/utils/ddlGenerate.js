@@ -13,6 +13,7 @@
  */
 
 import { allTables } from './relationalModel.js';
+import { ddlKind } from './objectDdl.js';
 
 // Mirrors server/routes/data.js quoteIdent: the dialect's own quote char is
 // doubled so a crafted table/column name can't close the identifier and stack a
@@ -50,6 +51,88 @@ function numberedType(c, d) {
   return how ? `${c.type} ${how}` : c.type;
 }
 
+/** What the Table Editor may change on a column that already exists. */
+export function canAlter(dialect) {
+  const d = String(dialect || '').toLowerCase();
+  if (isMysql(d) || isSqlite(d) || isOracle(d) || d === 'mssql') return { default: true, key: true };
+  if (d === 'duckdb') return { default: true, key: false };
+  const pg = ddlKind(d) === 'postgres' && !isQuest(d) && d !== 'redshift';
+  return { default: pg, key: pg };
+}
+
+/**
+ * Default and primary key changes on existing columns. Opt-in: only for a caller
+ * that says what the key was (`before.primaryKey`); `edited.columns` then carry
+ * `default` and `isPk`, without the dropped ones. `primaryKey` is null when unchanged.
+ */
+export function keyDefaultChanges(before, edited) {
+  if (!before.primaryKey) return { defaults: [], primaryKey: null };
+  const byName = new Map(before.columns.map((c) => [c.name, c]));
+  const text = (v) => String(v ?? '').trim();
+  const defaults = edited.columns.filter((c) => byName.has(c.originalName) && 'default' in c
+    && text(c.default) !== text(byName.get(c.originalName).default));
+  const old = before.primaryKey;
+  const ticked = edited.columns.filter((c) => c.isPk && c.name.trim());
+  const same = ticked.length === old.length && ticked.every((c) => old.includes(c.originalName));
+  // A key that is only going because its columns are dropped needs nothing extra.
+  const onlyDropped = !ticked.length && !edited.columns.some((c) => old.includes(c.originalName));
+  if (same || onlyDropped) return { defaults, primaryKey: null };
+  // Columns that stay in the key keep their order; newly ticked ones follow.
+  const kept = old.map((n) => ticked.find((c) => c.originalName === n)).filter(Boolean);
+  return { defaults, primaryKey: [...kept, ...ticked.filter((c) => !kept.includes(c))].map((c) => c.name) };
+}
+
+/** ALTER for one column's new default; `col.default` empty takes it away. */
+function defaultDDL(table, col, dialect, q) {
+  const value = String(col.default ?? '').trim();
+  const column = q(col.name);
+  if (isOracle(dialect)) return `ALTER TABLE ${table} MODIFY (${column} DEFAULT ${value || 'NULL'});`;
+  if (isMssql(dialect)) {
+    // The old default is a constraint with a generated name. One batch, one transaction.
+    return [
+      'SET XACT_ABORT ON',
+      'BEGIN TRANSACTION',
+      `DECLARE @df sysname = (SELECT d.name FROM sys.default_constraints d JOIN sys.columns c ON c.object_id = d.parent_object_id AND c.column_id = d.parent_column_id WHERE d.parent_object_id = OBJECT_ID(N${lit(table)}) AND c.name = N${lit(col.name)})`,
+      `DECLARE @drop nvarchar(max) = N${lit(`ALTER TABLE ${table} DROP CONSTRAINT `)} + QUOTENAME(@df)`,
+      'IF @df IS NOT NULL EXEC(@drop)',
+      ...(value ? [`ALTER TABLE ${table} ADD DEFAULT ${value} FOR ${column}`] : []),
+      'COMMIT;',
+    ].join('\n');
+  }
+  // MySQL: a column with no default at all refuses an insert that leaves it out.
+  const none = isMysql(dialect) && col.nullable !== false ? 'SET DEFAULT NULL' : 'DROP DEFAULT';
+  return `ALTER TABLE ${table} ALTER COLUMN ${column} ${value ? `SET DEFAULT ${value}` : none};`;
+}
+
+/**
+ * ALTER that gives a table the key `columns`. Where the engine commits each
+ * statement by itself, replacing a key is a single one, so a failure keeps the old.
+ */
+function keyDDL(table, before, columns, dialect, q) {
+  const had = before.primaryKey.length > 0;
+  const add = columns.length ? `ADD PRIMARY KEY (${columns.map(q).join(', ')})` : '';
+  if (isMysql(dialect)) return `ALTER TABLE ${table} ${[had && 'DROP PRIMARY KEY', add].filter(Boolean).join(', ')};`;
+  if (isOracle(dialect)) {
+    if (had && add) return '-- Oracle commits each statement by itself, so a key is not swapped in one go: untick it, apply, then tick the new one.';
+    return `ALTER TABLE ${table} ${had ? 'DROP PRIMARY KEY' : add};`;
+  }
+  if (isMssql(dialect)) {
+    return [
+      'SET XACT_ABORT ON',
+      'BEGIN TRANSACTION',
+      `DECLARE @pk sysname = (SELECT name FROM sys.key_constraints WHERE type = 'PK' AND parent_object_id = OBJECT_ID(N${lit(table)}))`,
+      `DECLARE @drop nvarchar(max) = N${lit(`ALTER TABLE ${table} DROP CONSTRAINT `)} + QUOTENAME(@pk)`,
+      'IF @pk IS NOT NULL EXEC(@drop)',
+      ...(add ? [`ALTER TABLE ${table} ${add}`] : []),
+      'COMMIT;',
+    ].join('\n');
+  }
+  // PostgreSQL drops a constraint by name, which the index of the key shares.
+  const name = (before.indexes || before.indices || []).find((ix) => ix.primary)?.name;
+  if (had && !name) return "-- The current primary key's name is unknown. Refresh the table and try again.";
+  return `ALTER TABLE ${table} ${[had && `DROP CONSTRAINT ${q(name)}`, add].filter(Boolean).join(', ')};`;
+}
+
 /**
  * `before.schema` (optional) qualifies every statement — unqualified DDL is
  * resolved through search_path and would hit a same-named table in another schema.
@@ -83,6 +166,12 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
 
   const beforeByName = new Map(before.columns.map((c) => [c.name, c]));
   const keptOriginals = new Set();
+  // SQLite can ALTER neither; its editor rebuilds the table instead (keyDefaultChanges).
+  const can = isSqlite(dialect) ? {} : canAlter(dialect);
+  const changed = keyDefaultChanges(before, edited);
+  const defaults = can.default ? changed.defaults : [];
+  const primaryKey = can.key ? changed.primaryKey : null;
+  const restated = new Set();   // columns whose new default went into a CHANGE
 
   for (const col of edited.columns) {
     if (!col.originalName) {
@@ -102,11 +191,15 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
     if (isMysql(dialect)) {
       // MySQL folds rename+type+null into one CHANGE statement. It states the whole
       // column: a default, a comment or the numbering left out of it is removed.
-      if (renamed || retyped || nullChanged) {
+      // ALTER COLUMN cannot write these two, so the whole column is stated.
+      const restate = defaults.includes(col) && /current_timestamp|\bon update\b/i.test(`${orig.default} ${col.default}`);
+      if (renamed || retyped || nullChanged || restate) {
+        const dflt = defaults.includes(col) ? String(col.default ?? '').trim() : orig.default;
+        if (defaults.includes(col)) restated.add(col);
         const def = [col.type || orig.type];
         if (orig.generated) def.push(orig.generated);
         if (col.nullable === false) def.push('NOT NULL');
-        if (!orig.generated && orig.default != null && orig.default !== '') def.push(`DEFAULT ${orig.default}`);
+        if (!orig.generated && dflt != null && dflt !== '') def.push(`DEFAULT ${dflt}`);
         if (orig.isAutoIncrement) def.push('AUTO_INCREMENT');
         if (orig.comment) def.push(`COMMENT ${lit(orig.comment.replaceAll('\\', '\\\\'))}`);
         stmts.push(`ALTER TABLE ${tref} CHANGE ${q(col.originalName)} ${q(col.name)} ${def.join(' ')};`);
@@ -133,6 +226,19 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
       else stmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.nullable === false ? 'SET' : 'DROP'} NOT NULL;`);
     }
   }
+
+  // SQL Server wants a key column NOT NULL first; the block above leaves its nulls alone.
+  if (isMssql(dialect) && primaryKey) {
+    for (const col of edited.columns) {
+      const orig = beforeByName.get(col.originalName);
+      if (orig && col.isPk && col.nullable === false && orig.nullable !== false && col.type === orig.type) {
+        stmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.type} NOT NULL;`);
+      }
+    }
+  }
+  for (const col of defaults) if (!restated.has(col)) stmts.push(defaultDDL(tref, col, dialect, q));
+  // Before the drops: dropping a key column would take the constraint with it.
+  if (primaryKey) stmts.push(keyDDL(tref, before, primaryKey, dialect, q));
 
   // Dropped columns.
   for (const c of before.columns) {

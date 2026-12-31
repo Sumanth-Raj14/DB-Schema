@@ -3,6 +3,7 @@ import { X, Loader2, Wand2, Eye, Play, TriangleAlert } from 'lucide-react';
 import { api } from '../utils/api';
 import { GENERATORS, GEN_ORDER, defaultParams, defaultGen, genCell, num } from '../utils/mockGen';
 import { confirmProduction } from '../utils/environment';
+import { LANGUAGES } from '../utils/i18n';
 import styles from './MockDataModal.module.css';
 
 const MAX_ROWS = 100000;
@@ -36,6 +37,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
 
   const [count, setCount] = useState(100);
   const [busy, setBusy] = useState(false);
+  const [locale, setLocale] = useState('en'); // whose names and cities are generated
   const [result, setResult] = useState(null); // { kind:'success'|'warn'|'error', msg, errors? }
 
   // Per-column generator config, keyed by column name.
@@ -66,9 +68,9 @@ export default function MockDataModal({ table, columns, connectionId, database, 
 
   // One generated row. A generator that cannot work (a bad pattern) says for which column.
   const buildRow = useCallback((i) => activeCols.map((c) => {
-    try { return genCell(c, i, cfg[c.name] || { gen: 'auto', params: {} }); }
+    try { return genCell(c, i, cfg[c.name] || { gen: 'auto', params: {} }, locale); }
     catch (e) { throw new Error(`${c.name}: ${e.message}`); }
-  }), [activeCols, cfg]);
+  }), [activeCols, cfg, locale]);
 
   // Preview — first few rows, recomputed on config/count change.
   const preview = useMemo(() => {
@@ -156,6 +158,14 @@ export default function MockDataModal({ table, columns, connectionId, database, 
                 onChange={(e) => setCount(e.target.value)}
               />
             </label>
+            {activeCols.some((c) => GENERATORS[cfg[c.name]?.gen]?.people) && (
+              <label className={styles.field}>
+                <span className={styles.sectionLabel}>Names and cities</span>
+                <select className="select" value={locale} disabled={busy} onChange={(e) => setLocale(e.target.value)}>
+                  {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                </select>
+              </label>
+            )}
             <span className={styles.note}>Max {MAX_ROWS.toLocaleString()} rows. {skippedCount > 0 && `${skippedCount} column${skippedCount === 1 ? '' : 's'} skipped.`}</span>
           </div>
 

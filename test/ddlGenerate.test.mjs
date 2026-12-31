@@ -225,3 +225,30 @@ test('a QuestDB table is ordered by its time, and a key with the time in it repl
   // A time that may be empty cannot order the table: a row without it would be refused.
   assert.doesNotMatch(createTableDDL({ name: 't', columns: [{ name: 'at', type: 'TIMESTAMP', nullable: true }] }, 'questdb'), /PARTITION/);
 });
+
+test('a new default and primary key on existing columns, per engine', () => {
+  const before = {
+    schema: 's', name: 't', primaryKey: ['id'], indexes: [{ name: 't_pkey', primary: true }],
+    columns: [{ name: 'id', type: 'int', nullable: false, default: null }, { name: 'at', type: 'datetime', nullable: false, default: "'a'" }],
+  };
+  const edited = (id, at) => ({ name: 't', columns: [
+    { ...before.columns[0], originalName: 'id', default: '', isPk: true, ...id },
+    { ...before.columns[1], originalName: 'at', isPk: false, ...at },
+  ] });
+  const ddl = (dialect, id, at) => diffTableToDDL(before, edited(id, at), dialect);
+  // Unchanged: nothing, on any engine.
+  for (const d of ['postgresql', 'mysql', 'mssql', 'oracle']) assert.deepEqual(ddl(d), []);
+  // A wider key is dropped and added in one statement, the old column first.
+  assert.deepEqual(ddl('mysql', {}, { isPk: true }), ['ALTER TABLE `s`.`t` DROP PRIMARY KEY, ADD PRIMARY KEY (`id`, `at`);']);
+  assert.deepEqual(ddl('postgresql', {}, { isPk: true }), ['ALTER TABLE "s"."t" DROP CONSTRAINT "t_pkey", ADD PRIMARY KEY ("id", "at");']);
+  assert.deepEqual(ddl('oracle', { isPk: false }), ['ALTER TABLE "s"."t" DROP PRIMARY KEY;']);
+  assert.match(ddl('oracle', {}, { isPk: true }).join(), /^-- /);
+  assert.match(ddl('mssql', {}, { isPk: true })[0], /^SET XACT_ABORT ON\nBEGIN TRANSACTION\n[\s\S]*ADD PRIMARY KEY \(\[id\], \[at\]\)\nCOMMIT;$/);
+  assert.deepEqual(ddl('mysql', {}, { default: "'b'" }), ["ALTER TABLE `s`.`t` ALTER COLUMN `at` SET DEFAULT 'b';"]);
+  // MySQL's ALTER COLUMN cannot write CURRENT_TIMESTAMP, so the column is stated whole.
+  assert.deepEqual(ddl('mysql', {}, { default: 'CURRENT_TIMESTAMP' }), ['ALTER TABLE `s`.`t` CHANGE `at` `at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP;']);
+  assert.match(ddl('mssql', {}, { default: '' })[0], /DROP CONSTRAINT[\s\S]*COMMIT;$/);
+  assert.doesNotMatch(ddl('mssql', {}, { default: '' })[0], /ADD DEFAULT/);
+  // A caller that does not say what the key was (the diagram's editor) gets neither.
+  assert.deepEqual(diffTableToDDL({ ...before, primaryKey: undefined }, edited({}, { isPk: true, default: 'x' }), 'postgresql'), []);
+});

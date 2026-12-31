@@ -158,7 +158,7 @@ describe('CellViewer type-specific editors', () => {
     return vi.waitFor(() => expect(onReplace).toHaveBeenCalledWith('new text'))
   })
 
-  it('a geometry column renders a shape with a readable summary, never a map', () => {
+  it('a geometry column renders a shape with a readable summary, and no map until asked', () => {
     open({ value: 'POINT(30 10)', column: { type: 'geometry(Point,4326)' }, engine: 'postgresql' })
     expect(screen.getByRole('img', { name: /point/i })).toBeInTheDocument()
   })
@@ -204,5 +204,40 @@ describe('what a cell holds decides how it opens', () => {
       expect(worthViewing(v), v).toBe(true)
     }
     for (const v of ['hello', '42', '{not json', '<3', 'a POINT to make', '']) expect(worthViewing(v), v).toBe(false)
+  })
+})
+
+describe('CellViewer map', () => {
+  const map = () => screen.queryByRole('img', { name: 'Position on a world map' })
+
+  it('a longitude/latitude value can be shown on the outline map, and back', () => {
+    open({ value: 'POINT(2.35 48.85)', column: { type: 'geometry(Point,4326)' }, engine: 'postgresql' })
+    expect(map()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+    expect(map().querySelector('path').getAttribute('d').length).toBeGreaterThan(1000)   // coastlines
+    expect(map().querySelectorAll('circle')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Show the shape alone' }))
+    expect(map()).toBeNull()
+  })
+
+  it('GeoJSON kept in a text column is a shape too, and plain JSON stays JSON', () => {
+    open({ value: '{"type":"Point","coordinates":[77.59,12.97]}', column: { type: 'text' }, engine: 'postgresql' })
+    fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+    expect(map().querySelectorAll('circle')).toHaveLength(1)
+    cleanup()
+    open({ value: '{"type":"Point","note":"no coordinates"}', column: { type: 'text' }, engine: 'postgresql' })
+    expect(screen.queryByRole('button', { name: /map/i })).toBeNull()
+  })
+
+  it('with no coordinate system named, the button says what it assumes', () => {
+    open({ value: 'LINESTRING(10 10, 10.1 10.1)', column: { type: 'geometry' }, engine: 'postgresql' })
+    fireEvent.click(screen.getByRole('button', { name: /reading x as longitude/ }))
+    expect(map().querySelector('circle[r="9"]')).not.toBeNull()   // too small to see without a ring
+  })
+
+  it('another coordinate system is never put on the map', () => {
+    open({ value: 'SRID=3857;POINT(100 50)', column: { type: 'geometry' }, engine: 'postgresql' })
+    expect(screen.queryByRole('button', { name: /map/i })).toBeNull()
+    expect(screen.getByText(/No map/)).toBeInTheDocument()
   })
 })

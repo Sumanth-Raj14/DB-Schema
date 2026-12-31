@@ -12,6 +12,7 @@ import { connect as tcpConnect } from 'node:net';
 import { openSqlite } from './sqliteCipher.js';
 import { sslOptions, allowsPlaintextFallback } from './sslConfig.js';
 import { writesAllowed, readOnlyRefusal, readOnlyStatement, statementCount, sessionSafe } from './writeGate.js';
+import { planRebuild, runRebuild } from './sqliteRebuild.js';
 import { callerId, ownSession } from './sessionOwner.js';
 import { CATALOG } from '../src/utils/engineCatalog.js';
 import { likePattern } from './rowFilter.js';
@@ -640,6 +641,24 @@ export async function executeTransaction(rawConn, statements) {
     result.diagnostics = classifyConnectionError(result.error, rawConn);
   }
   return result;
+}
+
+/**
+ * A SQLite default or primary key change, which needs the table rebuilt
+ * (sqliteRebuild.js). Without `apply` it only returns the statements; with it,
+ * they run if they are still the ones in `expected`.
+ */
+export async function sqliteRebuild(rawConn, change, { apply = false, expected } = {}) {
+  if (apply && !writesAllowed()) return readOnlyRefusal('This table rebuild');
+  return withConn(rawConn, async (conn) => {
+    let db;
+    try {
+      db = await openSqliteConn(conn, { timeout: 10000, readonly: !apply, fileMustExist: true });
+      return { success: true, statements: apply ? runRebuild(db, change, expected) : planRebuild(db, change).statements };
+    } catch (err) {
+      return { success: false, error: err.message };
+    } finally { db?.close(); }
+  });
 }
 
 /* ================================================================
@@ -1455,9 +1474,10 @@ async function introspectPostgres(conn, opts = {}) {
          FROM pg_constraint con
          JOIN pg_class cl ON cl.oid = con.conrelid
          JOIN pg_namespace ns ON ns.oid = cl.relnamespace
-         JOIN LATERAL unnest(con.conkey) AS k(attnum) ON true
+         JOIN LATERAL unnest(con.conkey) WITH ORDINALITY AS k(attnum, n) ON true
          JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = k.attnum
-         WHERE con.contype = 'p' AND ${notSys('ns')}`),
+         WHERE con.contype = 'p' AND ${notSys('ns')}
+         ORDER BY k.n`),
       q(`SELECT con.conname AS constraint, ns.nspname AS schema, cl.relname AS "table",
            att.attname AS column, ord.n AS ordinal,
            rns.nspname AS ref_schema, rcl.relname AS ref_table, ratt.attname AS ref_column,

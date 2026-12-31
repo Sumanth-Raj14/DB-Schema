@@ -118,3 +118,15 @@ describe('AchievementsPanel', () => {
     expect(screen.queryByRole('button', { name: /Import/i })).not.toBeInTheDocument()
   })
 })
+
+describe('AchievementsPanel with every track', () => {
+  it('counts each track under its own name, not under Beginner', () => {
+    const more = [...lessons, { id: 'f1', title: 'What a database is', track: 'Foundations' }, { id: 'o1', title: 'Transactions', track: 'Operations' }]
+    render(<AchievementsPanel lessons={more} progress={['f1']} />)
+    expect(screen.getByText('Foundations Master')).toBeInTheDocument()
+    expect(screen.getByText('Operations Master')).toBeInTheDocument()
+    expect(screen.getByText('1/1')).toBeInTheDocument() // Foundations
+    expect(screen.getByText('0/1')).toBeInTheDocument() // Operations
+    expect(screen.getAllByText('0/2')).toHaveLength(2) // Beginner and Intermediate keep their own two
+  })
+})

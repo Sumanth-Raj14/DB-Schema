@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { truncateOps, duplicateOps, dropTableOps, renameTableOps, availableOps, isDestructive } from '../tableOps.js';
 import { getDb } from '../db.js';
-import { ENGINES, executeQuery, introspectSchema, listDatabases, resolveKind } from '../drivers.js';
+import { ENGINES, executeQuery, introspectSchema, listDatabases, resolveKind, sqliteRebuild } from '../drivers.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { withDatabase, quoteIdent, qualifiedTable } from './data.js';
 
@@ -127,6 +127,24 @@ router.post('/table-op', async (req, res) => {
     });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /sqlite-rebuild — the SQL that changes a default or primary key on SQLite,
+ * and, with `apply`, running it. `expected` is what the user was shown.
+ */
+router.post('/sqlite-rebuild', async (req, res) => {
+  try {
+    const { connectionId, table, defaults, primaryKey, notNull, apply, expected } = req.body || {};
+    if (!connectionId || !table) return res.status(400).json({ success: false, error: 'connectionId and table are required' });
+    if (apply && !Array.isArray(expected)) return res.status(400).json({ success: false, error: 'Send expected: the statements that were reviewed.' });
+    const conn = loadConnection(connectionId);
+    if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
+    if (resolveKind(conn.type) !== 'sqlite') return res.status(400).json({ success: false, error: `${conn.type} does not need a table rebuild.` });
+    res.json(await sqliteRebuild(conn, { table, defaults, primaryKey, notNull }, { apply: !!apply, expected }));
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

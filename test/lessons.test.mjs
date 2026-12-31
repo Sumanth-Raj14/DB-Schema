@@ -149,3 +149,22 @@ for (const l of handsOn) {
     }
   });
 }
+
+test('every lesson track has a quiz, and every question can be answered', async () => {
+  const { quizzes } = await import('../src/learn/quizzes.js');
+  const { TRACK_ORDER } = await import('../src/learn/tracks.js');
+  const { foundationLessons } = await import('../src/learn/lessonsFoundations.js');
+  const { advancedLessons } = await import('../src/learn/lessonsAdvanced.js');
+  const { lessons: core } = await import('../src/learn/lessons.js');
+
+  const used = new Set([...core, ...foundationLessons, ...advancedLessons].map((l) => l.track));
+  assert.deepEqual([...used].sort(), [...TRACK_ORDER].sort(), 'lesson tracks and TRACK_ORDER must match');
+  assert.deepEqual(quizzes.map((q) => q.track).sort(), [...TRACK_ORDER].sort(), 'one quiz per track');
+
+  const questions = quizzes.flatMap((q) => q.questions);
+  assert.equal(new Set(questions.map((x) => x.id)).size, questions.length, 'question ids must be unique');
+  for (const x of questions) {
+    assert.ok(Number.isInteger(x.answer) && x.answer >= 0 && x.answer < x.options.length, x.id);
+    assert.equal(new Set(x.options).size, x.options.length, `${x.id}: options must differ`);
+  }
+});

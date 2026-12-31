@@ -19,7 +19,7 @@ import RowSqlMenu from './RowSqlMenu';
 import { tableKey, loadFilters, saveFilter, deleteFilter, loadLayouts, saveLayout, deleteLayout, applyLayout } from '../utils/gridPrefs';
 import { exportRowsToExcel } from '../utils/exportUtils';
 import { rowsToXml, rowsToParquet, rowsToHtml, rowsToInsertSql } from '../utils/rowExport';
-import { toClipboardTsv, rowsToCsv } from '../utils/delimitedText';
+import { toClipboardTsv, rowsToCsv, selectionToRows } from '../utils/delimitedText';
 import { loadCsvOptions } from '../utils/csvOptions';
 import CsvOptions from './CsvOptions';
 import { nextSort, sortPosition, sortDirection, frozenOffsets, frozenWidth } from '../utils/gridSort';
@@ -159,6 +159,11 @@ export default function DataModal({ table, engine, connectionId, database, multi
   const [busy, setBusy] = useState(false);          // insert in flight
   const [selected, setSelected] = useState(() => new Set()); // bulk-select: PK-identity keys
   const [confirmBulk, setConfirmBulk] = useState(false);
+  // A block of cells: `anchor` is the cell first clicked (also where a spreadsheet
+  // paste lands), `blockEnd` the opposite corner. Needs no primary key.
+  const [anchor, setAnchor] = useState(null);      // { rowIndex, col }
+  const [blockEnd, setBlockEnd] = useState(null);  // { rowIndex, col }
+  const dragRef = useRef(false);                   // false | 'cell' | 'row'
   const [bulkBusy, setBulkBusy] = useState(false);
   // Bulk SET: one column/value applied to a chosen scope of rows.
   const [bulkSet, setBulkSet] = useState(null); // { col, value, scope } — null when closed
@@ -387,6 +392,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
       // and PK keys from the previous view can't linger in an action.
       setSelected(new Set()); setConfirmBulk(false);
       setEdit(null); setConfirmDelete(null);
+      setAnchor(null); setBlockEnd(null);
     }
     inFlightRef.current = true;
     setLoading(true);
@@ -574,10 +580,6 @@ export default function DataModal({ table, engine, connectionId, database, multi
   }, [connectionId, database]);
 
   // ── Inline edit ─────────────────────────────────────────────────────────────
-  // Where a spreadsheet paste lands. A single click marks it; double-click
-  // still opens the inline editor, so this costs nothing to the existing flow.
-  const [anchor, setAnchor] = useState(null);
-
   // Per-column display formatting. Display only: editing, filtering and export
   // all keep working on the stored value, because a formatted number in a CSV
   // is a number the next tool cannot read.
@@ -596,6 +598,50 @@ export default function DataModal({ table, engine, connectionId, database, multi
     return (f && formatCell(v, f)) ?? fmt(v);
   };
 
+  // The marked rectangle, as row numbers and places in the visible column order.
+  const block = (() => {
+    if (!anchor) return null;
+    const end = blockEnd || anchor;
+    const a = columns.findIndex((c) => c.name === anchor.col);
+    const b = columns.findIndex((c) => c.name === end.col);
+    if (a < 0 || b < 0) return null;
+    return {
+      top: Math.min(anchor.rowIndex, end.rowIndex), bottom: Math.max(anchor.rowIndex, end.rowIndex),
+      left: Math.min(a, b), right: Math.max(a, b),
+    };
+  })();
+
+  // Click, Shift+click or drag marks cells; on a row number it marks whole rows.
+  const pickCells = (e, rowIndex, col) => {
+    if (e.button !== 0 || !columns.length) return;
+    const row = col === null;
+    const from = { rowIndex, col: row ? columns[0].name : col };
+    const to = { rowIndex, col: row ? columns[columns.length - 1].name : col };
+    window.getSelection?.()?.removeAllRanges();
+    if (e.shiftKey && anchor) {
+      if (row) setAnchor({ rowIndex: anchor.rowIndex, col: from.col });
+    } else setAnchor(from);
+    setBlockEnd(to);
+    dragRef.current = row ? 'row' : 'cell';
+    window.addEventListener('mouseup', () => { dragRef.current = false; }, { once: true });
+  };
+  const dragCells = (e, rowIndex, col) => {
+    if (!dragRef.current || e.buttons !== 1) return;
+    setBlockEnd({ rowIndex, col: dragRef.current === 'row' ? columns[columns.length - 1].name : col });
+  };
+
+  // Stored values, not the display formats, the same as copying ticked rows.
+  const copyBlock = async (withHeaders) => {
+    if (!block) return;
+    const { headers, rows: cells } = selectionToRows(rows, columns.map((c) => c.name), block);
+    try {
+      await navigator.clipboard.writeText(toClipboardTsv(cells, withHeaders ? headers : null));
+      toast?.(`Cells copied: ${cells.length} × ${headers.length}`, 'success');
+    } catch {
+      toast?.('The browser blocked clipboard access', 'error');
+    }
+  };
+
   /**
    * Paste a block copied from Excel / Sheets / another grid.
    * Clipped to the rows and columns that exist (planPaste decides), then one
@@ -605,8 +651,8 @@ export default function DataModal({ table, engine, connectionId, database, multi
     if (!canEdit) { toast?.('This table has no primary key — rows are read-only', 'warn'); return; }
     const grid = parseClipboardTable(text);
     const plan = planPaste(grid, {
-      startRow: anchor?.rowIndex ?? 0,
-      startCol: Math.max(0, columns.findIndex((c) => c.name === anchor?.col)),
+      startRow: block?.top ?? 0,
+      startCol: block?.left ?? 0,
       columns,
       rowCount: rows.length,
       isEditable: (c) => !pkCols.includes(c.name),
@@ -1517,6 +1563,14 @@ export default function DataModal({ table, engine, connectionId, database, multi
                 className={styles.tableWrap}
                 ref={scrollRef}
                 onScroll={onScroll}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c' || !block) return;
+                  // Text being edited or marked elsewhere keeps the normal copy.
+                  if (e.target.closest('input, textarea, select') || String(window.getSelection?.() || '')) return;
+                  e.preventDefault();
+                  copyBlock(false);
+                }}
                 onPaste={(e) => {
                   // Only intercept a real block; a single value pasted into the
                   // open cell editor must keep working the way it always has.
@@ -1668,8 +1722,14 @@ export default function DataModal({ table, engine, connectionId, database, multi
                             />
                           )}
                         </td>
-                        <td className={`${styles.rownum}${leadClass}`} style={leadStyle('rownum')}>{i + 1}</td>
-                        {columns.map((c) => {
+                        <td
+                          className={`${styles.rownum} ${styles.rowPick}${leadClass}`}
+                          style={leadStyle('rownum')}
+                          onMouseDown={(e) => pickCells(e, i, null)}
+                          onMouseEnter={(e) => dragCells(e, i, columns[columns.length - 1]?.name)}
+                          title="Select the whole row for copying"
+                        >{i + 1}</td>
+                        {columns.map((c, ci) => {
                           const editing = edit && edit.rowIndex === i && edit.col === c.name;
                           const val = row[c.name];
                           const fk = fkByCol[c.name];
@@ -1710,9 +1770,10 @@ export default function DataModal({ table, engine, connectionId, database, multi
                               className={`${styles.cell} ${locked ? styles.lockedCell : ''} ${canEdit && !locked ? styles.editable : ''}${fzClass(c.name)}`}
                               style={{ ...fzStyle(c.name), ...(alignsRight(colFormats[c.name]) ? { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } : {}) }}
                               title={show(c.name, val)}
-                              onClick={() => setAnchor({ rowIndex: i, col: c.name })}
+                              onMouseDown={(e) => pickCells(e, i, c.name)}
+                              onMouseEnter={(e) => dragCells(e, i, c.name)}
                               onDoubleClick={() => startEdit(i, c.name)}
-                              data-anchor={anchor && anchor.rowIndex === i && anchor.col === c.name ? 'true' : undefined}
+                              data-picked={block && i >= block.top && i <= block.bottom && ci >= block.left && ci <= block.right ? 'true' : undefined}
                             >
                               {isNull(val) ? (
                                 <span className={styles.nullTag}>NULL</span>
@@ -1843,6 +1904,13 @@ export default function DataModal({ table, engine, connectionId, database, multi
                 {CHUNK_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
+            {block && view === 'grid' && (
+              <span className={styles.blockTools}>
+                <span className={styles.pageInfo}>{`Selected cells: ${block.bottom - block.top + 1} × ${block.right - block.left + 1}`}</span>
+                <button type="button" className={styles.popApply} onClick={() => copyBlock(false)} title="Copy the selected cells (Ctrl+C)">Copy cells</button>
+                <button type="button" className={styles.popApply} onClick={() => copyBlock(true)}>Copy with headers</button>
+              </span>
+            )}
           </div>
           <div className={styles.footC}>
             <span className={styles.pageInfo}>

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { buildTree, flattenTree, filterTree, allExpandableIds } from '../utils/schemaTree';
 import {
-  parseFilter, matches, matcher, loadBookmarks, toggleBookmark, bookmarksFor, pruneBookmarks, bookmarkId,
+  parseFilter, matches, matcher, matchScore, loadBookmarks, toggleBookmark, bookmarksFor, pruneBookmarks, bookmarkId,
 } from '../utils/objectFilter';
 import { DRAG_MIME, serializeSelection, sqlForDrop, quoteKindFor } from '../utils/objectDrag';
 import { firstSchema } from '../utils/relationalModel';
@@ -68,6 +68,13 @@ function objectPredicate(query) {
     }
     return nameOnly && tests.every((test) => test(node.label));
   };
+}
+/** While filtering, the closest name goes first. A pattern (glob, /regex/) has no obvious ranking. */
+function objectRank(query) {
+  const word = parseFilter(query).find((t) => t.kind === 'name' && !t.negate)?.value;
+  if (!word || /[*?/]/.test(word)) return null;
+  // Of two equally close names the object wins over a column; a folder such as "Indexes" never leads.
+  return (node) => (node.type === 'group' ? 99 : matchScore(node.label, word) * 2 + (OBJECT_TYPES.has(node.type) ? 0 : 1));
 }
 const OVERSCAN = 8;
 
@@ -191,7 +198,7 @@ export default function SchemaTree({ model, connectionName, connectionId, onNeed
   const [menu, setMenu] = useState(null); // { x, y, node }
   const [ddl, setDdl] = useState(null);   // { name, text } — inline View DDL panel
 
-  const filtered = useMemo(() => filterTree(roots, query, objectPredicate(query)), [roots, query]);
+  const filtered = useMemo(() => filterTree(roots, query, objectPredicate(query), objectRank(query)), [roots, query]);
 
   // Bookmarks: per connection, pinned above the tree. Pruned whenever the model
   // changes, so a dropped or renamed table does not sit there failing on click.

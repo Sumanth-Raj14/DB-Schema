@@ -313,3 +313,9 @@ test('pickSource copes with MySQL naming the column after the object type', () =
   assert.equal(pickSource({ src: '' }), '');
   assert.equal(pickSource(null), '');
 });
+
+test('Oracle spells restart and no-cycle its own way, and large values keep every digit', () => {
+  assert.equal(alterSequenceSql('oracle', { name: 's', restartWith: 5 }), 'ALTER SEQUENCE "s" RESTART START WITH 5');
+  assert.match(createSequenceSql('oracle', { name: 's' }), /NOCYCLE$/);
+  assert.equal(alterSequenceSql('postgres', { name: 's', restartWith: '9007199254740993' }), 'ALTER SEQUENCE "s" RESTART WITH 9007199254740993');
+});

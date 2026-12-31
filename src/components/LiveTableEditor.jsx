@@ -7,7 +7,7 @@ import { api } from '../utils/api';
 import { confirmProduction } from '../utils/environment';
 import { useSchema } from '../contexts/SchemaContext';
 import { buildRelationalSchema, isSystemDatabase, isSystemSchema, allTables } from '../utils/relationalModel';
-import { diffTableToDDL, createTableDDL, splitStatements } from '../utils/ddlGenerate';
+import { diffTableToDDL, createTableDDL, splitStatements, canAlter, keyDefaultChanges } from '../utils/ddlGenerate';
 import { ENGINE_BY_TYPE, ENGINE_LABELS, CATALOG_BY_TYPE, NOT_SQL } from '../utils/engines';
 import { isUpdatable } from '../utils/updatableView.js';
 import Diagnostics from './Diagnostics';
@@ -85,9 +85,18 @@ function toDraft(t) {
   };
 }
 
+/** The table as it is now, in the shape the DDL generator compares against. */
+const asBefore = (t) => ({
+  schema: t.schema,
+  name: t.name,
+  primaryKey: t.primaryKey || [],
+  indexes: t.indexes,
+  columns: t.columns.map((c) => ({ ...c, type: colType(c), nullable: c.nullable !== false })),
+});
+
 /** Pending-change count for the badge. Deliberately mirrors what
  *  diffTableToDDL actually emits, so the badge never promises DDL we don't
- *  generate (PK / DEFAULT are display-only on existing tables — see below). */
+ *  generate. */
 function countChanges(orig, draft) {
   if (!orig) return 1; // whole new table
   let n = draft.name !== orig.name ? 1 : 0;
@@ -99,7 +108,8 @@ function countChanges(orig, draft) {
     kept.add(c.originalName);
     const o = byName.get(c.originalName);
     if (!o) { n += 1; continue; }
-    if (c.name !== o.name || c.type !== colType(o) || (c.nullable === false) !== (o.nullable === false)) n += 1;
+    if (c.name !== o.name || c.type !== colType(o) || (c.nullable === false) !== (o.nullable === false)
+      || String(c.default ?? '') !== String(o.default ?? '') || !!c.isPk !== !!o.isPk) n += 1;
   }
   orig.columns.forEach((c) => { if (!kept.has(c.name)) n += 1; });
   return n;
@@ -362,6 +372,11 @@ export default function LiveTableEditor() {
     ...d, columns: d.columns.map((c, j) => (j === i ? { ...c, [field]: value } : c)),
   }));
 
+  // A key column cannot be empty, so ticking it also clears Nullable, where it can be seen.
+  const tickKey = (i, on) => setDraft((d) => ({
+    ...d, columns: d.columns.map((c, j) => (j === i ? { ...c, isPk: on, ...(on ? { nullable: false } : {}) } : c)),
+  }));
+
   const toggleDrop = (i) => setDraft((d) => {
     const c = d.columns[i];
     // A column the user just added has nothing to drop — remove it outright.
@@ -396,7 +411,45 @@ export default function LiveTableEditor() {
   const discardAll = () => setEditState(null);
 
   // ── DDL ───────────────────────────────────────────────────────────────────
-  const ddl = useMemo(() => {
+  const can = canAlter(dialect);
+
+  // SQLite can ALTER neither a default nor a key: the server writes the table
+  // rebuild from the file as it is, and it is shown here before it runs.
+  const rebuild = useMemo(() => {
+    if (dialect !== 'sqlite' || isNewDraft || locked || !draft || !originalTable) return null;
+    const before = asBefore(originalTable);
+    const cols = draft.columns.filter((c) => !c.dropped);
+    const { defaults, primaryKey } = keyDefaultChanges(before, { columns: cols });
+    if (!defaults.length && !primaryKey) return null;
+    const was = new Map(before.columns.map((c) => [c.name, c]));
+    const nulls = cols.filter((c) => was.has(c.originalName) && (c.nullable !== false) !== was.get(c.originalName).nullable);
+    // Anything else goes through ALTER first: the rebuild does this change alone.
+    const others = diffTableToDDL(before, { name: draft.name, columns: cols.map((c) => ({ ...c, nullable: was.get(c.originalName)?.nullable ?? c.nullable })) }, dialect);
+    return {
+      mixed: others.length > 0,
+      change: {
+        table: originalTable.name,
+        defaults: Object.fromEntries(defaults.map((c) => [c.originalName, String(c.default ?? '').trim()])),
+        primaryKey,
+        notNull: Object.fromEntries(nulls.map((c) => [c.originalName, c.nullable === false])),
+      },
+    };
+  }, [dialect, isNewDraft, locked, draft, originalTable]);
+
+  const rebuildKey = rebuild && !rebuild.mixed ? JSON.stringify([connKey, nonce, rebuild.change]) : null;
+  const [plan, setPlan] = useState(null); // { key, statements | error }
+  useEffect(() => {
+    if (!rebuildKey) return undefined;
+    let off = false;
+    const change = JSON.parse(rebuildKey)[2];
+    api.sqliteRebuild({ connectionId: connId, ...change })
+      .then((r) => { if (!off) setPlan({ key: rebuildKey, statements: r.success ? r.statements : null, error: r.error }); })
+      .catch((err) => { if (!off) setPlan({ key: rebuildKey, error: err.message }); });
+    return () => { off = true; };
+  }, [rebuildKey, connId]);
+  const planned = plan?.key === rebuildKey ? plan : null;
+
+  const altered = useMemo(() => {
     if (!draft || locked) return [];
     const cols = draft.columns.filter((c) => !c.dropped);
     // Every statement is schema-qualified when we know the schema: the picker
@@ -413,16 +466,19 @@ export default function LiveTableEditor() {
       }, dialect, { multi: !!schema })];
     }
     if (!originalTable) return [];
-    const before = {
-      schema: originalTable.schema,
-      name: originalTable.name,
-      columns: originalTable.columns.map((c) => ({ ...c, type: colType(c), nullable: c.nullable !== false })),
-    };
-    return diffTableToDDL(before, { name: draft.name, columns: cols }, dialect);
+    return diffTableToDDL(asBefore(originalTable), { name: draft.name, columns: cols }, dialect);
   }, [draft, originalTable, dialect, isNewDraft, locked, defaultSchema]);
 
-  const statements = useMemo(() => splitStatements(ddl.join('\n')), [ddl]);
-  const destructive = useMemo(() => statements.filter(isDestructive), [statements]);
+  const ddl = useMemo(() => {
+    if (!rebuild) return altered;
+    if (rebuild.mixed) return ['-- On SQLite a default or primary key change rebuilds the table by itself. Apply the other changes first, or undo them.'];
+    if (planned?.statements) return planned.statements.map((s) => `${s};`);
+    return [planned?.error ? `-- ${planned.error}` : '-- Reading the table…'];
+  }, [rebuild, altered, planned]);
+  // The rebuild runs as one request, never split: a trigger holds semicolons of its own.
+  const statements = useMemo(() => (rebuild ? planned?.statements || [] : splitStatements(ddl.join('\n'))), [rebuild, planned, ddl]);
+  // Its DROP TABLE comes after every row is copied, so it is not listed as destructive.
+  const destructive = useMemo(() => (rebuild ? [] : statements.filter(isDestructive)), [rebuild, statements]);
 
   const copyDdl = () => {
     navigator.clipboard?.writeText(ddl.join('\n')).then(
@@ -438,7 +494,29 @@ export default function LiveTableEditor() {
     const warn = destructive.length
       ? `\n\nDESTRUCTIVE — this permanently removes data:\n${destructive.join('\n')}`
       : '';
-    if (!window.confirm(`Apply ${statements.length} statement${statements.length !== 1 ? 's' : ''} to ${target} in ${where}?${warn}`)) return;
+    // Which other tables' foreign keys point at a column that goes, or at a key that moves.
+    const warnings = [];
+    const before = isNewDraft ? null : asBefore(originalTable);
+    const gone = before ? draft.columns.filter((c) => c.dropped).map((c) => c.originalName) : [];
+    const keyMoves = !!before && can.key && !!keyDefaultChanges(before, { columns: draft.columns.filter((c) => !c.dropped) }).primaryKey;
+    if (gone.length || keyMoves) {
+      let r = null;
+      try {
+        r = await api.objectDependencies(connId, { database: db || undefined, schema: originalTable.schema, name: originalTable.name });
+      } catch { /* said below as not checked */ }
+      // A key that names no column points at the primary key (SQLite allows that).
+      const pk = originalTable.columns.find((c) => c.isPk)?.name;
+      const found = (list) => list.map((k) => `${k.table} (${k.columns.join(', ')})`).join(', ');
+      const dropped = found((r?.referencedBy || []).filter((k) => k.refColumns.some((c) => gone.includes(c ?? pk))));
+      const moved = keyMoves ? found(r?.referencedBy || []) : '';
+      if (!r?.success || r.unchecked) warnings.push('What depends on this could not be checked.');
+      if (dropped) warnings.push(`Foreign keys point at a column being dropped: ${dropped}`);
+      if (moved) warnings.push(`Foreign keys point at this table: ${moved}`);
+    }
+    const pointing = warnings.map((w) => `\n\n${w}`).join('');
+    if (rebuild) {
+      if (!window.confirm(`Rebuild ${target} in ${where}? Every row is copied into a new table, which takes the old one's place. It happens all at once: if anything fails, nothing changes.${pointing}`)) return;
+    } else if (!window.confirm(`Apply ${statements.length} statement${statements.length !== 1 ? 's' : ''} to ${target} in ${where}?${warn + pointing}`)) return;
     // Second, deliberate gate when the target is marked production.
     if (!await confirmProduction(conn, `apply ${statements.length} DDL statement${statements.length !== 1 ? 's' : ''} to ${target}`)) return;
 
@@ -447,18 +525,26 @@ export default function LiveTableEditor() {
     const tableId = selectedId;
     setApplyState({ key, busy: true, results: [], notRun: 0 });
     const results = [];
-    for (const sql of statements) {
+    const send = async (sql, request) => {
       let r;
       try {
-        r = await api.executeQuery(connId, sql, { allowWrite: true, ...(db ? { database: db } : {}) });
+        r = await request();
       } catch (err) {
         r = { success: false, error: err.message };
       }
       results.push({ sql, ok: !!r.success, error: r.error || null, code: r.code || r.diagnostics?.code || null });
-      if (!r.success) break; // stop on the first failure
+      return r.success;
+    };
+    if (rebuild) {
+      await send(statements.find((s) => s.startsWith('CREATE')), () => api.sqliteRebuild({ connectionId: connId, ...rebuild.change, apply: true, expected: statements }));
+    } else {
+      for (const sql of statements) {
+        const ok = await send(sql, () => api.executeQuery(connId, sql, { allowWrite: true, ...(db ? { database: db } : {}) }));
+        if (!ok) break; // stop on the first failure
+      }
     }
     if (applySeq.current !== epoch) return;
-    setApplyState({ key, busy: false, results, notRun: statements.length - results.length });
+    setApplyState({ key, busy: false, results, notRun: rebuild ? 0 : statements.length - results.length });
 
     // Anything that landed is already the truth on disk — re-introspect even on a
     // partial failure, or the grid keeps describing a schema that no longer exists
@@ -877,16 +963,13 @@ export default function LiveTableEditor() {
                               />
                             </td>
                             <td>
-                              {/* ponytail: DEFAULT/PK edits on an EXISTING column are display-only —
-                                  diffTableToDDL does not emit ALTER … SET DEFAULT / PK changes, and
-                                  faking them here would be a second dialect of the same generator.
-                                  Add them to ddlGenerate.js (with the mssql constraint dance) if needed. */}
                               <input
                                 className={`${styles.cell} ${styles.mono}`}
                                 value={c.default || ''}
-                                readOnly={locked || existing}
+                                readOnly={locked || (existing && !can.default)}
                                 disabled={c.dropped}
-                                title={existing ? 'Change a DEFAULT with a dedicated migration' : 'DEFAULT for the new column'}
+                                aria-label={`DEFAULT of ${c.name}`}
+                                title={!existing ? 'DEFAULT for the new column' : can.default ? 'DEFAULT, written as SQL. Empty removes it.' : 'Change a DEFAULT with a dedicated migration'}
                                 onChange={(e) => setCol(i, 'default', e.target.value)}
                               />
                             </td>
@@ -895,9 +978,10 @@ export default function LiveTableEditor() {
                                 type="checkbox"
                                 className={styles.check}
                                 checked={!!c.isPk}
-                                disabled={locked || c.dropped || existing}
-                                title={existing ? 'Primary key — change it with a dedicated migration' : 'Primary key'}
-                                onChange={(e) => setCol(i, 'isPk', e.target.checked)}
+                                disabled={locked || c.dropped || (existing && !can.key)}
+                                aria-label={`Primary key ${c.name}`}
+                                title={existing && !can.key ? 'Primary key — change it with a dedicated migration' : 'Primary key'}
+                                onChange={(e) => tickKey(i, e.target.checked)}
                               />
                             </td>
                             <td className={styles.tdFk}>
@@ -957,6 +1041,12 @@ export default function LiveTableEditor() {
                   {destructive.length > 0 && (
                     <div className={styles.dangerNote}>
                       <TriangleAlert size={12} /> {destructive.length} destructive statement{destructive.length !== 1 ? 's' : ''} — data is removed permanently.
+                    </div>
+                  )}
+
+                  {rebuild && !rebuild.mixed && (
+                    <div className={styles.notice}>
+                      <TriangleAlert size={12} /> SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.
                     </div>
                   )}
 

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, AlertTriangle, Eraser, CopyPlus, PenLine, Trash2 } from 'lucide-react';
 import { api } from '../utils/api';
 import { backdrop } from '../utils/backdrop';
 import { confirmProduction } from '../utils/environment';
+import DropImpact from './DropImpact';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
 
@@ -38,6 +39,19 @@ export default function TableOpsModal({ request, connection, database, onClose, 
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [impact, setImpact] = useState(undefined);   // undefined: still being read
+
+  // What points at the table, before its name is typed back. Only for the two that destroy rows.
+  const connectionId = connection?.id;
+  useEffect(() => {
+    if (!meta?.destructive || !connectionId) return undefined;
+    let live = true;
+    Promise.resolve()
+      .then(() => api.objectDependencies(connectionId, { database, schema, name: table }))
+      .catch(() => null)
+      .then((r) => { if (live) setImpact(r ?? null); });
+    return () => { live = false; };
+  }, [meta, connectionId, database, schema, table]);
 
   if (!request || !meta) return null;
   const needsName = op === 'duplicate' || op === 'rename';
@@ -116,6 +130,8 @@ export default function TableOpsModal({ request, connection, database, onClose, 
               Restart identity / auto-increment counters
             </label>
           )}
+
+          {meta.destructive && !result?.success && <DropImpact impact={impact} />}
 
           {meta.destructive && (
             <div className={base.confirmRow}>

@@ -377,7 +377,7 @@ export default function SqlEditor() {
      ponytail: writes on every edit — debounce only if huge scripts make
      typing janky (a timer here would drop the last keystrokes on unmount). */
   const sqlBlob = useMemo(
-    () => JSON.stringify(tabs.map((t) => (t.scriptId ? { sql: t.sql, scriptId: t.scriptId, name: t.name } : t.sql))),
+    () => JSON.stringify(tabs.map((t) => (t.scriptId || t.name ? { sql: t.sql, scriptId: t.scriptId, name: t.name } : t.sql))),
     [tabs],
   );
   useEffect(() => {
@@ -1470,6 +1470,32 @@ Run against "${activeConnection.name}" anyway?`,
     viewRef.current?.focus();
   };
 
+  // Files in the git folder, read each time the menu opens: a pull can add some
+  // while the app is running.
+  const [gitFiles, setGitFiles] = useState([]);
+  useEffect(() => {
+    if (!scriptsOpen) return undefined;
+    let live = true;
+    (async () => {
+      try {
+        const r = await api.gitFiles();
+        if (live) setGitFiles(r.files || []);
+      } catch { if (live) setGitFiles([]); }
+    })();
+    return () => { live = false; };
+  }, [scriptsOpen]);
+
+  const openGitScript = async (name) => {
+    setScriptsOpen(false);
+    try {
+      const r = await api.gitFile(name);
+      if (!r.success) { toast(r.error || 'Could not read that file', 'error'); return; }
+      // Named after the file, so Git history and Commit mean that file.
+      openSql(r.content, { scriptId: null, name });
+      viewRef.current?.focus();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
   const removeScript = async (e, s) => {
     e.stopPropagation();
     const r = await api.deleteScript(s.id);
@@ -2056,6 +2082,16 @@ ${memoryNote}`)) return;
                         </button>
                       </div>
                     ))
+                  )}
+                  {gitFiles.length > 0 && (
+                    <>
+                      <div className={styles.scriptEmpty}>In the git folder</div>
+                      {gitFiles.map((name) => (
+                        <button type="button" key={name} className={styles.scriptSave} onClick={() => openGitScript(name)}>
+                          <GitCommitVertical size={13} /> <span className={styles.scriptName}>{name}</span>
+                        </button>
+                      ))}
+                    </>
                   )}
                 </div>
               )}

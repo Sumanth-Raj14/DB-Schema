@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { blockingSql, analyseLocks, summarise } from '../lockChain.js';
 import { reportsFor, reportSql, explainFailure } from '../perfReports.js';
-import { dependencySql, buildGraph, impactOf, requiresOf, describeImpact } from '../dependencies.js';
+import { dependencySql, buildGraph, impactOf, requiresOf, describeImpact, textMentions } from '../dependencies.js';
+import { incomingReferences } from '../../src/utils/references.js';
 import { getDb } from '../db.js';
 import { pgObjectQueries, mapPgObjects } from '../introspectPg.js';
-import { ENGINES, executeQuery, mssqlErrorLog, readServerInfo, resolveKind } from '../drivers.js';
+import { ENGINES, executeQuery, introspectSchema, mssqlErrorLog, readServerInfo, resolveKind } from '../drivers.js';
 import { viewsOf } from '../serverInfo.js';
 import { quoteIdent } from './data.js';
 import { decryptConnSecrets } from '../crypto.js';
@@ -208,25 +209,24 @@ router.post('/dependencies', async (req, res) => {
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     const kind = resolveKind(conn.type);
     const q = dependencySql(kind);
-    if (!q) return unsupported(res, `${conn.type} has no dependency catalogue.`);
+    // With no object named there is only the catalogue to list.
+    if (!q && !name) return unsupported(res, `${conn.type} has no dependency catalogue.`);
 
     const target = database ? { ...conn, database } : conn;
-    const result = await executeQuery(target, q.sql, { readOnly: true, params: q.params });
-    if (!result.success) {
+    let edges = [];
+    let partial = !q;
+    if (q) {
+      const result = await executeQuery(target, q.sql, { readOnly: true, params: q.params });
+      if (result.success) edges = result.rows || [];
       // MySQL's VIEW_TABLE_USAGE is 8.0.13+. On an older server the answer is
       // partial rather than absent, and saying so beats an empty graph that
       // looks like "nothing depends on anything".
-      if (q.optional) {
-        return res.json({
-          success: true, kind, edges: [], partial: true,
-          note: 'This server has no view-dependency catalogue, so only foreign keys are known.',
-        });
-      }
-      return sendFailure(res, target, result);
+      else if (q.optional) partial = true;
+      else return sendFailure(res, target, result);
     }
 
-    const edges = result.rows || [];
-    const payload = { success: true, kind, edges, partial: !!q.optional && !edges.length };
+    const payload = { success: true, kind, edges, partial };
+    if (partial) payload.note = 'This server has no view-dependency catalogue.';
     // When one object is named, answer the actual question as well.
     if (name) {
       const graph = buildGraph(edges);
@@ -234,6 +234,20 @@ router.post('/dependencies', async (req, res) => {
       payload.impact = impact;
       payload.requires = requiresOf(graph, schema, name);
       payload.summary = describeImpact(impact);
+
+      // Foreign keys are in no catalogue above, and are read from the schema.
+      // Direct ones only: dropping a table does not break what points at its referrers.
+      // ponytail: reads the whole schema per question; ask for one table's keys if that is slow.
+      const model = await introspectSchema(target, { rowCounts: false });
+      if (model.success) {
+        const at = schema || model.defaultSchema;
+        const same = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
+        payload.referencedBy = incomingReferences(model, name, at)
+          .filter((r) => !(same(r.table, name) && same(r.schema, at)));
+        if (partial) payload.mentionedBy = textMentions(model, name);
+      } else {
+        payload.unchecked = true;
+      }
     }
     res.json(payload);
   } catch (err) {

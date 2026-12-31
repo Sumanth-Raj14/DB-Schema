@@ -99,6 +99,35 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
 
   const byPid = new Map((chain?.sessions || []).map((s) => [s.pid, s]));
 
+  // Everyone waiting behind `pids`, however far back, in tree order. Each session
+  // is listed once, which also stops a cycle in the graph.
+  const waiters = (pids) => {
+    const seen = new Set(pids);
+    const rows = [];
+    const walk = (pid, depth) => {
+      for (const child of byPid.get(pid)?.blocking || []) {
+        if (seen.has(child)) continue;
+        seen.add(child);
+        const w = byPid.get(child);
+        rows.push(
+          <div key={child} className={styles.waiter} style={{ paddingLeft: depth * 18 }}>
+            <ChevronRight size={11} />
+            <span className={styles.pidSmall}>{child}</span>
+            <span className={styles.waiterWait}>
+              {w?.waitEventType ? `${w.waitEventType}${w.waitEvent ? `: ${w.waitEvent}` : ''}` : 'waiting'}
+              {w?.stateSeconds ? ` · ${w.stateSeconds}s` : ''}
+              {(depth > 0 || pids.length > 1) && <span> · behind {w?.blockedBy?.join(', ')}</span>}
+            </span>
+            <span className={styles.waiterQuery}>{(w?.query || '').slice(0, 90)}</span>
+          </div>,
+        );
+        walk(child, depth + 1);
+      }
+    };
+    pids.forEach((pid) => walk(pid, 0));
+    return rows.length > 0 && <div className={styles.waiters}>{rows}</div>;
+  };
+
   return (
     <div className={styles.backdrop} onClick={onClose}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database health">
@@ -149,6 +178,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
                       {chain.deadlocks.map((cyc, i) => (
                         <div key={i} className={styles.cycle}>{cyc.join(' → ')} → {cyc[0]}</div>
                       ))}
+                      {waiters(chain.deadlocks.flat())}
                     </div>
                   </div>
                 )}
@@ -178,22 +208,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
                       {root.stateSeconds ? ` · ${root.stateSeconds}s in this state` : ''}
                     </div>
                     {root.query && <pre className={styles.query}>{root.query}</pre>}
-                    <div className={styles.waiters}>
-                      {(root.blocking || []).map((pid) => {
-                        const w = byPid.get(pid);
-                        return (
-                          <div key={pid} className={styles.waiter}>
-                            <ChevronRight size={11} />
-                            <span className={styles.pidSmall}>{pid}</span>
-                            <span className={styles.waiterWait}>
-                              {w?.waitEventType ? `${w.waitEventType}${w.waitEvent ? `: ${w.waitEvent}` : ''}` : 'waiting'}
-                              {w?.stateSeconds ? ` · ${w.stateSeconds}s` : ''}
-                            </span>
-                            <span className={styles.waiterQuery}>{(w?.query || '').slice(0, 90)}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {waiters([root.pid])}
                   </div>
                 ))}
 

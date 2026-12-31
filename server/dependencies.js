@@ -263,3 +263,15 @@ export function describeImpact(impact) {
   const tail = indirect ? `, and ${indirect} further object${indirect === 1 ? '' : 's'} beyond those` : '';
   return `${direct.length} object${direct.length === 1 ? '' : 's'} depend${direct.length === 1 ? 's' : ''} on this directly (${names}${more})${tail}.`;
 }
+
+/**
+ * Views and triggers whose text names the object. The only clue on an engine
+ * that keeps no dependency catalogue (SQLite, DuckDB): a text match, so the
+ * caller has to say it may be incomplete.
+ */
+export function textMentions(model, name) {
+  const word = new RegExp(`(?<![\\p{L}\\p{N}_$])${String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_$])`, 'iu');
+  return [...(model?.tables || []).filter((t) => t.definition), ...(model?.routines || [])]
+    .filter((o) => String(o.name).toLowerCase() !== String(name).toLowerCase() && word.test(o.definition || ''))
+    .map((o) => o.name);
+}

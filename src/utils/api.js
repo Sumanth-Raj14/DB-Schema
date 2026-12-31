@@ -330,6 +330,8 @@ export const api = {
   }),
   gitStatus: () => request('/vcs/git/status'),
   gitInit: () => request('/vcs/git/init', { method: 'POST' }),
+  gitFiles: () => request('/vcs/git/files'),
+  gitFile: (name) => request(`/vcs/git/file?name=${encodeURIComponent(name)}`, { allowFailure: true }),
   gitLog: (limit = 30) => request(`/vcs/git/log?limit=${limit}`),
   gitCommit: (body) => request('/vcs/git/commit', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -369,6 +371,8 @@ export const api = {
   // Truncate / duplicate / rename / drop one table. Destructive ops require
   // `confirm` to equal the table name — enforced server-side too.
   tableOp: (body) => request('/schema/table-op', { method: 'POST', body: JSON.stringify(body), allowFailure: true }),
+  // A SQLite default or primary key change: the SQL to review, or (apply) running it.
+  sqliteRebuild: (body) => request('/schema/sqlite-rebuild', { method: 'POST', body: JSON.stringify(body), allowFailure: true }),
 
   // Copy a whole set of tables to another connection, creating the targets.
   // preview:true writes nothing and returns the plan.

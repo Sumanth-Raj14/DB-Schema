@@ -5,7 +5,7 @@ import { places } from '../utils/schemaCache';
 import { schemaToSQL } from '../utils/ddlGenerate';
 import { printDocument } from '../utils/printDocument';
 import { layoutSchema, edgePath, rowOffset, nodeId, visibleNodeIds, visibleColumns, HEADER_H, ROW_H, MAX_VISIBLE_ROWS } from '../utils/erdLayout';
-import { layoutMultiSchema } from '../utils/multiSchemaLayout';
+import { layoutMultiSchema, crossingCount, schemaCouplings } from '../utils/multiSchemaLayout';
 import { alignNodes, distributeNodes, gridArrange, alignmentGuides, createLayoutHistory } from '../utils/erdArrange';
 import { NOTATIONS, endpointMarker, dashesNonIdentifying, notationHint } from '../utils/erdNotation';
 import { api } from '../utils/api';
@@ -40,6 +40,8 @@ const DROP_HINT_STYLE = {
 
 // Manual node positions persist per (engine, database, schema) so a user's
 // hand-arranged layout survives reloads and reconnections.
+/** The schema picker's "All schemas" entry. */
+const ALL_SCHEMAS = '*';
 const posKey = (model, schema) => `erd_pos:${model.engine}:${model.database}:${schema}`;
 function loadPositions(key) {
   try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
@@ -167,9 +169,9 @@ function buildErdSvg(tables, positions, edgeGeom, pal, { colors = {}, notes = []
 
   const edgeSvg = edgeGeom.map((g) => {
     // Virtual (logical) FKs export muted + dashed, mirroring the on-screen style.
-    const stroke = g.e.virtual ? pal.dim : pal.blue;
+    const stroke = g.e.crossing ? pal.orange : g.e.virtual ? pal.dim : pal.blue;
     const dash = dashOf(g.e, notation);
-    return `<g fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` +
+    return `<g fill="none" stroke="${stroke}" stroke-width="${g.e.crossing ? 2.1 : 1.5}" stroke-linecap="round" stroke-linejoin="round">` +
       `<path d="${g.mid}"${dash ? ` stroke-dasharray="${dash}"` : ''}/><path d="${g.stubs}"/>${markersSvg(g, notation, stroke, pal.bg)}</g>`;
   }).join('\n');
 
@@ -287,29 +289,34 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // saying "No tables or views in public", which is true and useless.
   // Coming back to the tab, it opens where it was left.
   const placeKey = `${connectionId}:${model.database}:erd`;
-  const [kept] = useState(() => { const k = places.get(placeKey); return schemaNames.includes(k?.schemaName) ? k : null; });
+  const [kept] = useState(() => { const k = places.get(placeKey); return k?.schemaName === ALL_SCHEMAS || schemaNames.includes(k?.schemaName) ? k : null; });
   const [schemaName, setSchemaName] = useState(initialSchema || kept?.schemaName || firstSchema(model) || 'main');
   const [showTypes, setShowTypes] = useState(true);
   const [search, setSearch] = useState('');
   // What each card shows: every column, only keys, or the table name alone.
   // Entity-level is how you read a 200-table schema without drowning.
   const [displayMode, setDisplayMode] = useState('all'); // all | keys | entity
-  const [selected, setSelected] = useState(() => new Set()); // table names
+  const [selected, setSelected] = useState(() => new Set()); // node ids: two schemas may share a table name
   const [hovered, setHovered] = useState(null);
   // Only once the pointer rests: dimming the rest at every card it crosses made
   // the whole diagram flicker.
   const hoverTimer = useRef(0);
-  const hover = (name) => { clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(setHovered, 150, name); };
+  const hover = (id) => { clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(setHovered, 150, id); };
   const [lasso, setLasso] = useState(null); // { x0,y0,x1,y1 } in viewport-screen coords
   const [editing, setEditing] = useState(null); // table being edited (DDL preview)
   const [creating, setCreating] = useState(false); // "New table" (CREATE TABLE) modal
   const [relDrag, setRelDrag] = useState(null);  // { fromTable, fromColumn, from:{x,y}, mx, my } while drag-linking a new virtual FK
   const [exportOpen, setExportOpen] = useState(false); // Export Image dropdown
 
-  const ns = model.schemas.find((s) => s.name === schemaName) || model.schemas[0];
+  // "All schemas" is every namespace at once; the layout then boxes each schema apart.
+  const everySchema = schemaName === ALL_SCHEMAS;
+  const manySchemas = model.schemas.filter((s) => s.tables.length + s.views.length > 0).length > 1;
+  const ns = useMemo(() => (everySchema
+    ? { tables: model.schemas.flatMap((s) => s.tables), views: model.schemas.flatMap((s) => s.views), pending: model.schemas.some((s) => s.pending) }
+    : model.schemas.find((s) => s.name === schemaName) || model.schemas[0]), [model, schemaName, everySchema]);
   const tables = useMemo(() => (ns ? [...ns.tables, ...ns.views] : []), [ns]);
   const pending = !!ns?.pending; // a big database: only its names so far
-  useEffect(() => { if (pending) onNeedSchema?.([schemaName]); }, [pending, schemaName, onNeedSchema]);
+  useEffect(() => { if (pending) onNeedSchema?.(everySchema ? model.schemas.filter((s) => s.pending).map((s) => s.name) : [schemaName]); }, [pending, schemaName, onNeedSchema, everySchema, model.schemas]);
 
   /* ---- diagram meta: sticky notes, table colors, named views (persisted) ---- */
   const metaStoreKey = metaKey(model, schemaName);
@@ -410,12 +417,13 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // the same gate real edges pass through.
   const virtualEdges = useMemo(() => {
     if (!vfks.length) return [];
-    const byName = new Map();
-    shownTables.forEach((t) => { if (!byName.has(t.name)) byName.set(t.name, t); });
+    const named = (name) => shownTables.filter((t) => t.name === name);
     const out = [];
     for (const v of vfks) {
-      const from = byName.get(v.from_table);
-      const to = byName.get(v.to_table);
+      // A stored link names tables only: with several schemas on show, a pair in one schema wins.
+      const froms = named(v.from_table), tos = named(v.to_table);
+      const from = froms.find((f) => tos.some((t) => t.schema === f.schema)) || froms[0];
+      const to = tos.find((t) => t.schema === from?.schema) || tos[0];
       if (!from || !to) continue; // endpoint not in this schema view
       const col = from.columns.find((c) => c.name === v.from_column);
       out.push({
@@ -438,7 +446,10 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   }, [vfks, shownTables]);
 
   // Merge real + virtual into ONE edge set that feeds layout, geometry and render.
-  const edges = useMemo(() => [...realEdges, ...virtualEdges], [realEdges, virtualEdges]);
+  const edges = useMemo(
+    () => [...realEdges, ...virtualEdges].map((e) => (e.fromSchema === e.toSchema ? e : { ...e, crossing: true })),
+    [realEdges, virtualEdges],
+  );
 
   // The mode feeds the layout too: a keys-only card is shorter, so the whole
   // diagram re-packs tighter rather than keeping holes where columns used to be.
@@ -522,8 +533,8 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
      the last 10% every other diagramming tool has. Each one snapshots first so
      it can be undone in a single step. */
   const selectedIds = useMemo(
-    () => [...selected].map((nm) => nodeId(schemaName, nm)).filter((id) => positionsEff[id]),
-    [selected, schemaName, positionsEff],
+    () => [...selected].filter((id) => positionsEff[id]),
+    [selected, positionsEff],
   );
 
   const applyPatch = useCallback((patch) => {
@@ -657,7 +668,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     // its centering with the generic densest-cluster frame.
     const fr = focusReqRef.current;
     if (fr?.name && fr.nonce !== focusNonceRef.current &&
-        (fr.schema || schemaName) === schemaName) return;
+        (everySchema || (fr.schema || schemaName) === schemaName)) return;
     // Small schemas (or any schema whose fit-all is already readable): frame the
     // whole diagram at column-detail zoom — a 6-table DB should open like
     // DataGrip, full cards visible, not a 30% partial "map" frame. Only large
@@ -680,7 +691,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     const z = clamp(DEFAULT_ZOOM, MIN_ZOOM, 1);
     setZoom(z);
     setPan({ x: vp.clientWidth / 2 - c.x * z, y: vp.clientHeight / 2 - c.y * z });
-  }, [schemaName]);
+  }, [schemaName, everySchema]);
 
   // Frame the schema on first render (and whenever the schema changes) at the
   // readable default — the standard "here's the interesting part" intro.
@@ -708,14 +719,15 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     // Already handled this focus (nonce) — don't re-center on unrelated
     // positionsEff churn (e.g. dragging another node, auto-arrange, resize).
     if (focusRequest.nonce === focusNonceRef.current) return;
-    if (focusRequest.schema && focusRequest.schema !== schemaName && schemaNames.includes(focusRequest.schema)) {
+    if (focusRequest.schema && !everySchema && focusRequest.schema !== schemaName && schemaNames.includes(focusRequest.schema)) {
       setSchemaName(focusRequest.schema);
       return; // layout rebuilds; this effect re-runs (nonce still unhandled) once positions exist
     }
-    const p = positionsEff[nodeId(focusRequest.schema || schemaName, focusRequest.name)];
+    const wantedId = nodeId(focusRequest.schema || schemaName, focusRequest.name);
+    const p = positionsEff[wantedId];
     if (!p || !vpSize.w) return; // positions not ready yet — retry when positionsEff updates
     focusNonceRef.current = focusRequest.nonce; // mark handled: center exactly once
-    setSelected(new Set([focusRequest.name]));
+    setSelected(new Set([wantedId]));
     glide(260);
     setPan({ x: vpSize.w / 2 - (p.x + p.w / 2) * zoomRef.current, y: vpSize.h / 2 - (p.y + p.h / 2) * zoomRef.current });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zoom read via ref; centering gated by nonce, not pan/zoom
@@ -794,7 +806,12 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       // the gesture said "show me this", and the ERD can only show one schema.
       const owner = model.schemas.find((s) => [...s.tables, ...s.views]
         .some((t) => names.some((n) => String(n).toLowerCase() === t.name.toLowerCase())));
-      if (owner) { setSchemaName(owner.name); setSelected(new Set(names)); }
+      if (owner) {
+        setSchemaName(owner.name);
+        setSelected(new Set([...owner.tables, ...owner.views]
+          .filter((t) => names.some((n) => String(n).toLowerCase() === t.name.toLowerCase()))
+          .map((t) => nodeId(t.schema, t.name))));
+      }
       else toast && toast(`${names[0]} is not in this database`, 'error');
       return;
     }
@@ -827,10 +844,11 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       const p = positionsEff[nodeId(wanted[0].schema, wanted[0].name)];
       if (p) jumpTo(p.x + p.w / 2, p.y + p.h / 2);
     }
-    setSelected(new Set(wanted.map((t) => t.name)));
+    setSelected(new Set(wanted.map((t) => nodeId(t.schema, t.name))));
   }, [tables, shownTables, positionsEff, model, pan, zoom, jumpTo, mutateMeta, updateNodeOverrides, toast]);
 
   const onWheel = useCallback((e) => {
+    if (e.target.closest?.('[data-own-scroll]')) return; // a panel over the canvas scrolls itself
     if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 50 && e.shiftKey === false) {
       // plain scroll → pan vertically/horizontally
       glide(0);
@@ -891,21 +909,21 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
 
   // Begin dragging a node. Shift-click toggles multi-selection; otherwise the
   // clicked node (and any co-selected nodes) drag together.
-  const startNodeDrag = (e, name, id) => {
+  const startNodeDrag = (e, id) => {
     e.stopPropagation();
     if (e.shiftKey) {
-      setSelected((prev) => { const n = new Set(prev); n.has(name) ? n.delete(name) : n.add(name); return n; });
+      setSelected((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
       return;
     }
-    if (locked) { setSelected(new Set([name])); return; }
+    if (locked) { setSelected(new Set([id])); return; }
     let sel = selected;
-    if (!selected.has(name)) { sel = new Set([name]); setSelected(sel); }
+    if (!selected.has(id)) { sel = new Set([id]); setSelected(sel); }
     const items = [...sel]
-      .map((nm) => { const tid = nodeId(schemaName, nm); const pp = posRef.current[tid]; return pp ? { id: tid, ox: pp.x, oy: pp.y } : null; })
+      .map((tid) => { const pp = posRef.current[tid]; return pp ? { id: tid, ox: pp.x, oy: pp.y } : null; })
       .filter(Boolean);
     if (!items.some((it) => it.id === id)) { const pp = posRef.current[id]; if (pp) items.push({ id, ox: pp.x, oy: pp.y }); }
     historyRef.current.push(overridesEffRef.current);
-    dragRef.current = { items, name, sx: e.clientX, sy: e.clientY, moved: false };
+    dragRef.current = { items, id, sx: e.clientX, sy: e.clientY, moved: false };
   };
 
   // Begin drag-linking a new virtual FK from a column row toward another column.
@@ -1007,7 +1025,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       setGuides([]);
       // A click is not a layout change, so it must not leave an undo entry
       // behind — otherwise the first Ctrl+Z after clicking around does nothing.
-      if (!d.moved) { historyRef.current.undo(overridesEffRef.current); syncHist(); setSelected(new Set([d.name])); }
+      if (!d.moved) { historyRef.current.undo(overridesEffRef.current); syncHist(); setSelected(new Set([d.id])); }
       else syncHist();
       dragRef.current = null;
       setDrops((n) => n + 1);
@@ -1022,7 +1040,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       const picked = new Set();
       for (const t of shownTables) {
         const p = positionsEff[nodeId(t.schema, t.name)];
-        if (p && p.x < wx1 && p.x + p.w > wx0 && p.y < wy1 && p.y + p.h > wy0) picked.add(t.name);
+        if (p && p.x < wx1 && p.x + p.w > wx0 && p.y < wy1 && p.y + p.h > wy0) picked.add(nodeId(t.schema, t.name));
       }
       if (picked.size) setSelected(picked);
       setLasso(null);
@@ -1056,26 +1074,30 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     const view = { x: -pan.x / zoom, y: -pan.y / zoom, w: vpSize.w / zoom, h: vpSize.h / zoom };
     return visibleNodeIds(positionsEff, view);
   }, [positionsEff, pan, zoom, vpSize]);
-  const isVisible = (id, name) => !visibleIds || visibleIds.has(id) || selected.has(name);
+  const isVisible = (id) => !visibleIds || visibleIds.has(id) || selected.has(id);
 
   // Highlight: edges touching a hovered or selected node drive edge emphasis;
   // the hovered node + its FK-neighbors stay lit while the rest dim.
-  const highlightNames = useMemo(() => {
+  const highlightIds = useMemo(() => {
     const s = new Set(selected);
     if (hovered) s.add(hovered);
     return s;
   }, [selected, hovered]);
   const activeEdges = useMemo(() => {
-    if (highlightNames.size === 0) return null;
+    if (highlightIds.size === 0) return null;
     const set = new Set();
-    edges.forEach((e) => { if (highlightNames.has(e.fromTable) || highlightNames.has(e.toTable)) set.add(e.id); });
+    edges.forEach((e) => { if (highlightIds.has(nodeId(e.fromSchema, e.fromTable)) || highlightIds.has(nodeId(e.toSchema, e.toTable))) set.add(e.id); });
     return set;
-  }, [highlightNames, edges]);
+  }, [highlightIds, edges]);
   // On hover, keep the hovered table and everything it's related to lit; dim the rest.
-  const neighborNames = useMemo(() => {
+  const neighborIds = useMemo(() => {
     if (!hovered) return null;
     const s = new Set([hovered]);
-    edges.forEach((e) => { if (e.fromTable === hovered) s.add(e.toTable); if (e.toTable === hovered) s.add(e.fromTable); });
+    edges.forEach((e) => {
+      const a = nodeId(e.fromSchema, e.fromTable), b = nodeId(e.toSchema, e.toTable);
+      if (a === hovered) s.add(b);
+      if (b === hovered) s.add(a);
+    });
     return s.size > 1 ? s : null; // related to nothing: nothing to pick out
   }, [hovered, edges]);
 
@@ -1141,7 +1163,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const calm = !showDetail && edgeGeom.length > MANY_EDGES;
 
   // ── ERD image export ──────────────────────────────────────────────────────
-  const fileBase = `${model.database || 'schema'}_${schemaName}`.replace(/[^\w.-]+/g, '_');
+  const fileBase = `${model.database || 'schema'}_${everySchema ? 'all' : schemaName}`.replace(/[^\w.-]+/g, '_');
 
   // Built from node positions + edge geometry, not from what is on screen, so the
   // whole diagram exports whatever the current pan and zoom.
@@ -1167,7 +1189,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       const list = (tables || []).filter((t) => t && t.kind !== 'view');
       if (!list.length) { toast && toast('Nothing to generate DDL for', 'error'); return; }
       const sql = schemaToSQL(
-        { schemas: [{ name: schemaName, tables: list, views: [] }] },
+        { schemas: [...new Set(list.map((t) => t.schema))].map((name) => ({ name, tables: list.filter((t) => t.schema === name), views: [] })) },
         model?.engine || 'postgresql',
       );
       navigator.clipboard?.writeText(sql);
@@ -1176,7 +1198,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       console.error('DDL generation failed', err);
       toast && toast('Could not generate DDL', 'error');
     }
-  }, [schemaName, model, toast]);
+  }, [model, toast]);
 
   /* ---- print / PDF --------------------------------------------------------
      The diagram lives inside a panned, zoomed, virtualised viewport, so the
@@ -1243,7 +1265,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const act = useRef({});
   act.current = {
     hover, startNodeDrag, startRelDrag, edit: setEditing, unlink: deleteRelationship,
-    menu: (e, t) => { if (!selected.has(t.name)) setSelected(new Set([t.name])); setCtxMenu({ x: e.clientX, y: e.clientY, table: t }); },
+    menu: (e, t) => { const id = nodeId(t.schema, t.name); if (!selected.has(id)) setSelected(new Set([id])); setCtxMenu({ x: e.clientX, y: e.clientY, table: t }); },
   };
 
   /* ---- sticky notes ---- */
@@ -1298,7 +1320,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const saveView = useCallback(async () => {
     const name = (await askText({ title: 'Name this view', placeholder: 'e.g. Billing subject area', confirmLabel: 'Save' }) || '').trim();
     if (!name) return;
-    const picked = selected.size ? shownTables.filter((t) => selected.has(t.name)) : shownTables;
+    const picked = selected.size ? shownTables.filter((t) => selected.has(nodeId(t.schema, t.name))) : shownTables;
     const ids = picked.map((t) => nodeId(t.schema, t.name));
     // Capture the exact effective positions so the view reproduces this arrangement.
     const ovr = {};
@@ -1369,6 +1391,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         {schemaNames.length > 1 && (
           <>
             <select className={styles.schemaSelect} value={schemaName} onChange={(e) => setSchemaName(e.target.value)}>
+              {(manySchemas || everySchema) && <option value={ALL_SCHEMAS}>All schemas</option>}
               {schemaNames.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
             <span className={styles.divider} />
@@ -1495,7 +1518,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
                           onChange={(e) => setVForm((f) => ({ ...f, fromTable: e.target.value, fromColumn: '' }))}
                         >
                           <option value="">Table…</option>
-                          {tables.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+                          {[...new Set(tables.map((t) => t.name))].map((n) => <option key={n} value={n}>{n}</option>)}
                         </select>
                         <select
                           className={styles.relSelect}
@@ -1518,7 +1541,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
                           onChange={(e) => setVForm((f) => ({ ...f, toTable: e.target.value, toColumn: '' }))}
                         >
                           <option value="">Table…</option>
-                          {tables.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+                          {[...new Set(tables.map((t) => t.name))].map((n) => <option key={n} value={n}>{n}</option>)}
                         </select>
                         <select
                           className={styles.relSelect}
@@ -1731,14 +1754,14 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             const id = nodeId(t.schema, t.name);
             const p = positionsEff[id];
             if (!p) return null;
-            if (!isVisible(id, t.name)) return null; // viewport culling
+            if (!isVisible(id)) return null; // viewport culling
             const matched = matches(t.name, t);
             return (
               <TableCard key={id} t={t} id={id} x={p.x} y={p.y} w={p.w} h={p.h} act={act}
                 zoom={showDetail ? 1 : zoom} showDetail={showDetail} displayMode={displayMode} showTypes={showTypes}
-                dim={!!(neighborNames && !neighborNames.has(t.name) && !selected.has(t.name)) || !!(search.trim() && !matched)
-                  || (unchanged(id) && !matched && !selected.has(t.name) && hovered !== t.name && !neighborNames?.has(t.name))}
-                isSelected={selected.has(t.name)} matched={matched} query={search.trim().toLowerCase()}
+                dim={!!(neighborIds && !neighborIds.has(id) && !selected.has(id)) || !!(search.trim() && !matched)
+                  || (unchanged(id) && !matched && !selected.has(id) && hovered !== id && !neighborIds?.has(id))}
+                isSelected={selected.has(id)} matched={matched} query={search.trim().toLowerCase()}
                 tint={colorsShown[id]} locked={locked} pending={pending} />
             );
           })}
@@ -1810,9 +1833,9 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
 
         {selected.size > 1 && <div className={styles.selCount}>{selected.size} selected</div>}
 
-        {selected.size === 1 && (() => {
+        {selected.size === 1 && positionsEff[[...selected][0]] && (() => {
           // Floating color-tag swatch row for the single selected table.
-          const selId = nodeId(schemaName, [...selected][0]);
+          const selId = [...selected][0];
           return (
             <div className={styles.colorBar} onPointerDown={(e) => e.stopPropagation()} role="toolbar" aria-label="Table color">
               <button
@@ -1840,7 +1863,8 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         })()}
 
         <Minimap bounds={bounds} positions={positionsEff} pan={pan} zoom={zoom} vpSize={vpSize} onJump={jumpTo} />
-        <Legend dashes={!calm} />
+        <Legend dashes={!calm} crossing={clusters.length ? crossingCount(edges) : null} />
+        {clusters.length > 0 && <Couplings list={schemaCouplings(edges)} />}
       </div>
 
       {/* Right-click menu. The diagram was click-and-drag only, so every
@@ -1862,7 +1886,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             </button>
             {selected.size > 1 && (
               <button role="menuitem" className={styles.ctxItem}
-                onClick={() => { copyDdl(shownTables.filter((t) => selected.has(t.name))); setCtxMenu(null); }}>
+                onClick={() => { copyDdl(shownTables.filter((t) => selected.has(nodeId(t.schema, t.name)))); setCtxMenu(null); }}>
                 <Download size={14} /> Copy DDL for {selected.size} selected
               </button>
             )}
@@ -1872,7 +1896,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             </button>
             <div className={styles.ctxSep} />
             <button role="menuitem" className={styles.ctxItem}
-              onClick={() => { onOpenData && onOpenData(ctxMenu.table.name); setCtxMenu(null); }}
+              onClick={() => { onOpenData && onOpenData(ctxMenu.table.name, null, ctxMenu.table.schema); setCtxMenu(null); }}
               disabled={!onOpenData}>
               <Table2 size={14} /> Browse data
             </button>
@@ -1880,10 +1904,12 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
               onClick={() => {
                 // Select this table and everything it is related to — the fastest
                 // way to isolate one corner of a large schema.
-                const near = new Set([ctxMenu.table.name]);
+                const id = nodeId(ctxMenu.table.schema, ctxMenu.table.name);
+                const near = new Set([id]);
                 for (const e of edges) {
-                  if (e.fromTable === ctxMenu.table.name) near.add(e.toTable);
-                  if (e.toTable === ctxMenu.table.name) near.add(e.fromTable);
+                  const a = nodeId(e.fromSchema, e.fromTable), b = nodeId(e.toSchema, e.toTable);
+                  if (a === id) near.add(b);
+                  if (b === id) near.add(a);
                 }
                 setSelected(near);
                 setCtxMenu(null);
@@ -1936,11 +1962,11 @@ const Edge = React.memo(function Edge({ g, notation, detail, hot, dim, act }) {
   const dash = e.virtual ? styles.edgeDots : dashOf(e, notation) ? styles.edgeDash : undefined;
   const unlink = e.virtual ? (ev) => { ev.stopPropagation(); act.current.unlink(e.vfkId); } : undefined;
   return (
-    <g className={`${styles.edge} ${e.virtual ? styles.edgeVirtual : ''} ${hot ? styles.edgeHot : ''} ${dim ? styles.edgeDim : ''}`}>
+    <g className={`${styles.edge} ${e.virtual ? styles.edgeVirtual : ''} ${e.crossing ? styles.edgeCross : ''} ${hot ? styles.edgeHot : ''} ${dim ? styles.edgeDim : ''}`}>
       <path d={g.d} className={styles.edgeHit}
         onPointerDown={e.virtual ? (ev) => ev.stopPropagation() : undefined} onClick={unlink}>
         <title>{e.virtual ? 'Virtual relationship — click to remove'
-          : `${e.fromTable}.${(e.fromColumns || []).join(', ')} → ${e.toTable}.${(e.toColumns || []).join(', ')}`}</title>
+          : `${e.crossing ? `${e.fromSchema}.` : ''}${e.fromTable}.${(e.fromColumns || []).join(', ')} → ${e.crossing ? `${e.toSchema}.` : ''}${e.toTable}.${(e.toColumns || []).join(', ')}`}</title>
       </path>
       {/* Zoomed out to name tiles, a marker is a smudge: the line alone. */}
       <path d={detail ? g.mid : g.d} className={dash} />
@@ -1966,9 +1992,9 @@ const TableCard = React.memo(function TableCard({ t, id, x, y, w, h, zoom, showD
   const tintStyle = tintVar ? { [isView ? '--accent-purple' : '--accent-blue']: tintVar } : null;
   const nodeProps = {
     className: `${styles.node} ${showDetail ? '' : styles.nodeCompact} ${dim ? styles.nodeDim : ''} ${isSelected ? styles.nodeSelected : ''} ${matched ? styles.nodeMatch : ''} ${locked ? '' : styles.nodeDraggable}`,
-    onMouseEnter: () => act.current.hover(t.name),
+    onMouseEnter: () => act.current.hover(id),
     onMouseLeave: () => act.current.hover(null),
-    onPointerDown: (e) => act.current.startNodeDrag(e, t.name, id),
+    onPointerDown: (e) => act.current.startNodeDrag(e, id),
     onDoubleClick: (e) => { e.stopPropagation(); act.current.edit(t); },
     onContextMenu: (e) => {
       e.preventDefault();
@@ -2172,7 +2198,7 @@ function LegendLine({ className }) {
   );
 }
 
-function Legend({ dashes }) {
+function Legend({ dashes, crossing }) {
   return (
     <div className={styles.legend}>
       <span><KeyRound size={11} className={styles.iconPk} /> PK</span>
@@ -2181,7 +2207,20 @@ function Legend({ dashes }) {
       <span className={styles.legendDot}>• not null</span>
       {dashes && <span className={styles.legendDot}><LegendLine className={styles.edgeDash} /> optional</span>}
       <span className={styles.legendDot}><LegendLine className={styles.edgeDots} /> virtual</span>
+      {crossing != null && <span className={styles.legendDot}><LegendLine className={styles.legendCross} /> {`Links across schemas: ${crossing}`}</span>}
     </div>
+  );
+}
+
+/** Which schema refers to which: a foreign key in one, pointing into another, is a dependency. */
+function Couplings({ list }) {
+  return (
+    <details open className={styles.couplings} data-own-scroll onPointerDown={(e) => e.stopPropagation()}>
+      <summary>Schema dependencies</summary>
+      {list.length ? (
+        <ul>{list.map((c) => <li key={`${c.from} ${c.to}`}>{`${c.from} depends on ${c.to} (${c.count})`}</li>)}</ul>
+      ) : <p>No schema depends on another.</p>}
+    </details>
   );
 }
 

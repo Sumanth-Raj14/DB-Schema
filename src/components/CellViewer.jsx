@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, Copy, Check, Braces, Download, Upload, Lock, Plus, Trash2 } from 'lucide-react';
-import { parseGeometry, geometryToSvg } from '../utils/geometry';
+import { parseGeometry, geometryToSvg, mapFit, mapOnWorld } from '../utils/geometry';
 import { CATALOG_BY_TYPE } from '../utils/engineCatalog.js';
 import {
   editorFor, readOnlyReason, parseArrayLiteral, formatArrayLiteral,
@@ -102,6 +102,8 @@ function detect(value) {
     try {
       const parsed = JSON.parse(trimmed);
       if (parsed && typeof parsed === 'object') {
+        const geom = parseGeometry(parsed);   // GeoJSON kept as text is a shape too
+        if (geom) return { kind: 'geometry', label: `Geometry · ${geom.type}`, geometry: geom };
         return { kind: 'json', label: Array.isArray(parsed) ? 'JSON array' : 'JSON object' };
       }
     } catch {
@@ -301,6 +303,10 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
     () => (effective === 'geometry' ? geometryToSvg(detected.geometry || value, { size: 420, padding: 12 }) : null),
     [effective, detected, value],
   );
+  const [onMap, setOnMap] = useState(false);
+  const geo = shape ? detected.geometry || parseGeometry(value) : null;
+  const fit = geo ? mapFit(value, geo, columnType) : 'no';
+  const map = onMap && fit !== 'no' ? mapOnWorld(geo) : null;
 
   // Text the body renders and the Copy button copies (image copies its source URI).
   const output = useMemo(() => {
@@ -630,14 +636,18 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
               <pre className={styles.pre}>{hexDump(bytes)}</pre>
             </>
           ) : effective === 'geometry' && shape ? (
-            <div className={styles.imgWrap}>
+            <div className={`${styles.imgWrap} ${styles.geoWrap}`}>
               <svg
                 className={styles.geo}
-                viewBox={`0 0 ${shape.width} ${shape.height}`}
+                viewBox={`0 0 ${(map || shape).width} ${(map || shape).height}`}
+                width={map ? '100%' : undefined}
                 role="img"
-                aria-label={`${shape.type} with ${shape.count} points`}
+                aria-label={map ? 'Position on a world map' : `${shape.type} with ${shape.count} points`}
               >
-                {shape.paths.map((pth, i) => (
+                {/* One path, even-odd: an inland sea is a ring inside a ring and must stay water. */}
+                {map && <path d={map.land.map((p) => p.d).join(' ')} fill="var(--text-dim)" fillOpacity="0.28" fillRule="evenodd" />}
+                {map?.ring && <circle cx={map.ring[0]} cy={map.ring[1]} r="9" fill="none" stroke="var(--accent-primary)" strokeWidth="2" />}
+                {(map || shape).paths.map((pth, i) => (
                   <path
                     key={i}
                     d={pth.d}
@@ -647,7 +657,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
                     strokeLinejoin="round"
                   />
                 ))}
-                {shape.points.map(([x, y], i) => (
+                {(map || shape).points.map(([x, y], i) => (
                   <circle key={`p${i}`} cx={x} cy={y} r="3.5" fill="var(--accent-primary)" />
                 ))}
               </svg>
@@ -655,6 +665,17 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
                 {shape.type} · {shape.count} point{shape.count === 1 ? '' : 's'} ·
                 {' '}x {shape.bounds.minX} … {shape.bounds.maxX} · y {shape.bounds.minY} … {shape.bounds.maxY}
               </div>
+              {fit === 'no' ? (
+                <div className={styles.geoMeta}>No map: these coordinates are not longitude and latitude.</div>
+              ) : (
+                <div className={styles.geoMeta}>
+                  <button type="button" className="btn" aria-pressed={onMap} onClick={() => setOnMap((v) => !v)}>
+                    {onMap ? 'Show the shape alone'
+                      : fit === 'yes' ? 'Show on map' : 'Show on map, reading x as longitude and y as latitude'}
+                  </button>
+                  {onMap && <div>Outline map from Natural Earth, drawn on this computer.</div>}
+                </div>
+              )}
             </div>
           ) : (
             <>

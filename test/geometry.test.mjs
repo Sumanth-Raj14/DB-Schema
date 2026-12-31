@@ -3,7 +3,8 @@
 // silently draws a shape somewhere in the Pacific.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGeometry, parseWkt, geometryToSvg, isGeometry } from '../src/utils/geometry.js';
+import { parseGeometry, parseWkt, geometryToSvg, isGeometry, mapFit, mapOnWorld } from '../src/utils/geometry.js';
+import worldLand from '../src/utils/worldLand.js';
 
 test('WKT: every geometry type round-trips to GeoJSON', () => {
   assert.deepEqual(parseWkt('POINT(1 2)'), { type: 'Point', coordinates: [1, 2] });
@@ -107,4 +108,61 @@ test('an empty or unrenderable geometry returns null instead of a broken box', (
   assert.equal(geometryToSvg('POLYGON EMPTY'), null);
   assert.equal(geometryToSvg('nope'), null);
   assert.equal(geometryToSvg(null), null);
+});
+
+// ── the world map ────────────────────────────────────────────────────────────
+
+const fit = (value, type) => mapFit(value, parseGeometry(value), type);
+/** EWKB point with an SRID, little-endian. */
+const ewkb = (srid, x, y) => {
+  const b = Buffer.alloc(25);
+  b.writeUInt8(1, 0); b.writeUInt32LE(0x20000001, 1); b.writeUInt32LE(srid, 5);
+  b.writeDoubleLE(x, 9); b.writeDoubleLE(y, 17);
+  return b.toString('hex');
+};
+
+test('mapFit: only what says it is longitude/latitude goes on the map unasked', () => {
+  assert.equal(fit('SRID=4326;POINT(30 10)'), 'yes');
+  assert.equal(fit(ewkb(4326, 30, 10)), 'yes');
+  assert.equal(fit('POINT(30 10)', 'geometry(Point,4326)'), 'yes');
+  assert.equal(fit('POINT(30 10)', 'geography'), 'yes');
+  assert.equal(fit({ type: 'Point', coordinates: [30, 10] }), 'yes');
+  assert.equal(fit('POINT(30 10)', 'geometry'), 'maybe');
+});
+
+test('mapFit: other coordinate systems and numbers off the globe are refused', () => {
+  assert.equal(fit('SRID=3857;POINT(30 10)'), 'no');
+  assert.equal(fit(ewkb(27700, 30, 10)), 'no');
+  assert.equal(fit('POINT(30 10)', 'geometry(Point,3857)'), 'no');
+  assert.equal(fit('{"type":"Point","coordinates":[30,10],"crs":{"type":"name","properties":{"name":"EPSG:3857"}}}'), 'no');
+  assert.equal(fit('POINT(500000 4500000)', 'geography'), 'no');
+  assert.equal(fit('POINT(10 95)'), 'no');
+});
+
+test('the bundled outline puts land and sea where they are', () => {
+  // Even-odd over every ring, the way the map fills them.
+  const onLand = (lon, lat) => worldLand.reduce((inside, r) => {
+    const x = lon * 10;
+    const y = lat * 10;
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      if ((r[i + 1] > y) !== (r[j + 1] > y) && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside;
+    }
+    return inside;
+  }, false);
+  for (const [lon, lat] of [[2, 48], [-100, 40], [134, -25], [20, 5], [0, -85], [-175, 67], [170, 66]]) {
+    assert.ok(onLand(lon, lat), `${lon},${lat} is land`);
+  }
+  for (const [lon, lat] of [[-140, 0], [-30, 0], [80, -30], [51, 42], [-175, 40]]) {
+    assert.ok(!onLand(lon, lat), `${lon},${lat} is water`);
+  }
+});
+
+test('mapOnWorld places a point in its window, north up', () => {
+  const m = mapOnWorld(parseGeometry('POINT(0 0)'), { size: 360 });
+  assert.equal(m.width, 360);
+  assert.equal(m.height, 180);
+  assert.deepEqual(m.points, [[180, 90]]);            // the middle of a 90 x 45 degree window
+  assert.equal(m.ring, null);
+  const north = mapOnWorld(parseGeometry('POINT(0 89)'), { size: 360 });
+  assert.ok(north.points[0][1] < 10, 'the window stops at the pole and the point is at its top');
 });

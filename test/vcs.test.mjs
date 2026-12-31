@@ -3,13 +3,13 @@
 // repository the user has.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import {
   safeRepoPath, ensureRepo, status, log, commitScript, diff, showAt, readScript,
-  gitAvailable, ensureHistoryTable, recordVersion, listVersions, getVersion, lineDiff,
+  gitAvailable, ensureHistoryTable, recordVersion, listVersions, getVersion, lineDiff, listScriptFiles,
 } from '../server/vcs.js';
 
 // ── path safety ──────────────────────────────────────────────────────────────
@@ -237,3 +237,42 @@ test('git operations report a clear error outside a repository', async (t) => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── files put there by someone else ──────────────────────────────────────────
+
+test('a script this app never saved is listed and can be read over the routes', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'vcs-pulled-'));
+  const dir = join(root, 'repo');
+  const outside = join(root, 'outside');
+  for (const d of [join(dir, 'team'), join(dir, '.git'), outside]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(dir, 'pulled.sql'), '\uFEFFSELECT 1;');
+  writeFileSync(join(dir, 'team', 'monthly.sql'), 'SELECT 2;');
+  writeFileSync(join(dir, 'notes.txt'), 'not a script');
+  writeFileSync(join(dir, '.git', 'hook.sql'), 'internal');
+  writeFileSync(join(outside, 'private.sql'), 'not yours');
+  symlinkSync(outside, join(dir, 'away'), 'junction');
+
+  const before = process.env.VCS_REPO_DIR;
+  process.env.VCS_REPO_DIR = dir;
+  const { default: express } = await import('express');
+  const { default: router } = await import('../server/routes/vcs.js');
+  const server = express().use('/api/vcs', router).listen(0, '127.0.0.1');
+  try {
+    await new Promise((ok) => server.once('listening', ok));
+    const get = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}/api/vcs${path}`)).json();
+
+    assert.deepEqual((await get('/git/files')).files, ['pulled', 'team/monthly']);
+    assert.equal((await get('/git/file?name=pulled')).content, 'SELECT 1;');
+    assert.equal((await get(`/git/file?name=${encodeURIComponent('team/monthly')}`)).content, 'SELECT 2;');
+    assert.equal((await get('/git/file?name=gone')).success, false);
+    const linked = await get(`/git/file?name=${encodeURIComponent('away/private')}`);
+    assert.equal(linked.success, false);
+    assert.equal(linked.content, undefined);
+    assert.deepEqual(listScriptFiles(join(root, 'nowhere')), []);
+  } finally {
+    server.close();
+    if (before === undefined) delete process.env.VCS_REPO_DIR; else process.env.VCS_REPO_DIR = before;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+

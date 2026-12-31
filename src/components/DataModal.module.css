@@ -135,7 +135,7 @@
 }
 .moreRow svg { vertical-align: -2px; margin-right: 5px; }
 
-.cell { cursor: default; }
+.cell { cursor: default; user-select: none; }
 /* max-width: 100% (not a pixel value) so the ellipsis lands at the fixed column edge. */
 .cellText { overflow: hidden; text-overflow: ellipsis; display: inline-block; max-width: 100%; vertical-align: bottom; }
 .editable { cursor: text; }
@@ -432,3 +432,9 @@ letter-spacing: 0; color: var(--text-muted);
 .colHead:hover .pinBtn, .pinBtn:focus-visible, .pinOn { opacity: 1; }
 .pinOn { color: var(--accent-primary); }
 .pinBtn:hover { background: var(--bg-hover); color: var(--text-main); }
+
+/* A marked block of cells (click, Shift+click, drag). Opaque, so frozen cells stay readable. */
+.table tbody tr td.cell[data-picked] { background: color-mix(in srgb, var(--accent-primary) 22%, var(--bg-main)); }
+.rowPick { cursor: pointer; user-select: none; }
+.blockTools { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; white-space: nowrap; }
+.blockTools .popApply { flex: none; }   /* a menu row's style: here it must not shrink to "Copy with h…" */
