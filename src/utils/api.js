@@ -457,9 +457,24 @@ export const api = {
     request('/vfk', { method: 'POST', body: JSON.stringify({ connectionId, database, fromTable, fromColumn, toTable, toColumn }), allowFailure: true }),
   deleteVirtualFk: (id) => request(`/vfk/${id}`, { method: 'DELETE', allowFailure: true }),
 
-  // Native backup via vendor tools (pg_dump / mysqldump). Falls back with a clear
-  // TOOL_MISSING diagnostic when the binary isn't on the server PATH.
-  nativeBackup: (connectionId) => request('/backup/native', { method: 'POST', body: JSON.stringify({ connectionId }), allowFailure: true }),
+  // One connection that reads every table as of one moment; pass its id as `snapshot` to fetchRows.
+  openSnapshot: (connectionId, database) =>
+    request('/data/snapshot', { method: 'POST', body: JSON.stringify({ connectionId, database }), allowFailure: true }),
+  closeSnapshot: (sessionId) =>
+    request('/data/snapshot-end', { method: 'POST', body: JSON.stringify({ sessionId }), allowFailure: true }),
+
+  // Native backup via vendor tools (pg_dump / mysqldump), run on the server's computer.
+  // The dump itself comes back as the body; a refusal comes back as JSON.
+  nativeBackup: async (connectionId, database) => {
+    const token = auth.getToken();
+    const res = await fetch(`${BASE}/backup/native`, {
+      method: 'POST', body: JSON.stringify({ connectionId, database }),
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+    if ((res.headers.get('content-type') || '').includes('json')) return res.json();
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return { success: true, blob: await res.blob(), older: res.headers.get('x-dump-tool-older') };
+  },
 
   // Load a .sql dump back. Deliberately strict server-side: writes must be
   // enabled AND `confirm` must equal the connection name, because this is the

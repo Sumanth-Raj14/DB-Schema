@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('../../src/utils/api', () => ({ api: { fetchRows: vi.fn() } }))
+vi.mock('../../src/utils/api', () => ({ api: { fetchRows: vi.fn(), openSnapshot: vi.fn(), closeSnapshot: vi.fn() } }))
 import { api } from '../../src/utils/api'
 import { buildSqlDump, dumpMessage } from '../../src/utils/sqlDumpExport.js'
 
@@ -22,5 +22,27 @@ describe('SQL backup of a table longer than one page', () => {
     expect(d.sql).toContain('changed while this backup was made')
     const [text, kind] = dumpMessage(d, 'Saved')
     expect([kind, /rows may be missing or doubled in it: main\.loose/.test(text), /not complete/.test(text)]).toEqual(['warn', true, false])
+  })
+})
+
+describe('SQL backup from one snapshot', () => {
+  it('reads every table through it, a table with no key in one piece, and closes it', async () => {
+    api.openSnapshot.mockResolvedValue({ success: true, sessionId: 'snap-1' })
+    api.closeSnapshot.mockResolvedValue({ success: true })
+    api.fetchRows.mockReset()
+    api.fetchRows.mockImplementation(async (_c, { table: t, page, pageSize }) => {
+      const all = Array.from({ length: t === 'small' ? 3 : 1500 }, (_, i) => ({ id: i }))
+      return { success: true, rows: all.slice(page * pageSize, (page + 1) * pageSize) }
+    })
+    const d = await buildSqlDump(1, model, { database: 'a' })
+    expect(api.openSnapshot).toHaveBeenCalledWith(1, 'a')
+    const calls = api.fetchRows.mock.calls.map((c) => c[1])
+    expect(calls.every((a) => a.snapshot === 'snap-1')).toBe(true)
+    expect(calls.filter((a) => a.table === 'loose')).toEqual([expect.objectContaining({ whole: true, page: 0 })])
+    expect(calls.filter((a) => a.table === 'keyed').map((a) => [a.whole, a.page])).toEqual([[false, 0], [false, 1]])
+    expect(d.rows).toBe(3003)
+    expect(d.unordered).toEqual([])
+    expect(d.sql).not.toContain('has no primary key')
+    expect(api.closeSnapshot).toHaveBeenCalledWith('snap-1')
   })
 })

@@ -1,15 +1,21 @@
 import express, { Router } from 'express';
-import { spawn } from 'child_process';
+import { execFile, spawn } from 'node:child_process';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { getDb } from '../db.js';
-import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd } from '../drivers.js';
+import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd, withConn, resolveAuth } from '../drivers.js';
+import { dumpCommand, olderDumpTool } from '../cliConsole.js';
+import { resolveConnEnv } from '../connEnv.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { saveDump, listDumps, readDump, deleteDump, MAX_DUMP_BYTES } from '../dumpStore.js';
 
 // Native backup via the database vendor's own dump tool (pg_dump / mysqldump).
-// These produce a fully-fidelity dump but require the binary to be installed on
-// the server's PATH. When it isn't, the app's portable in-JS SQL backup
-// (sqlDumpExport.js) is the substitute — this route says so clearly instead of
-// failing opaquely.
+// These produce a full-fidelity dump but need the program on the server computer.
+// When it isn't there, the app's portable in-JS SQL backup (sqlDumpExport.js) is
+// the substitute.
 const router = Router();
 
 function loadConnection(id) {
@@ -18,89 +24,93 @@ function loadConnection(id) {
   return conn;
 }
 
-// Spawn a dump tool and capture stdout. Secrets go through the environment
-// (PGPASSWORD / MYSQL_PWD), never argv. Args are a fixed array — no shell, so no
-// injection. Caps captured output so a huge dump can't exhaust memory.
-const MAX_BYTES = 64 * 1024 * 1024; // 64 MB safety cap for an in-memory response
-function runTool(tool, args, env) {
-  return new Promise((resolve) => {
-    let child;
-    try {
-      child = spawn(tool, args, { env: { ...process.env, ...env } });
-    } catch (e) {
-      resolve({ ok: false, code: 'TOOL_MISSING', error: e.message });
-      return;
-    }
-    const out = [];
-    let bytes = 0;
-    let stderr = '';
-    let truncated = false;
-    child.on('error', (e) => {
-      // ENOENT → binary not on PATH.
-      resolve({ ok: false, code: e.code === 'ENOENT' ? 'TOOL_MISSING' : 'SPAWN_ERROR', error: e.message });
-    });
-    child.stdout.on('data', (d) => {
-      bytes += d.length;
-      if (bytes <= MAX_BYTES) out.push(d); else truncated = true;
-    });
-    child.stderr.on('data', (d) => { stderr += d.toString(); });
-    child.on('close', (code) => {
-      if (code === 0) resolve({ ok: true, dump: Buffer.concat(out).toString('utf8'), bytes, truncated });
-      else resolve({ ok: false, code: 'DUMP_FAILED', error: stderr.trim() || `exited with code ${code}` });
-    });
+// What `tool --version` prints; null when the program is not there.
+const toolVersion = (command, env) => new Promise((resolve) => {
+  execFile(command, ['--version'], { env, windowsHide: true, timeout: 10_000 },
+    (err, stdout) => resolve(err?.code === 'ENOENT' ? null : String(stdout)));
+});
+
+/**
+ * Run the dump program into `file`. Secrets go through the environment (PGPASSWORD / MYSQL_PWD),
+ * never argv, and the arguments are a list with no shell. Resolves to what went wrong, or null.
+ * The dump is written to disk, so its size is not limited by memory and a failure is known
+ * before anything is sent.
+ */
+async function runDump({ command, args, env }, file, res) {
+  const child = spawn(command, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const stop = () => child.kill();
+  res.once('close', stop);   // the window was closed: nobody is waiting for it
+  let stderr = '';
+  child.stderr.on('data', (d) => { if (stderr.length < 4000) stderr += d; });
+  const ended = new Promise((resolve) => {
+    child.once('error', (e) => resolve(e.message));
+    child.once('close', (code) => resolve(code === 0 ? null : stderr.trim() || `exited with code ${code}`));
   });
+  try {
+    const [failed] = await Promise.all([ended, pipeline(child.stdout, createWriteStream(file, { mode: 0o600 }))]);
+    return failed;
+  } finally {
+    res.off('close', stop);
+    child.kill();
+  }
 }
 
-// POST /native { connectionId } → { success, tool, dump, bytes } | classified failure
+const refused = (code, error) => ({ success: false, error, diagnostics: { code, title: 'Native dump failed', detail: error, hints: [] } });
+
+// POST /native { connectionId, database? } → the dump as application/sql, or { success:false, error }
 router.post('/native', async (req, res) => {
+  let dir;
   try {
-    const { connectionId } = req.body || {};
+    const { connectionId, database } = req.body || {};
     if (!connectionId) return res.status(400).json({ success: false, error: 'connectionId is required' });
-    const conn = loadConnection(connectionId);
-    if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
+    const saved = loadConnection(connectionId);
+    if (!saved) return res.status(404).json({ success: false, error: 'Connection not found' });
+    const conn = resolveConnEnv(database ? { ...saved, database } : saved);
 
     const kind = resolveKind(conn.type);
-    let tool; let args; let env = {};
-    if (kind === 'postgres') {
-      tool = 'pg_dump';
-      args = ['-h', String(conn.host || 'localhost'), '-p', String(conn.port || 5432),
-        '-U', String(conn.username || ''), '-d', String(conn.database || ''), '-F', 'p', '--no-owner', '--no-privileges'];
-      env = { PGPASSWORD: conn.password || '' };
-    } else if (kind === 'mysql') {
-      tool = 'mysqldump';
-      args = ['-h', String(conn.host || 'localhost'), '-P', String(conn.port || 3306),
-        '-u', String(conn.username || ''), String(conn.database || '')];
-      env = { MYSQL_PWD: conn.password || '' };
-    } else {
-      return res.json({
-        success: false,
-        error: `Native dump is only available for PostgreSQL (pg_dump) and MySQL (mysqldump). For ${conn.type}, use the in-app SQL backup (Backup › SQL dump).`,
-        diagnostics: { code: 'UNSUPPORTED', title: 'No native dump tool for this engine', detail: `${conn.type} has no bundled dump tool`, hints: ['Use the in-app SQL-dump backup instead.'] },
-      });
+    if (kind !== 'postgres' && kind !== 'mysql') {
+      return res.json(refused('UNSUPPORTED', `Native dump is only available for PostgreSQL (pg_dump) and MySQL (mysqldump). For ${conn.type}, use the in-app SQL backup (Backup \u203a SQL dump).`));
+    }
+    if (!conn.database) return res.json(refused('NO_DATABASE', 'Choose a database to dump.'));
+
+    const program = kind === 'postgres' ? 'pg_dump' : 'mysqldump';
+    const setting = `${program.toUpperCase()}_PATH`;
+    const version = await toolVersion(process.env[setting] || program);
+    if (version === null) {
+      return res.json(refused('TOOL_MISSING', `The ${program} program was not found on the computer this app's server runs on. Install the ${kind === 'postgres' ? 'PostgreSQL' : 'MySQL'} client tools and add their folder to PATH, or set ${setting} to the full path of ${program}, then restart the app.`));
+    }
+    // Asked before the tunnel below is opened: executeQuery opens one of its own.
+    const asked = await executeQuery(conn, kind === 'postgres' ? 'SHOW server_version' : 'SELECT VERSION() AS server_version');
+    const older = asked.success ? olderDumpTool(program, version, String(asked.rows[0]?.server_version ?? '')) : null;
+    if (older && kind === 'postgres') {
+      return res.json(refused('TOOL_OLDER', `pg_dump here is version ${older.tool} and the database server is version ${older.server}. pg_dump cannot dump a newer server: install the PostgreSQL ${older.server} client tools, or set PG_DUMP_PATH to their pg_dump.`));
     }
 
-    const result = await runTool(tool, args, env);
-    if (result.ok) {
-      return res.json({ success: true, tool, dump: result.dump, bytes: result.bytes, truncated: !!result.truncated });
+    dir = await mkdtemp(join(tmpdir(), 'plc-dump-'));
+    const file = join(dir, 'dump.sql');
+    // The same SSH tunnel or proxy, and the same sign-in, as every other use of the connection.
+    const out = await withConn(conn, async (c) => {
+      const { password } = await resolveAuth(c);
+      const secret = typeof password === 'function' ? password() : password;
+      let failed = await runDump(dumpCommand(c, secret), file, res);
+      // Some dump programs read the environment in the Windows code page, not as UTF-8.
+      if (failed && process.platform === 'win32' && /[^\x20-\x7e]/.test(secret) && /password authentication failed|access denied/i.test(failed)) {
+        failed += ` The password has characters outside plain ASCII, which ${program} on Windows may not read as the server stored them.`;
+      }
+      return failed ? refused('DUMP_FAILED', failed) : { success: true };
+    });
+    if (!out.success) return res.json(out);
+
+    res.set('Content-Type', 'application/sql; charset=utf-8');
+    if (older) {
+      res.set('X-Dump-Tool-Older', `${older.tool}/${older.server}`);
+      res.set('Access-Control-Expose-Headers', 'X-Dump-Tool-Older');
     }
-    if (result.code === 'TOOL_MISSING') {
-      return res.json({
-        success: false,
-        error: `${tool} is not installed on the server's PATH.`,
-        diagnostics: {
-          code: 'TOOL_MISSING',
-          title: `${tool} not found`,
-          detail: result.error,
-          hints: [
-            `Install the ${kind === 'postgres' ? 'PostgreSQL client tools (pg_dump)' : 'MySQL client tools (mysqldump)'} and ensure ${tool} is on PATH.`,
-            'Or use the in-app portable SQL-dump backup (Backup › SQL dump), which needs no external binary.',
-          ],
-        },
-      });
-    }
-    return res.json({ success: false, error: result.error, diagnostics: { code: result.code, title: 'Native dump failed', detail: result.error, hints: ['Check the connection credentials and that the database is reachable.'] } });
+    await pipeline(createReadStream(file), res);
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    if (!res.headersSent) res.status(500).json({ success: false, error: err.message });
+  } finally {
+    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 });
 

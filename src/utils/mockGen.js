@@ -166,3 +166,20 @@ export function genCell(col, i, cfg, locale) {
   const g = GENERATORS[genId];
   return g && g.fn ? g.fn(i, params || {}, col, LOCALES[locale] || ENGLISH) : null;
 }
+
+const BATCH_ROWS = 1000;
+// JSON characters per request. A character is at most 3 bytes on the wire, so this stays under 10 MB.
+const BATCH_CHARS = 2_000_000;
+
+/** `count` rows from rowAt(index), one request's worth at a time: one request has a size limit (10 MB). */
+export function* rowBatches(count, rowAt) {
+  for (let from = 0; from < count;) {
+    const rows = [];
+    for (let size = 0; from < count && rows.length < BATCH_ROWS && size < BATCH_CHARS; from++) {
+      const row = rowAt(from);
+      rows.push(row);
+      size += JSON.stringify(row).length;
+    }
+    yield rows;
+  }
+}

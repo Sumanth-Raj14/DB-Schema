@@ -100,6 +100,42 @@ export function consoleCommand(conn, password, env = process.env) {
   };
 }
 
+/** The engine's own dump program for a connection: the console's host, TLS and password handling. */
+export function dumpCommand(conn, password, env = process.env) {
+  const session = consoleCommand(conn, password, env);
+  const program = session.program === 'psql' ? 'pg_dump' : 'mysqldump';
+  const command = env[`${program.toUpperCase()}_PATH`] || program;
+  if (program === 'pg_dump') {
+    return { program, command, env: session.env, args: ['-w', '-F', 'p', '--no-owner', '--no-privileges'] };
+  }
+  return {
+    program,
+    command,
+    env: session.env,
+    args: [
+      ...session.args.filter((a) => /^--(host|port|user|protocol|default-character-set|ssl)/.test(a)),
+      // One snapshot for every InnoDB table, and what mysqldump leaves out unless asked.
+      '--single-transaction', '--routines', '--events',
+      String(conn.database),
+    ],
+  };
+}
+
+/**
+ * The tool's and the server's versions, when the tool is the older of the two; otherwise null.
+ * pg_dump refuses a server of a later major version. MySQL and MariaDB number their versions
+ * separately, so a tool of one says nothing about a server of the other.
+ */
+export function olderDumpTool(program, toolText, serverText) {
+  const pg = program === 'pg_dump';
+  const tool = pg ? /\(PostgreSQL\) (\d+)/.exec(toolText)
+    : /Distrib (\d+)\.(\d+)/.exec(toolText) || /(?:from|Ver) (\d+)\.(\d+)/.exec(toolText);
+  const server = pg ? /^(\d+)/.exec(serverText) : /^(\d+)\.(\d+)/.exec(serverText);
+  if (!tool || !server || (!pg && /\d-MariaDB/i.test(toolText) !== /MariaDB/i.test(serverText))) return null;
+  const older = Number(tool[1]) - Number(server[1]) || (pg ? 0 : Number(tool[2]) - Number(server[2]));
+  return older < 0 ? { tool: tool.slice(1).join('.'), server: server.slice(1).join('.') } : null;
+}
+
 export const CONSOLE_LIMITS = { idleMs: 30 * 60_000, maxMs: 12 * 60 * 60_000, most: 4 };
 const sessions = new Map();
 

@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { X, Loader2, Wand2, Eye, Play, TriangleAlert } from 'lucide-react';
 import { api } from '../utils/api';
-import { GENERATORS, GEN_ORDER, defaultParams, defaultGen, genCell, num } from '../utils/mockGen';
+import { GENERATORS, GEN_ORDER, defaultParams, defaultGen, genCell, num, rowBatches } from '../utils/mockGen';
 import { confirmProduction } from '../utils/environment';
 import { LANGUAGES } from '../utils/i18n';
 import styles from './MockDataModal.module.css';
@@ -9,10 +9,6 @@ import { dialog } from '../utils/dialog';
 
 const MAX_ROWS = 100000;
 const PREVIEW_ROWS = 5;
-const BATCH_ROWS = 1000;
-// JSON characters per request. A character is at most 3 bytes on the wire, so this stays under 10 MB.
-const BATCH_CHARS = 2_000_000;
-
 
 /** Render a generated value for the preview grid. */
 function previewCell(v) {
@@ -93,14 +89,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
       if (!conn) { setProblem('This connection could not be checked, so nothing was inserted.'); return; }
       if (!await confirmProduction(conn, `insert ${clamped} generated rows into ${table?.name}`)) return;
 
-      // In batches: one request has a size limit (10 MB), and building 100k rows at once freezes the window.
-      for (let from = 0; from < clamped;) {
-        const rows = [];
-        for (let size = 0; from < clamped && rows.length < BATCH_ROWS && size < BATCH_CHARS; from++) {
-          const row = buildRow(from);
-          rows.push(row);
-          size += JSON.stringify(row).length;
-        }
+      for (const rows of rowBatches(clamped, buildRow)) {
         const res = await api.bulkInsert(connectionId, {
           database,
           schema: table?.schema,

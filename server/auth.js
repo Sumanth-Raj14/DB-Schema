@@ -114,7 +114,7 @@ const ADMIN_ROUTES = [
 // The reads the app sends as POST. Everything else a viewer sends is refused. A new
 // route belongs here only if it takes its right to write from writesAllowed().
 const VIEWER_POSTS = new RegExp('^/api/(' + [
-  'query(/(cancel|translate|explain))?', 'data/(rows|mongo|redis)', 'schema/(introspect|databases)', 'search',
+  'query(/(cancel|translate|explain))?', 'data/(rows|mongo|redis|snapshot(-end)?)', 'schema/(introspect|databases)', 'search',
   'export/estimate', 'history', 'admin/(catalog|dependencies|pg-objects|metrics)', 'connections/test/[^/]+', 'vcs/diff',
   'learn/query', 'sandbox/grade',
 ].join('|') + ')/?$', 'i');

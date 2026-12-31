@@ -241,3 +241,15 @@ describe('CellViewer map', () => {
     expect(screen.getByText(/No map/)).toBeInTheDocument()
   })
 })
+
+describe('a file too large for a cell', () => {
+  it('is refused with the maximum named, and nothing is written', () => {
+    const { onReplace, onClose, container } = open({ value: 'x' })
+    const big = new File(['x'], 'scan.pdf')
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 })
+    fireEvent.change(container.ownerDocument.querySelector('input[type="file"]'), { target: { files: [big] } })
+    expect(screen.getByRole('alert').textContent).toBe('scan.pdf is larger than 25 MB, the most a file in a cell may be.')
+    expect(onReplace).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})

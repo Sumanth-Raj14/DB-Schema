@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { conflictTail, buildUpdateStatements, buildMssqlInserts, withNumbers, checkMode } from '../upsertSql.js';
 import { planTransfer } from '../../src/utils/transferPlan.js';
 // Whitelisted filter operators (NULL checks take no value/placeholder). Shared
@@ -13,9 +13,10 @@ export { makeBinder } from '../bind.js';
 import { makeBinder, pageClause, LITERAL_LIMIT } from '../bind.js';
 import { questdbPage } from '../drivers/pgTimeseries.js';
 import { getDb } from '../db.js';
-import { executeQuery, executeTransaction, resolveKind, txnExec, introspectSchema, mongoOp, browseTable, withConn } from '../drivers.js';
+import { executeQuery, executeTransaction, resolveKind, openTxnSession, txnEnd, txnExec, introspectSchema, mongoOp, browseTable, withConn } from '../drivers.js';
 import { writesAllowed } from '../writeGate.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
+import { MAX_CELL_FILE_MB } from '../../src/utils/cellTypes.js';
 import { redisTypeOp } from '../drivers/nosql.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { classifyConnectionError } from '../connectionErrors.js';
@@ -252,10 +253,29 @@ async function bulkInsertRows(target, kind, opts) {
   return { success: true, inserted };
 }
 
+// ── POST /snapshot — one connection that sees one moment, for a backup ───────
+// /rows reads through it when given its id. Engines without one say so, and the
+// backup then reads as it did and warns about tables with no key.
+router.post('/snapshot', async (req, res) => {
+  try {
+    const { connectionId, database } = req.body || {};
+    const conn = connectionId && loadConnection(connectionId);
+    if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
+    res.json(await openTxnSession(withDatabase(conn, database), { snapshot: true }));
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+router.post('/snapshot-end', async (req, res) => {
+  try { res.json(await txnEnd(String(req.body?.sessionId || ''), 'rollback')); }
+  catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
 // ── POST /rows — paginated / sorted / filtered browse ───────────────────────
 router.post('/rows', async (req, res) => {
   try {
-    const { connectionId, database, schema, table, orderBy, orderDir, orderList, filters } = req.body;
+    const { connectionId, database, schema, table, orderBy, orderDir, orderList, filters, snapshot } = req.body;
     if (!connectionId || !table) return res.status(400).json({ success: false, error: 'connectionId and table are required' });
 
     const conn = loadConnection(connectionId);
@@ -300,8 +320,15 @@ router.post('/rows', async (req, res) => {
     const where = buildWhere(kind, bind, filters);
 
     // Paging clause is dialect-specific. Limit/offset are validated integers.
+    const read = (text, values) => (snapshot
+      ? txnExec(String(snapshot), text, values)
+      : executeQuery(target, text, { readOnly: true, params: values }));
     let sql;
-    if (kind === 'mssql') {
+    if (snapshot && req.body.whole) {
+      // A table with no key, in one statement: pages of an unsorted read can repeat or skip rows.
+      // ponytail: the whole table is one response; read it through a cursor if that is ever too big.
+      sql = `SELECT * FROM ${from}${where} LIMIT ${Math.min(1_000_000, Math.max(1, toInt(req.body.pageSize, 1000)))}`;
+    } else if (kind === 'mssql') {
       // OFFSET/FETCH requires an ORDER BY; supply a stable no-op when none given.
       const ord = order || ' ORDER BY (SELECT NULL)';
       sql = `SELECT * FROM ${from}${where}${ord} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(pageSize)} ROWS ONLY`;
@@ -318,7 +345,7 @@ router.post('/rows', async (req, res) => {
       sql = `SELECT * FROM ${from}${where}${order} LIMIT ${bind(pageSize)} OFFSET ${bind(offset)}`;
     }
 
-    const result = await executeQuery(target, sql, { readOnly: true, params });
+    const result = await read(sql, params);
     if (!result.success) return sendFailure(res, target, result);
 
     // Best-effort total (a COUNT with the same filters); never fails the request.
@@ -342,8 +369,15 @@ router.post('/rows', async (req, res) => {
   }
 });
 
+// The body of a row being saved. A file in a cell travels as base64 (4 characters for 3 bytes),
+// beside the rest of the row. server/index.js leaves these two bodies unread until here.
+const parseRow = express.json({ limit: Math.ceil(MAX_CELL_FILE_MB * 1.4) + 'mb' });
+const rowBody = (req, res, next) => parseRow(req, res, (err) => (err?.status === 413
+  ? res.status(413).json({ success: false, error: `This row is too large to save. A file in a cell may be at most ${MAX_CELL_FILE_MB} MB.` })
+  : next(err)));
+
 // ── POST /update — parameterized UPDATE by primary key ──────────────────────
-router.post('/update', async (req, res) => {
+router.post('/update', rowBody, async (req, res) => {
   try {
     const { connectionId, database, schema, table, pk, changes, sessionId, scope, filters } = req.body;
     if (!connectionId || !table) return res.status(400).json({ success: false, error: 'connectionId and table are required' });
@@ -402,7 +436,7 @@ router.post('/update', async (req, res) => {
 });
 
 // ── POST /insert — parameterized INSERT (RETURNING * on Postgres) ───────────
-router.post('/insert', async (req, res) => {
+router.post('/insert', rowBody, async (req, res) => {
   try {
     const { connectionId, database, schema, table, values, sessionId } = req.body;
     if (!connectionId || !table) return res.status(400).json({ success: false, error: 'connectionId and table are required' });

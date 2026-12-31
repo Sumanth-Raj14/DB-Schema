@@ -580,13 +580,25 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
   const unordered = [];
   let totalRows = 0;
 
+  // One connection and one moment for the whole backup, where the engine has that: rows changed
+  // meanwhile are then neither doubled nor missed, and the tables agree with each other.
+  let snapshot;
+  try { snapshot = (await api.openSnapshot(connectionId, database)).sessionId; }
+  catch { /* read as without one, and the warning below stands */ }
+
   for (const t of tables) {
     const k = `${t.schema}.${t.name}`;
+    const keyed = !!t.primaryKey?.length;
     try {
+      // A table with no key has no order to page by, so a snapshot reads it in one piece.
       const got = await readAllRows(
         (args) => api.fetchRows(connectionId, args),
-        { database, schema: t.schema, table: t.name, tieBreak: t.primaryKey },
+        {
+          database, schema: t.schema, table: t.name, tieBreak: t.primaryKey,
+          ...(snapshot && { snapshot, whole: !keyed, withCount: false }),
+        },
         maxRows,
+        snapshot && !keyed ? maxRows : SERVER_PAGE_CAP,
       );
       if (got.error && !got.rows.length) {
         rowsByTable[k] = [];
@@ -594,7 +606,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
       } else {
         rowsByTable[k] = got.rows;
         totalRows += got.rows.length;
-        if (got.rows.length > SERVER_PAGE_CAP && !t.primaryKey?.length) unordered.push(k);
+        if (got.rows.length > SERVER_PAGE_CAP && !keyed && !snapshot) unordered.push(k);
         if (got.capped) truncatedTables[k] = maxRows;
         // Rows read before a failure are kept, and the failure is still
         // reported: a partial table must not masquerade as a whole one.
@@ -605,6 +617,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
       errorTables[k] = e && e.message ? e.message : String(e);
     }
   }
+  if (snapshot) await api.closeSnapshot(snapshot).catch(() => { /* it closes itself when left idle */ });
 
   const sql = generateSqlDump(m, rowsByTable, {
     ...opts,

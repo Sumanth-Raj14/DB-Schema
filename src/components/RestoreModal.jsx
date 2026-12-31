@@ -34,6 +34,10 @@ export default function RestoreModal({ open, onClose, connection, database, getM
   const [dumps, setDumps] = useState(null);       // null until loaded
   const [filter, setFilter] = useState('');
   const [saving, setSaving] = useState(false);
+  const [dumping, setDumping] = useState(false);
+  const [dumpNote, setDumpNote] = useState(null);   // { bad, text } about the last native dump
+  const engineKind = CATALOG_BY_TYPE[connection?.type]?.kind;
+  const tool = engineKind === 'postgres' ? 'pg_dump' : engineKind === 'mysql' ? 'mysqldump' : null;
 
   const loadDumps = useCallback(async () => {
     const r = await api.listDumps(connection.id, filter).catch((e) => ({ success: false, error: e.message }));
@@ -57,6 +61,19 @@ export default function RestoreModal({ open, onClose, connection, database, getM
       toast?.(...dumpMessage(d, 'Dump saved on the server'));
       await loadDumps();
     } catch (e) { toast?.(e.message, 'error'); } finally { setSaving(false); }
+  };
+  const nativeDump = async () => {
+    setDumping(true);
+    setDumpNote(null);
+    try {
+      const r = await api.nativeBackup(connection.id, database);
+      if (!r.success) { setDumpNote({ bad: true, text: r.error || 'The dump was not made.' }); return; }
+      downloadBlob(r.blob, `${database || connection.database || connection.name}_${new Date().toISOString().slice(0, 10)}.sql`);
+      const [have, need] = String(r.older || '').split('/');
+      setDumpNote(need
+        ? { bad: true, text: `The dump was downloaded, but ${tool} here is version ${have}, older than the server (${need}). It may leave things out: check it, or install newer client tools.` }
+        : { bad: false, text: 'The dump was downloaded.' });
+    } catch (e) { setDumpNote({ bad: true, text: e.message }); } finally { setDumping(false); }
   };
   const readStored = async (d) => {
     const r = await api.readDump(d.id).catch((e) => ({ success: false, error: e.message }));
@@ -130,7 +147,7 @@ export default function RestoreModal({ open, onClose, connection, database, getM
 
   return (
     <div className={styles.backdrop} {...backdrop(close)}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Restore a dump" data-busy={saving || undefined}>
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Restore a dump" data-busy={saving || dumping || undefined}>
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}><Upload size={17} /> Stored dumps and restore</h2>
@@ -154,6 +171,19 @@ export default function RestoreModal({ open, onClose, connection, database, getM
                 <Save size={14} /> {saving ? 'Saving…' : 'Save a dump on the server'}
               </button>
             </div>
+            {tool && (
+              <>
+                <div className={styles.dumpBar}>
+                  <button className="btn" onClick={nativeDump} disabled={dumping}>
+                    <Download size={14} /> {dumping ? 'Dumping…' : `Download a ${tool} backup`}
+                  </button>
+                </div>
+                <p className={styles.hint}>
+                  The database&apos;s own dump program makes this file. It is not listed here; restore it with the database&apos;s own command-line program.
+                </p>
+                {dumpNote && <div className={dumpNote.bad ? styles.errBox : styles.okBox} role={dumpNote.bad ? 'alert' : 'status'}>{dumpNote.text}</div>}
+              </>
+            )}
             {dumps?.length === 0 && (
               <p className={styles.hint}>{filter ? 'No stored dump matches.' : 'No dumps stored for this connection yet.'}</p>
             )}

@@ -748,8 +748,14 @@ export async function openDebugClient(rawConn) {
  * `autocommit` (SQL Server only) keeps the one connection but opens no
  * transaction: a script that goes on past errors still needs its SET statements.
  */
-export async function openTxnSession(rawConn, { readOnly = false, autocommit = false } = {}) {
+export async function openTxnSession(rawConn, { readOnly = false, autocommit = false, snapshot = false } = {}) {
   const kind = resolveKind(rawConn.type);
+  // `snapshot`: every read sees the database as of one moment (a backup). SQL Server has that
+  // only where the database was set up for it, so it is not offered there.
+  if (snapshot) {
+    if (kind === 'mssql') return { success: false, unsupported: true, code: 'UNSUPPORTED', error: `A read snapshot is not available for ${rawConn.type}.` };
+    readOnly = true;
+  }
   // A writable session can commit anything, so it needs the write switch. A
   // read-only one (export snapshots, plans, the debugger with writes off) is
   // opened READ ONLY at the engine, so the database itself refuses a write.
@@ -778,7 +784,8 @@ export async function openTxnSession(rawConn, { readOnly = false, autocommit = f
       client = await pgConnectPrefer(pg, await pgConfig(conn));
       client.on('error', reap);
       await initSession((stmt) => client.query(stmt));
-      await client.query(readOnly ? 'BEGIN TRANSACTION READ ONLY' : 'BEGIN');
+      await client.query(snapshot ? 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY'
+        : readOnly ? 'BEGIN TRANSACTION READ ONLY' : 'BEGIN');
       if (readOnly && !(await pgEnforcesReadOnly(client))) {
         await closeTxnHandle(kind, client, tunnel);
         return { success: false, unsupported: true, code: 'UNSUPPORTED', error: 'This server does not enforce read-only transactions.' };
@@ -813,7 +820,7 @@ export async function openTxnSession(rawConn, { readOnly = false, autocommit = f
       client.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
     }
     const sessionId = randomUUID();
-    const entry = { kind, client, tunnel, readOnly, autocommit, owner: callerId(), opened: Date.now(), lastUsed: Date.now(), timer: null, busy: false };
+    const entry = { kind, client, tunnel, readOnly, autocommit, snapshot, owner: callerId(), opened: Date.now(), lastUsed: Date.now(), timer: null, busy: false };
     sessions.set(sessionId, entry);
     armTxnIdle(sessionId, entry);
     return { success: true, sessionId, kind, readOnly, idleTimeoutMs: TXN_IDLE_MS };
@@ -851,9 +858,18 @@ export async function txnExec(sessionId, sql, params = []) {
     if (entry.kind === 'postgres') {
       // Extended protocol for a read-only session: it carries exactly one
       // statement, so the text cannot end the transaction and start another.
-      const r = entry.readOnly
-        ? await entry.client.query({ text: sql, values: bind, queryMode: 'extended' })
-        : await entry.client.query(sql, bind);
+      // A snapshot goes on being read after a table that cannot be: the failure is taken back.
+      if (entry.snapshot) await entry.client.query('SAVEPOINT one_read');
+      let r;
+      try {
+        r = entry.readOnly
+          ? await entry.client.query({ text: sql, values: bind, queryMode: 'extended' })
+          : await entry.client.query(sql, bind);
+      } catch (err) {
+        if (entry.snapshot) await entry.client.query('ROLLBACK TO SAVEPOINT one_read').catch(() => {});
+        throw err;
+      }
+      if (entry.snapshot) await entry.client.query('RELEASE SAVEPOINT one_read');
       return { success: true, rows: r.rows || [], fields: r.fields?.map((f) => f.name) || [], affected: r.rowCount ?? 0 };
     }
     if (entry.kind === 'mysql') {

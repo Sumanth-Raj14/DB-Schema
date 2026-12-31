@@ -21,6 +21,9 @@ import { parseType } from './typeMap.js';
 import { readGroup } from './sqlInspect.js';
 import { parseGeometry } from './geometry.js';
 
+/** The largest file one cell takes; the server's limit for saving a row is set to carry it. */
+export const MAX_CELL_FILE_MB = 25;
+
 /* ── Which editor ──────────────────────────────────────────────────────────── */
 
 /** Type name → editor, for the names that mean the same thing on every engine. */

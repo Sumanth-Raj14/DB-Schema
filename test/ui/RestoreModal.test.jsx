@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../../src/utils/api', () => ({
-  api: { listDumps: vi.fn(), readDump: vi.fn(), saveDump: vi.fn(), deleteDump: vi.fn(), restoreDump: vi.fn(), fetchRows: vi.fn() },
+  api: { listDumps: vi.fn(), readDump: vi.fn(), saveDump: vi.fn(), deleteDump: vi.fn(), restoreDump: vi.fn(), fetchRows: vi.fn(), nativeBackup: vi.fn() },
 }))
 import { api } from '../../src/utils/api'
 import RestoreModal from '../../src/components/RestoreModal.jsx'
@@ -36,5 +36,34 @@ describe('X5 — stored dumps in the restore dialog', () => {
     fireEvent.change(screen.getByLabelText('Confirm connection name'), { target: { value: 'Shop' } })
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(api.restoreDump).toHaveBeenCalledWith(expect.objectContaining({ connectionId: 4, dumpId: 9, confirm: 'Shop' })))
+  })
+})
+
+describe('the database\'s own dump program', () => {
+  it('downloads the dump from the backup window, and says when the tool is older or missing', async () => {
+    api.listDumps.mockResolvedValue({ success: true, dumps: [] })
+    api.nativeBackup.mockResolvedValue({ success: true, blob: new Blob(['-- dump']), older: '8.0/8.4' })
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    const saved = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { saved.push(this.download) })
+    render(<RestoreModal open connection={{ id: 4, name: 'Shop', type: 'mysql' }} database="shopdb" toast={() => {}} onClose={() => {}} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download a mysqldump backup' }))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/version 8\.0, older than the server \(8\.4\)/)
+    expect(api.nativeBackup).toHaveBeenCalledWith(4, 'shopdb')
+    expect(saved).toEqual([expect.stringMatching(/^shopdb_\d{4}-\d\d-\d\d\.sql$/)])
+
+    api.nativeBackup.mockResolvedValue({ success: false, error: 'The mysqldump program was not found.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Download a mysqldump backup' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The mysqldump program was not found.'))
+    expect(saved).toHaveLength(1)
+    click.mockRestore()
+  })
+
+  it('is not offered for an engine without one', () => {
+    api.listDumps.mockResolvedValue({ success: true, dumps: [] })
+    render(<RestoreModal open connection={conn} database="main" toast={() => {}} onClose={() => {}} />)
+    expect(screen.queryByRole('button', { name: /pg_dump|mysqldump/ })).toBeNull()
   })
 })

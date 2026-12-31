@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { X, Sprout, AlertTriangle, Check, Loader2 } from 'lucide-react';
 import { api } from '../utils/api';
 import { planSeed, totalRows } from '../utils/seedPlan';
-import { genCell } from '../utils/mockGen';
+import { genCell, rowBatches } from '../utils/mockGen';
 import { quoteId, qualify, literal } from '../utils/rowSql';
 import { confirmProduction } from '../utils/environment';
 import { ddlKind } from '../utils/objectDdl';
@@ -123,17 +123,24 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
       for (let i = 0; i < names.length; i++) {
         const entry = plan.tables[names[i]];
         if (!entry || !entry.rows.length) { progress[i] = { ...progress[i], status: 'ok', inserted: 0 }; continue; }
-        const r = await api.bulkInsert(connection.id, {
-          database, schema: entry.schema, table: names[i], columns: entry.columns,
-          rows: entry.rows.map((row) => entry.columns.map((c) => (row[c] === undefined ? null : row[c]))),
-        });
-        const errs = Array.isArray(r?.errors) ? r.errors : [];
-        if (r?.success && !errs.length) {
-          progress[i] = { ...progress[i], status: 'ok', inserted: r.inserted ?? entry.rows.length };
-        } else {
-          progress[i] = { ...progress[i], status: 'error', error: r?.error || errs[0]?.error || errs[0]?.message || 'Insert failed' };
-          failed = true;
+        // In order: a row that points at another row of its own table points at an earlier one.
+        let done = 0;
+        const rowAt = (n) => entry.columns.map((c) => (entry.rows[n][c] === undefined ? null : entry.rows[n][c]));
+        for (const rows of rowBatches(entry.rows.length, rowAt)) {
+          const r = await api.bulkInsert(connection.id, {
+            database, schema: entry.schema, table: names[i], columns: entry.columns, rows,
+          });
+          const errs = Array.isArray(r?.errors) ? r.errors : [];
+          done += r?.inserted ?? (r?.success ? rows.length : 0);
+          if (!r?.success || errs.length) {
+            progress[i] = { ...progress[i], status: 'error', inserted: done, error: r?.error || errs[0]?.error || errs[0]?.message || 'Insert failed' };
+            failed = true;
+            break;
+          }
+          progress[i] = { ...progress[i], inserted: done };
+          setSteps([...progress]);
         }
+        if (!failed) progress[i] = { ...progress[i], status: 'ok' };
         setSteps([...progress]);
         if (failed) break;
       }
@@ -227,7 +234,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
               {steps.map((s) => (
                 <li key={s.name}>
                   {s.status === 'ok' ? <Check size={12} /> : s.status === 'error' ? <X size={12} /> : <Loader2 size={12} />}
-                  {' '}{s.name}{s.status === 'ok' ? ` — ${s.inserted} rows` : ''}{s.error ? ` — ${s.error}` : ''}
+                  {' '}{s.name}{s.status === 'ok' || s.inserted ? ` — ${s.inserted} rows` : ''}{s.error ? ` — ${s.error}` : ''}
                 </li>
               ))}
             </ul>
@@ -237,7 +244,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
             <div className={summary.ok ? base.okBox : base.errBox}>
               {summary.error || (summary.ok
                 ? `Inserted ${summary.inserted} rows.${summary.resynced ? ` ${summary.resynced} sequence(s) moved past the new ids.` : ''}`
-                : 'Stopped at the first table that failed; the tables before it were filled.')}
+                : 'Stopped at the first table that failed; the tables before it were filled, and the progress list says how many rows each one has.')}
               {summary.warnings.map((w) => <div key={w}>{w}</div>)}
             </div>
           )}

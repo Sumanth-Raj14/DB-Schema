@@ -113,6 +113,20 @@ describe('SchemaSeedPanel', () => {
     expect(onDone).not.toHaveBeenCalled()
   })
 
+  it('sends a large table a thousand rows at a time, and says how many went in before a failure', async () => {
+    let call = 0
+    api.bulkInsert.mockImplementation(async (_id, p) => (++call === 5
+      ? { success: false, error: 'disk full' }
+      : { success: true, inserted: p.rows.length }))
+    open()
+    fireEvent.change(screen.getByLabelText('Rows per table'), { target: { value: '2500' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate and insert' }))
+    await screen.findByText(/disk full/)
+    expect(api.bulkInsert.mock.calls.map((c) => [c[1].table, c[1].rows.length]))
+      .toEqual([['customers', 1000], ['customers', 1000], ['customers', 500], ['orders', 1000], ['orders', 1000]])
+    expect(screen.getByLabelText('Progress').textContent).toMatch(/orders — 1000 rows — disk full/)
+  })
+
   it('unselected tables are neither planned nor inserted', async () => {
     open()
     fireEvent.click(screen.getByLabelText('Seed orders'))

@@ -90,3 +90,14 @@ test('an editor on the same server still writes', async () => {
   const rows = await call(viewer, '/query', { connectionId: id, sql: 'SELECT v FROM t WHERE id = 1' });
   assert.equal(rows.body.rows[0].v, 'z');
 });
+
+test('a viewer can back a database up from one read snapshot, which refuses a change', async () => {
+  const opened = await call(viewer, '/data/snapshot', { connectionId: id });
+  assert.equal(opened.body.success, true, opened.body.error);
+  const sessionId = opened.body.sessionId;
+  const read = await call(viewer, '/data/rows', { connectionId: id, table: 't', snapshot: sessionId, whole: true, pageSize: 100 });
+  assert.equal(read.body.success, true, read.body.error);
+  const change = await call(editor, '/txn/exec', { sessionId, sql: 'DELETE FROM t' });
+  assert.equal(change.body.success, false, 'not someone else\'s session, and not a writable one');
+  assert.equal((await call(viewer, '/data/snapshot-end', { sessionId })).body.success, true);
+});

@@ -4,7 +4,7 @@ import { parseGeometry, geometryToSvg, mapFit, mapOnWorld } from '../utils/geome
 import { CATALOG_BY_TYPE } from '../utils/engineCatalog.js';
 import {
   editorFor, readOnlyReason, parseArrayLiteral, formatArrayLiteral,
-  enumValues as allowedEnumValues, looksLikeImage, editorValue, applyEditorValue, isUuid,
+  enumValues as allowedEnumValues, looksLikeImage, editorValue, applyEditorValue, isUuid, MAX_CELL_FILE_MB,
 } from '../utils/cellTypes.js';
 import { backdrop } from '../utils/backdrop';
 import styles from './CellViewer.module.css';
@@ -246,6 +246,7 @@ const INLINE_EDITORS = new Set(['uuid', 'date', 'time', 'datetime', 'array', 'en
 export default function CellViewer({ value, columnName, column, engine, engineKind, onClose, onReplace }) {
   const [mode, setMode] = useState('auto');
   const [copied, setCopied] = useState(false);
+  const [loadError, setLoadError] = useState('');
   // null means "untouched". Keeping that distinct from '' is what lets an
   // unedited cell be left exactly as it was found.
   const [draft, setDraft] = useState(null);
@@ -365,6 +366,10 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
    */
   const loadFromFile = (file) => {
     if (!file || !onReplace) return;
+    if (file.size > MAX_CELL_FILE_MB * 1024 * 1024) {
+      setLoadError(`${file.name} is larger than ${MAX_CELL_FILE_MB} MB, the most a file in a cell may be.`);
+      return;
+    }
     const reader = new FileReader();
     // A binary column takes the file's bytes, in the shape the server sends them.
     if (bufferBytes(value) || ['hex', 'image'].includes(typeEditor)) {
@@ -540,6 +545,12 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
           <div className={styles.toolbar}>
             <Lock size={13} className={styles.icon} />
             <span className={styles.hint}>{lockedWhy}</span>
+          </div>
+        )}
+
+        {loadError && (
+          <div className={styles.toolbar}>
+            <span className={styles.hint} style={{ color: 'var(--tint-red-text)' }} role="alert">{loadError}</span>
           </div>
         )}
 
