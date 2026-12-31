@@ -79,17 +79,3 @@ export function describeReference(ref) {
   const cols = (ref.columns || []).join(', ');
   return `${ref.table}.${cols}${ref.viaVirtual ? ' (virtual)' : ''}`;
 }
-
-/**
- * Group references by child table, so a table with three FKs to the same
- * parent appears once with three ways in rather than as three rows.
- */
-export function groupByTable(refs) {
-  const byTable = new Map();
-  for (const r of refs || []) {
-    const key = `${r.schema ?? ''}.${r.table}`;
-    if (!byTable.has(key)) byTable.set(key, { table: r.table, schema: r.schema, refs: [] });
-    byTable.get(key).refs.push(r);
-  }
-  return [...byTable.values()];
-}

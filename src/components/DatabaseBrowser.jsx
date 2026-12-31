@@ -50,6 +50,7 @@ import { askConfirm } from '../utils/dialogs';
 import { loadOverlay } from '../utils/descriptions';
 import { downloadDbDocs } from '../utils/dbDocsGenerate';
 import { downloadSqlDump, dumpMessage } from '../utils/sqlDumpExport';
+import { handoff } from './handoff';
 
 // Module-scoped so the connection-list renderers can reference it before the
 // component's early returns (a function-scoped `const` here lands in the TDZ and
@@ -465,7 +466,7 @@ export default function DatabaseBrowser() {
       return;
     }
 
-    window.__importedSchema = { measurements, rows };
+    handoff.importedSchema = { measurements, rows };
     setActiveModal('importSchema');
     toast(`Ready to import ${rows.length} fields + ${(schema.routines || []).length} routines from ${schema.database}`, 'info');
   };

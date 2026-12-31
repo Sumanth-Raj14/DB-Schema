@@ -242,12 +242,6 @@ export function dropOrder(graph, keys) {
   return { order, cyclic: [...remaining], complete: remaining.size === 0, requested: want.size };
 }
 
-/** The reverse: a safe order to CREATE them. */
-export function createOrder(graph, keys) {
-  const r = dropOrder(graph, keys);
-  return { ...r, order: [...r.order].reverse() };
-}
-
 /**
  * A sentence for the confirm dialog before a DROP.
  *

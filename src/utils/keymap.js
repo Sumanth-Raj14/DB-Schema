@@ -213,14 +213,14 @@ export function conflictsIn(keymap) {
   const byKey = new Map();
   for (const b of keymap) {
     if (!b.chord) continue;
-    const key = `${b.when} ${b.chord}`;
+    const key = `${b.when}\x00${b.chord}`;
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key).push(b.command);
   }
   const conflicts = [];
   for (const [key, commands] of byKey) {
     if (commands.length > 1) {
-      const [when, chord] = key.split(' ');
+      const [when, chord] = key.split('\x00');
       conflicts.push({ chord, when, commands });
     }
   }

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './Sidebar.module.css';
 import anime from 'animejs';
-import { setEditMeasurementId } from './editMeasurement';
+import { setEditMeasurementId } from './handoff';
 
 export default function Sidebar() {
   const {

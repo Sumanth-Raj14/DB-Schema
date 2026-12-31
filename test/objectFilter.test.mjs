@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseFilter, matcher, matches, filterObjects, rankMatches,
-  bookmarkId, loadBookmarks, toggleBookmark, isBookmarked, bookmarksFor, pruneBookmarks,
+  bookmarkId, loadBookmarks, toggleBookmark, bookmarksFor, pruneBookmarks,
 } from '../src/utils/objectFilter.js';
 
 const OBJECTS = [
@@ -179,10 +179,11 @@ test('toggling adds and then removes', () => {
   withStorage(() => {
     const obj = { name: 'orders', schema: 'public', type: 'table' };
     toggleBookmark(7, obj);
-    assert.equal(isBookmarked(7, obj), true);
-    assert.equal(isBookmarked(8, obj), false, 'not on another connection');
+    const ids = () => loadBookmarks().map((b) => b.id);
+    assert.deepEqual(ids(), [bookmarkId(7, 'public', 'orders')]);
+    assert.ok(!ids().includes(bookmarkId(8, 'public', 'orders')), 'not on another connection');
     toggleBookmark(7, obj);
-    assert.equal(isBookmarked(7, obj), false);
+    assert.deepEqual(ids(), []);
   });
 });
 

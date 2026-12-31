@@ -41,11 +41,6 @@ export function nextSort(current, column, { additive = false } = {}) {
     .filter((t) => t.dir);
 }
 
-/** Remove one column from the sort. */
-export function removeSort(current, column) {
-  return (current || []).filter((t) => t.col !== column);
-}
-
 /** The 1-based position of a column in the sort, or 0 if it is not sorted. */
 export function sortPosition(current, column) {
   const i = (current || []).findIndex((t) => t.col === column);
@@ -61,56 +56,6 @@ export function describeSort(current) {
   const list = current || [];
   if (!list.length) return 'unsorted';
   return list.map((t) => `${t.col} ${t.dir.toLowerCase()}`).join(', then ');
-}
-
-/**
- * Sort rows client-side, for buffers already fetched.
- *
- * The grid normally sorts server-side, but a saved layout applied to a loaded
- * buffer should reorder immediately rather than waiting for a refetch.
- * Comparison is type-aware: string compare on numbers puts 10 before 9.
- */
-export function sortRows(rows, order) {
-  const terms = (order || []).filter((t) => t && t.col);
-  if (!terms.length) return rows || [];
-
-  const cmp = (a, b) => {
-    for (const t of terms) {
-      const av = a?.[t.col];
-      const bv = b?.[t.col];
-      let d = compareValues(av, bv);
-      if (t.dir === 'DESC') d = -d;
-      if (d !== 0) return d;
-    }
-    return 0;
-  };
-  // Copy first: sorting the caller's array in place would mutate the buffer the
-  // virtual scroller is reading from.
-  return [...(rows || [])].sort(cmp);
-}
-
-export function compareValues(a, b) {
-  // NULLs sort last in both directions, which is what a reader expects even
-  // though SQL engines disagree with each other about it.
-  const an = a === null || a === undefined;
-  const bn = b === null || b === undefined;
-  if (an && bn) return 0;
-  if (an) return 1;
-  if (bn) return -1;
-
-  const na = typeof a === 'number' ? a : Number(a);
-  const nb = typeof b === 'number' ? b : Number(b);
-  const bothNumeric = !Number.isNaN(na) && !Number.isNaN(nb)
-    && String(a).trim() !== '' && String(b).trim() !== '';
-  if (bothNumeric) return na === nb ? 0 : (na < nb ? -1 : 1);
-
-  if (a instanceof Date || b instanceof Date) {
-    const da = new Date(a).getTime();
-    const db = new Date(b).getTime();
-    if (!Number.isNaN(da) && !Number.isNaN(db)) return da === db ? 0 : (da < db ? -1 : 1);
-  }
-
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 
 /* ── frozen columns ──────────────────────────────────────────────────────── */

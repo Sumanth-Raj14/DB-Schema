@@ -64,5 +64,3 @@ export function fromMermaid(text) {
 
   return { measurements, rows };
 }
-
-export default fromMermaid;

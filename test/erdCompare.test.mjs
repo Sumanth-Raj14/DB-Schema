@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compareTints, compareSummary, unchangedTables, COMPARE_COLORS, COMPARE_LEGEND,
+  compareTints, compareSummary, unchangedTables, COMPARE_COLORS,
 } from '../src/utils/erdCompare.js';
 import { compareSchemas } from '../src/utils/schemaCompare.js';
 
@@ -62,16 +62,8 @@ test('unchangedTables returns what the diff did not touch', () => {
   assert.deepEqual([...un].sort(), ['w', 'z']);
 });
 
-test('every legend entry has a colour that some status actually uses', () => {
-  assert.ok(COMPARE_LEGEND.length >= 3);
-  for (const row of COMPARE_LEGEND) {
-    assert.ok(row.label?.trim(), `${row.status} has no label`);
-    assert.equal(row.color, COMPARE_COLORS[row.status], `${row.status} legend colour drifted from the tint`);
-  }
-  assert.equal(COMPARE_COLORS.identical, null, 'identical must have no colour');
-});
-
-test('the three status colours are distinguishable from each other', () => {
-  const used = COMPARE_LEGEND.map((r) => r.color);
-  assert.equal(new Set(used).size, used.length, 'two statuses share a colour');
+test('the three status colours differ, and identical has none', () => {
+  const { added, removed, changed, identical } = COMPARE_COLORS;
+  assert.equal(new Set([added, removed, changed]).size, 3, 'two statuses share a colour');
+  assert.equal(identical, null);
 });

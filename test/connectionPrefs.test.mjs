@@ -14,12 +14,12 @@ const prefs = await import('../src/utils/connectionPrefs.js');
 beforeEach(() => store.clear());
 
 test('favorites toggle on and off and persist', () => {
-  assert.equal(prefs.isFavorite(3), false);
+  assert.equal(prefs.loadFavorites().has(3), false);
   prefs.toggleFavorite(3);
-  assert.equal(prefs.isFavorite(3), true);
+  assert.equal(prefs.loadFavorites().has(3), true);
   assert.deepEqual([...prefs.loadFavorites()], [3]);
   prefs.toggleFavorite(3);
-  assert.equal(prefs.isFavorite(3), false);
+  assert.equal(prefs.loadFavorites().has(3), false);
 });
 
 test('recent list is most-recent-first, de-duped, capped at 8', () => {

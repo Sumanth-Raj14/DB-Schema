@@ -8,6 +8,7 @@ import { PassThrough } from 'node:stream';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { freePort, startApp, makeUserDb } from './helpers/gateServer.mjs';
 import { consoleCommand, startConsole, typeInto, isLocalRequest } from '../server/cliConsole.js';
@@ -223,6 +224,6 @@ test('the real psql, against a throwaway PostgreSQL', { skip: !process.env.PSQL_
     await server?.stop();
     await pg.stop();
     // Removed here, with retries: Windows holds the files a moment after the server has gone.
-    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).catch(() => {}); // Windows can hold PostgreSQL's files after it stops
   }
 });

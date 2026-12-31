@@ -165,8 +165,6 @@ export function parseGeometry(value) {
   return null;
 }
 
-export const isGeometry = (value) => parseGeometry(value) != null;
-
 // ── Rendering ────────────────────────────────────────────────────────────────
 
 /** Every coordinate in a geometry, flat. */

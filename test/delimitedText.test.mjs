@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseDelimited, formatDelimited, sniffDelimiter, toClipboardTsv, selectionToRows,
-  describeOptions, DELIMITERS, DELIMITER_BY_ID,
+  describeOptions, DELIMITERS,
 } from '../src/utils/delimitedText.js';
 
 test('a plain comma file parses', () => {
@@ -226,8 +226,6 @@ test('selectionToRows with no selection is empty, not a crash', () => {
 test('every named delimiter has a distinct character', () => {
   const chars = DELIMITERS.map((d) => d.char);
   assert.equal(new Set(chars).size, chars.length);
-  assert.equal(DELIMITER_BY_ID.tab, '\t');
-  assert.equal(DELIMITER_BY_ID.semicolon, ';');
 });
 
 test('describeOptions reads as a summary line', () => {

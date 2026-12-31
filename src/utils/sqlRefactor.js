@@ -248,23 +248,3 @@ function balanced(text) {
   }
   return d === 0;
 }
-
-/**
- * Table aliases declared in a script: `FROM orders o` / `JOIN x AS y`.
- * Used so a rename of the table also offers to update its alias sites.
- */
-export function findAliases(sql) {
-  const masked = maskForRefactor(String(sql ?? ''));
-  const out = [];
-  const re = /\b(?:from|join)\s+([a-zA-Z_][\w$]*(?:\s*\.\s*[a-zA-Z_][\w$]*)?)\s+(?:as\s+)?([a-zA-Z_][\w$]*)\b/gi;
-  let m;
-  const KEYWORDS = new Set(['on', 'where', 'group', 'order', 'having', 'limit', 'join', 'inner',
-    'left', 'right', 'full', 'cross', 'union', 'set', 'using', 'natural', 'outer']);
-  while ((m = re.exec(masked)) !== null) {
-    const alias = m[2];
-    // "FROM orders WHERE" would otherwise read WHERE as the alias.
-    if (KEYWORDS.has(alias.toLowerCase())) continue;
-    out.push({ table: m[1].replace(/\s+/g, ''), alias, offset: m.index });
-  }
-  return out;
-}

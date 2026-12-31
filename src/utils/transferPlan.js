@@ -196,18 +196,3 @@ export function describePlan(steps, losses = []) {
   if (lossy) bits.push(`${lossy} table${lossy === 1 ? '' : 's'} with a type that changes meaning`);
   return bits.length ? bits.join(', ') : 'nothing to transfer';
 }
-
-/**
- * The statements one step needs, in order.
- *
- * The foreign keys are deliberately NOT emitted here: they are added after
- * every table exists and every row is in, because a constraint created up
- * front rejects the rows a later table has not supplied yet.
- */
-export function stepStatements(step, { createTableDDL, dropSql, truncateSql }) {
-  const out = [];
-  if (step.dropFirst && dropSql) out.push(dropSql(step));
-  if (step.truncateFirst && truncateSql) out.push(truncateSql(step));
-  if (step.createTable && createTableDDL) out.push(createTableDDL(step.definition));
-  return out;
-}

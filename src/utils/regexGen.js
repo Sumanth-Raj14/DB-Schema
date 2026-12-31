@@ -250,11 +250,6 @@ export function compilePattern(pattern) {
   };
 }
 
-/** One-shot: generate a single value for a pattern. */
-export function fromRegex(pattern, rng = Math.random) {
-  return compilePattern(pattern).generate(rng);
-}
-
 /**
  * Is this pattern something the generator can handle?
  * @returns {{ok, error}}

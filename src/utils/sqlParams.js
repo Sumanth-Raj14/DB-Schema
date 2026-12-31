@@ -147,9 +147,3 @@ export function reconcile(found, previous = {}) {
   for (const p of found) next[p.name] = previous[p.name] ?? '';
   return next;
 }
-
-/** A one-line summary for the status bar. */
-export function describeParams(found) {
-  if (!found.length) return '';
-  return `${found.length} parameter${found.length === 1 ? '' : 's'}: ${found.map((p) => p.name).join(', ')}`;
-}

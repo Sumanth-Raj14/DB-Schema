@@ -210,7 +210,9 @@ try {
     await press('button', 'View data');
     const grid = '[aria-label="Data — customers"]';
     const there = () => page.evaluate((s) => !!document.querySelector(s), grid);
-    const asked = () => page.evaluate(() => document.querySelectorAll('[aria-modal="true"]').length);
+    // Every window is marked modal, so a question is a modal other than the grid itself.
+    const question = `[aria-modal="true"]:not(${grid})`;
+    const asked = () => page.evaluate((s) => document.querySelectorAll(s).length, question);
     const escape = async () => { await page.keyboard.press('Escape'); await sleep(250); };
     const says = (text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 15000 }, text);
     await page.waitForSelector(`${grid} tbody td span`);
@@ -232,13 +234,13 @@ try {
     const kept = [];
     for (const way of [escape, () => page.mouse.click(4, 4), () => press(`${grid} button[title="Close (Esc)"]`)]) {
       await way(); await sleep(250);
-      await escape();                                  // the question keeps the key to itself
-      kept.push(await there() && await asked() === 1);
-      await press('[aria-modal="true"] button', 'Cancel'); await sleep(250);
+      const once = await asked() === 1;
+      await escape();                                  // Cancel: only the question goes
+      kept.push(once && await asked() === 0 && await there());
     }
     report(kept.every(Boolean), 'data grid: Escape, a click outside and X each ask before uncommitted changes are dropped', kept.join());
     await press(`${grid} button[title="Close (Esc)"]`);
-    await press('[aria-modal="true"] button', 'Discard');
+    await press(`${question} button`, 'Discard');
     await sleep(300);
     report(!(await there()), 'data grid: closes once the loss is accepted');
   }));

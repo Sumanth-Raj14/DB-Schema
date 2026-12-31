@@ -30,10 +30,6 @@ export function toggleFavorite(id) {
   return set;
 }
 
-export function isFavorite(id) {
-  return loadFavorites().has(Number(id));
-}
-
 /** @returns {number[]} recently-connected ids, most-recent first. */
 export function loadRecent() {
   return (read(RECENT_KEY, []) || []).map(Number);

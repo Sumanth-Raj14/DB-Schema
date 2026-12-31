@@ -4,8 +4,9 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
 import EmbeddedPostgres from 'embedded-postgres';
@@ -83,7 +84,7 @@ END $$`);
 after(async () => {
   await admin?.end();
   await server?.stop();
-  if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).catch(() => {}); // Windows can hold PostgreSQL's files after it stops
 });
 
 const count = async () => Number((await admin.query('SELECT count(*) FROM t')).rows[0].count);

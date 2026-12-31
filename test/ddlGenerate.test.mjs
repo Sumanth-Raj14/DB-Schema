@@ -103,7 +103,7 @@ test('mssql: sp_rename for table and column, ALTER COLUMN for type', () => {
 });
 
 import Database from 'better-sqlite3';
-import { createTableDDL, schemaToSQL, dataQuery } from '../src/utils/ddlGenerate.js';
+import { createTableDDL, schemaToSQL } from '../src/utils/ddlGenerate.js';
 
 const relModel = {
   engine: 'postgresql', database: 'shop', extensions: [],
@@ -142,12 +142,6 @@ test('schemaToSQL keeps the foreign keys on SQLite, which has no ALTER for them'
   const [fk] = db.pragma('foreign_key_list(orders)');
   assert.deepEqual([fk.table, fk.from, fk.to, fk.on_delete], ['customers', 'customer_id', 'id', 'CASCADE']);
   db.close();
-});
-
-test('dataQuery paginates per dialect', () => {
-  assert.equal(dataQuery({ name: 't' }, { page: 2, pageSize: 50, dialect: 'postgresql' }), 'SELECT * FROM "t" LIMIT 50 OFFSET 100;');
-  assert.match(dataQuery({ name: 't' }, { dialect: 'mssql' }), /OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY/);
-  assert.equal(dataQuery({ schema: 's', name: 't' }, { dialect: 'postgresql', multi: true }), 'SELECT * FROM "s"."t" LIMIT 100 OFFSET 0;');
 });
 
 import { dropForeignKeyDDL, foreignKeyDDL as fkDDL2 } from '../src/utils/ddlGenerate.js';

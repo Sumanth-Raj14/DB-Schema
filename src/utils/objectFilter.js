@@ -181,11 +181,6 @@ export function toggleBookmark(connectionId, obj) {
   return save(list);
 }
 
-export function isBookmarked(connectionId, obj, list = null) {
-  const id = bookmarkId(connectionId, obj?.schema, obj?.name);
-  return (list || loadBookmarks()).some((b) => b.id === id);
-}
-
 /** The bookmarks for one connection, in a stable order. */
 export function bookmarksFor(connectionId, list = null) {
   return (list || loadBookmarks())

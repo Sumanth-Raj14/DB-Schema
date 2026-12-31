@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  incomingReferences, childFilterFor, describeReference, groupByTable,
+  incomingReferences, childFilterFor, describeReference,
 } from '../src/utils/references.js';
 
 const MODEL = {
@@ -127,24 +127,3 @@ test('childFilterFor handles missing input', () => {
   assert.equal(childFilterFor({ columns: ['a'], refColumns: ['b'] }, null), null);
 });
 
-/* ── grouping ──────────────────────────────────────────────────────────── */
-
-test('groupByTable collapses several FKs to one child table', () => {
-  const groups = groupByTable(incomingReferences(MODEL, 'customers'));
-  assert.equal(groups.length, 2, 'invoices appears once despite two foreign keys');
-  const invoices = groups.find((g) => g.table === 'invoices');
-  assert.equal(invoices.refs.length, 2);
-});
-
-test('groupByTable keeps same-named tables in different schemas apart', () => {
-  const refs = [
-    { table: 't', schema: 'x', columns: ['a'], refColumns: ['id'] },
-    { table: 't', schema: 'y', columns: ['a'], refColumns: ['id'] },
-  ];
-  assert.equal(groupByTable(refs).length, 2);
-});
-
-test('groupByTable handles nothing', () => {
-  assert.deepEqual(groupByTable([]), []);
-  assert.deepEqual(groupByTable(null), []);
-});

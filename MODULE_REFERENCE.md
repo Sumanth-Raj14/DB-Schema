@@ -122,7 +122,6 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
   - `formatType(col)` — display-friendly SQL type string (e.g. `varchar(255)`, `numeric(10,2)`).
   - `buildRelationalSchema(raw, opts)` — normalizes a raw introspection payload (from any engine) into a `RelationalSchema`; accepts `opts.engine`, `opts.database`.
   - `allTables(schema)` — flat array of all tables and views across all schemas.
-  - `schemaStats(schema)` — `{ tableCount, viewCount, columnCount, fkCount, schemaCount }` summary.
   - `computeRelationships(schema)` — returns `Relationship[]` edges `{ fromSchema, fromTable, fromColumn, toSchema, toTable, toColumn, constraint, onDelete, onUpdate }` used by the ERD renderer.
 - **Dependencies:** none (pure).
 - **Failure modes:** malformed raw input → partial/empty schema (graceful); unknown column types → `rawType` passed through unchanged.
@@ -157,7 +156,6 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 - **Exports:**
   - `loadFavorites()` → `Set<number>` of favorite connection ids.
   - `toggleFavorite(id)` → new `Set<number>` after toggle.
-  - `isFavorite(id)` → `boolean`.
   - `loadRecent()` → `number[]` most-recent-first (max 8).
   - `pushRecent(id)` → updated recent list after recording a successful connect.
   - `pruneMissing(existingIds)` — removes stale ids from both stores (call after connection delete).
@@ -199,10 +197,8 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 - **Exports:**
   - `diffTableToDDL(before, edited, dialect?)` → `string[]` ALTER statements (empty when no changes). Handles rename table, rename/retype columns (MySQL `CHANGE COLUMN`, MSSQL `sp_rename`, standard `RENAME COLUMN`), ADD COLUMN, DROP COLUMN.
   - `dropForeignKeyDDL(spec, dialect?)` → single DROP CONSTRAINT statement.
-  - `diffTableToSQL(before, edited, dialect?)` → `diffTableToDDL` joined as a single string.
   - `createTableDDL(table, dialect?, opts?)` → full `CREATE TABLE` statement.
   - `schemaToSQL(model, dialect?)` → full export script: all CREATE TABLE statements + FK ALTER statements.
-  - `dataQuery(table, opts?)` → dialect-aware `SELECT * FROM … LIMIT … OFFSET …` for pagination.
   - `splitStatements(sql)` → `string[]` non-empty, non-comment-only statements (used by `applyMigration`).
   - `foreignKeyDDL(spec, dialect?)` → `ADD CONSTRAINT … FOREIGN KEY … REFERENCES …` statement; falls back to a comment when SQLite (no ALTER ADD FK).
 - **Dependencies:** `relationalModel.allTables`.
@@ -571,10 +567,10 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 - **Responsibilities:** a data-driven `GROUPS` map (querying rows, aggregates & grouping, joining tables, changing data, table & schema DDL, …), each a list of `[description, snippet]` pairs, so the markup stays one small render.
 - **Dependencies:** `SqlCheatSheet.module.css`.
 
-### `src/components/editMeasurement.js`
-- **Purpose:** One-line handoff used by `Sidebar` to tell `MeasurementModal` (in `Modals.jsx`) which measurement to edit.
-- **Public interface:** `setEditMeasurementId(id)` — writes `window.__editMeasurementId`.
-- **Notes:** `window.__editMeasurementId` stays the single store because `Diagram.jsx` and `PropertiesPanel.jsx` also assign it directly.
+### `src/components/handoff.js`
+- **Purpose:** What one component hands to the window it opens: the yes/no question and its action, the schema read from a database, and the measurement to edit.
+- **Public interface:** `handoff` (`confirm`, `importedSchema`, `editMeasurementId`), `setEditMeasurementId(id)`.
+- **Notes:** set it, then call `setActiveModal()`.
 
 ---
 
@@ -682,7 +678,7 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 
 ### `src/utils/geometry.js`
 - **Purpose:** Read a spatial column and turn it into something you can look at.
-- **Exports:** `parseWkt(text)`, `parseGeometry(value)`, `isGeometry(value)`, `geometryToSvg(geometry, { size, padding })`.
+- **Exports:** `parseWkt(text)`, `parseGeometry(value)`, `geometryToSvg(geometry, { size, padding })`.
 - **Responsibilities:** accepts all three shapes a driver hands back — **WKB hex** (what PostGIS returns from a plain `SELECT`, optionally EWKB with an SRID), **WKT/EWKT** (`POINT(1 2)`, `SRID=4326;POINT(1 2)`), and **GeoJSON** (from `ST_AsGeoJSON` or a JSON column) — normalises all of them to a GeoJSON geometry, then flattens it to SVG path data.
 - **Key internal logic:** `hexToBytes` rejects anything that isn't clean, even-length hex (tolerating a leading `\x`); the WKB `reader` re-reads the byte order per geometry as the spec allows, and decodes the EWKB high-bit flags for Z (`0x80000000`), M (`0x40000000`) and SRID (`0x20000000`). `GEOM_TYPES` covers Point through GeometryCollection.
 - **Dependencies:** none (pure).
@@ -771,7 +767,7 @@ The exporters and importers behind the schema-builder export menu and the revers
 
 ### `src/utils/formats/baseType.js`
 - **Purpose:** The shared base-type ladder every exporter in this folder uses.
-- **Exports:** `BASES` (`int`, `bigint`, `float`, `boolean`, `decimal`, `string`, `text`, `date`, `datetime`, `time`, `uuid`, `json`, `binary` — the first four are the historical set and must never be renumbered), `sqlBase(sqlType)` → canonical base or `null`, `baseType(row)`.
+- **Exports:** `sqlBase(sqlType)` → canonical base or `null`, `baseType(row)`.
 - **Key internal logic:** two worlds feed these exporters — the PLC register model (`dtype` u16/i32/f32/bit0…, `itype`) and a live SQL database (a real `sqlType`). The PLC vocabulary is entirely numeric and cannot express text, dates or JSON, so **`sqlType` wins whenever present**; without it the original PLC ladder runs unchanged and existing behaviour is byte-identical. `sqlBase` matches longest-concept-first (`timestamp` before `time`, `bigint` before `int`) and puts exact decimals before floats so money never becomes a float.
 - **Dependencies:** none.
 
@@ -1126,7 +1122,7 @@ Per-engine modules lazily imported by `server/drivers.js` (`case 'odbc': return 
 - **`scripts/generate-docs.cjs`** — renders `docs/USER_GUIDE.html` to `docs/USER_GUIDE.pdf` (headless puppeteer, A4, backgrounds on) and to `.docx` via the `docx` package.
 - **`scripts/make-sample-db.cjs`** — generates a realistic relational SQLite database for verifying the discovery and ERD paths end to end. `node scripts/make-sample-db.cjs [outPath]`, default `data/sample-shop.db`.
 - **`scripts/seed-learn-db.mjs`** — seeds the deterministic e-commerce teaching dataset. `seedDatabase(db)` populates **any** better-sqlite3 handle — the on-disk `data/learn.db` for read-only lessons and fresh in-memory databases for the writable sandbox — with byte-identical data every call (a local seeded LCG), which is exactly what makes the sandbox grader's user-effect vs solution-effect comparison fair. Regenerate with `node scripts/seed-learn-db.mjs`.
-- **`scripts/verify-*.cjs`** — 13 puppeteer harnesses that drive the **real running app** and screenshot the result: `verify-advisor`, `verify-aimodal`, `verify-askai`, `verify-connections`, `verify-data`, `verify-drag`, `verify-dropfk`, `verify-edit`, `verify-erd`, `verify-explorer`, `verify-multiselect`, `verify-persist`, `verify-tabs`. Each takes `URL` (default `http://localhost:5188`) and `OUT` (default a temp PNG) from the environment and drives the UI by visible text.
+- **`scripts/verify-*.cjs`** — puppeteer harnesses that drive the **real running app** and screenshot the result: `verify-advisor`, `verify-aimodal`, `verify-askai`, `verify-connections`, `verify-data`, `verify-drag`, `verify-dropfk`, `verify-edit`, `verify-erd`, `verify-explorer`, `verify-multiselect`, `verify-tabs`. Each takes `URL` (default `http://localhost:5188`) and `OUT` (default a temp PNG) from the environment and drives the UI by visible text.
 - **`scripts/benchmark/`** — `generate-schema.mjs` (synthetic large-schema generator) and `bench.md` (recorded results).
 
 ---

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  findParams, bindParams, coerceValue, reconcile, describeParams, STYLES,
+  findParams, bindParams, coerceValue, reconcile, STYLES,
 } from '../src/utils/sqlParams.js';
 
 /* ── detection ─────────────────────────────────────────────────────────── */
@@ -177,8 +177,3 @@ test('reconcile keeps values the new statement still needs', () => {
   assert.equal('b' in next, false, 'a parameter no longer used is dropped');
 });
 
-test('describeParams summarises for the status bar', () => {
-  assert.equal(describeParams([]), '');
-  assert.match(describeParams(findParams('SELECT :a, :b')), /2 parameters: a, b/);
-  assert.match(describeParams(findParams('SELECT :only')), /1 parameter: only/);
-});

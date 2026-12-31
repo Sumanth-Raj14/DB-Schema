@@ -10,12 +10,6 @@
 // export from a live database can carry honest types. Without it the original
 // PLC ladder applies unchanged, so existing behaviour is byte-identical.
 
-/** Canonical bases. The first four are the historical set — never renumber them. */
-export const BASES = [
-  'int', 'bigint', 'float', 'boolean',
-  'decimal', 'string', 'text', 'date', 'datetime', 'time', 'uuid', 'json', 'binary',
-];
-
 /**
  * Map a real SQL type name to a canonical base, or null when unrecognised
  * (the caller then falls back to the PLC ladder rather than guessing).

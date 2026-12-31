@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   dependencySql, foreignKeyEdges, keyOf, buildGraph,
-  impactOf, requiresOf, dropOrder, createOrder, describeImpact,
+  impactOf, requiresOf, dropOrder, describeImpact,
 } from '../server/dependencies.js';
 
 /** An edge: `dep` is built on `ref`. */
@@ -116,11 +116,6 @@ test('drop order puts dependents before what they depend on', () => {
   assert.ok(at('v3') < at('v2'), 'v3 must go before v2');
   assert.ok(at('v2') < at('v1'), 'v2 must go before v1');
   assert.ok(at('v1') < at('t'), 'v1 must go before t');
-});
-
-test('create order is the exact reverse', () => {
-  const keys = ['t', 'v1', 'v2'].map((n) => keyOf('public', n));
-  assert.deepEqual(createOrder(CHAIN, keys).order, [...dropOrder(CHAIN, keys).order].reverse());
 });
 
 test('an object outside the set does not hold up the ordering', () => {

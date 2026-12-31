@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  blockingSql, supportsLockChain, parseBlockers, analyseLocks,
+  blockingSql, parseBlockers, analyseLocks,
   descendants, chainFor, findCycles, summarise,
 } from '../server/lockChain.js';
 
@@ -173,12 +173,12 @@ test('the summary names the size of the problem', () => {
 });
 
 test('the engines that can report a chain are known', () => {
-  assert.equal(supportsLockChain('postgres'), true);
-  assert.equal(supportsLockChain('mysql'), true);
-  assert.equal(supportsLockChain('mssql'), true);
-  assert.equal(supportsLockChain('oracle'), true);
-  assert.equal(supportsLockChain('sqlite'), false, 'one writer at a time — no chain to report');
-  assert.equal(supportsLockChain('mongodb'), false);
+  assert.equal(blockingSql('postgres') !== null, true);
+  assert.equal(blockingSql('mysql') !== null, true);
+  assert.equal(blockingSql('mssql') !== null, true);
+  assert.equal(blockingSql('oracle') !== null, true);
+  assert.equal(blockingSql('sqlite') !== null, false, 'one writer at a time — no chain to report');
+  assert.equal(blockingSql('mongodb') !== null, false);
   assert.equal(blockingSql('sqlite'), null);
 });
 

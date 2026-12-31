@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NOTATIONS, NOTATION_IDS, endpointMarker, endDirection, dashesNonIdentifying, notationHint,
+  NOTATIONS, NOTATION_IDS, endpointMarker, dashesNonIdentifying, notationHint,
 } from '../src/utils/erdNotation.js';
 
 const GEO = { x: 100, y: 100, dx: 1, dy: 0 }; // endpoint, pointing right
@@ -70,14 +70,6 @@ test('markers follow the line direction', () => {
   const right = endpointMarker({ many: true }, 'crowsfoot', { x: 0, y: 0, dx: 1, dy: 0 });
   const down = endpointMarker({ many: true }, 'crowsfoot', { x: 0, y: 0, dx: 0, dy: 1 });
   assert.notEqual(right.paths[0], down.paths[0], 'a vertical edge must not reuse horizontal geometry');
-});
-
-test('endDirection returns a unit vector, and survives a zero-length edge', () => {
-  const d = endDirection({ x: 10, y: 0 }, { x: 0, y: 0 });
-  assert.ok(Math.abs(Math.hypot(d.dx, d.dy) - 1) < 1e-9);
-  assert.equal(d.dx, 1);
-  const degenerate = endDirection({ x: 5, y: 5 }, { x: 5, y: 5 });
-  assert.ok(Number.isFinite(degenerate.dx) && Number.isFinite(degenerate.dy), 'must not be NaN');
 });
 
 test('only IDEF1X dashes non-identifying relationships', () => {

@@ -91,18 +91,6 @@ export function endpointMarker(spec, notation, geo) {
   return out;
 }
 
-/**
- * The unit vector along the last leg of an orthogonal path, so a marker at the
- * endpoint points the right way. Falls back to horizontal for a degenerate path.
- */
-export function endDirection(fromPt, toPt) {
-  const dx = fromPt.x - toPt.x;
-  const dy = fromPt.y - toPt.y;
-  const len = Math.hypot(dx, dy);
-  if (!len) return { dx: 1, dy: 0 };
-  return { dx: dx / len, dy: dy / len };
-}
-
 /** Whether this notation wants a dashed line for a non-identifying relationship. */
 export function dashesNonIdentifying(notation) {
   return notation === 'idef1x';

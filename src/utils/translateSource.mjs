@@ -16,7 +16,7 @@ const PHRASE_PROPS = /^(body|error|err|text)$/;
 const isPhrase = (n) => (n?.type === 'LogicalExpression' ? isPhrase(n.right) : n?.type === 'BinaryExpression' ? isPhrase(n.left)
   : n?.type === 'ParenthesizedExpression' ? isPhrase(n.expression) : n?.type === 'ConditionalExpression' ? isPhrase(n.consequent) || isPhrase(n.alternate) : /^(?!\p{Lu}{4})\p{Lu}[\p{L}’']+ \S*\p{Ll}/u.test(n?.type === 'TemplateLiteral' ? n.quasis[0].value.cooked + (n.quasis.length > 1 ? 'x' : '') : ending(n) ?? ''));
 /** Variables that hold what a person reads, and tables of such text: CONTEXT_LABEL = { global: 'Everywhere' }. */
-const NAMES = /^(__confirmMsg|msg|message|label|title|hint|heading|subtitle|note|verb|summary|review|labelsNote|memoryNote|criterion)$/;
+const NAMES = /^(msg|message|label|title|hint|heading|subtitle|note|verb|summary|review|labelsNote|memoryNote|criterion)$/;
 const TABLES = /(LABELS?|TITLES?|HINTS?|[A-Z]_NAMES)$/;
 const CALLS = /^(toast|setError|setErr|setMessage|setMsg|setNotice|setInfo|confirm|ensureComplete|set\w*(Error|Notice|Problem))$/;
 /** Helpers inside components that take a heading or a tooltip somewhere among their arguments. */

@@ -262,10 +262,6 @@ export function dropForeignKeyDDL(spec, dialect = 'postgresql') {
   return `ALTER TABLE ${from} DROP CONSTRAINT ${q(spec.name)};`;
 }
 
-export function diffTableToSQL(before, edited, dialect = 'postgresql') {
-  return diffTableToDDL(before, edited, dialect).join('\n');
-}
-
 /** CREATE TABLE DDL for a relational-model table (PK inline; FKs added separately). */
 export function createTableDDL(table, dialect = 'postgresql', opts = {}) {
   const q = (n) => quoteIdent(n, dialect);
@@ -315,18 +311,6 @@ export function schemaToSQL(model, dialect = 'postgresql') {
     if (!sql.startsWith('--')) fks.push(sql);
   }));
   return [...creates, ...(fks.length ? ['', '-- Foreign keys', ...fks] : [])].join('\n');
-}
-
-/** Paginated SELECT for the data browser (dialect-aware OFFSET/LIMIT). */
-export function dataQuery(table, opts = {}) {
-  const { page = 0, pageSize = 100, dialect = 'postgresql', multi = false } = opts;
-  const q = (n) => quoteIdent(n, dialect);
-  const ref = multi && table.schema ? `${q(table.schema)}.${q(table.name)}` : q(table.name);
-  const offset = page * pageSize;
-  if (isMssql(dialect)) {
-    return `SELECT * FROM ${ref} ORDER BY (SELECT NULL) OFFSET ${offset} ROWS FETCH NEXT ${pageSize} ROWS ONLY;`;
-  }
-  return `SELECT * FROM ${ref} LIMIT ${pageSize} OFFSET ${offset};`;
 }
 
 /**

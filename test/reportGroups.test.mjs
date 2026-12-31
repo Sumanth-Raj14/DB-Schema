@@ -5,7 +5,7 @@
 // at the right depth in the right place, and they sum the right subset.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGroupedRows, describeGrouping, countKinds } from '../src/utils/reportGroups.js';
+import { buildGroupedRows, countKinds } from '../src/utils/reportGroups.js';
 
 const ROWS = [
   { region: 'EU', country: 'UK', city: 'London', sales: 100 },
@@ -133,12 +133,6 @@ test('several aggregates are all carried', () => {
 });
 
 /* ── the summary ───────────────────────────────────────────────────────── */
-
-test('the description counts rows and distinct group values', () => {
-  assert.equal(describeGrouping(ROWS, { groupBy: ['region', 'country'] }),
-    '5 rows · 2 region · 3 country');
-  assert.equal(describeGrouping(ROWS, {}), '5 rows');
-});
 
 test('countKinds tallies the render rows', () => {
   const { rows } = buildGroupedRows(ROWS, { groupBy: ['region'], aggregates: AGG });

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  findUsages, renameIdentifier, usageLines, extractCte, findAliases, needsQuoting,
+  findUsages, renameIdentifier, usageLines, extractCte, needsQuoting,
 } from '../src/utils/sqlRefactor.js';
 
 test('findUsages finds bare and quoted occurrences', () => {
@@ -118,23 +118,6 @@ test('extractCte refuses rather than guessing', () => {
   assert.match(unbalanced.reason, /unbalanced|complete/i);
 });
 
-test('findAliases reports table aliases', () => {
-  const a = findAliases('SELECT * FROM orders o JOIN customers AS c ON o.customer_id = c.id');
-  assert.deepEqual(a.map((x) => [x.table, x.alias]), [['orders', 'o'], ['customers', 'c']]);
-});
-
-test('findAliases does not read a keyword as an alias', () => {
-  // "FROM orders WHERE" must not yield alias "WHERE".
-  const a = findAliases('SELECT * FROM orders WHERE id = 1');
-  assert.deepEqual(a, []);
-});
-
-test('findAliases handles a schema-qualified table', () => {
-  const a = findAliases('SELECT * FROM shop.orders o');
-  assert.equal(a[0].table, 'shop.orders');
-  assert.equal(a[0].alias, 'o');
-});
-
 test('extractCte refuses a CTE name that is not a valid identifier', () => {
   const sql = 'SELECT * FROM (SELECT 1) t';
   const r = extractCte(sql, sql.indexOf('('), sql.indexOf(') t') + 1, 'my cte');
@@ -154,5 +137,4 @@ test('empty inputs are handled without throwing', () => {
   assert.deepEqual(findUsages('', 'x'), []);
   assert.deepEqual(findUsages('SELECT 1', ''), []);
   assert.equal(renameIdentifier('SELECT 1', 'x', '').count, 0);
-  assert.deepEqual(findAliases(''), []);
 });

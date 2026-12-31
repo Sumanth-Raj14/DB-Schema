@@ -6,6 +6,7 @@ import { useSchema } from '../contexts/SchemaContext';
 import { askConfirm } from '../utils/dialogs';
 import { LANGUAGES, language, setLanguage } from '../utils/i18n.js';
 import styles from './TopNav.module.css';
+import { handoff } from './handoff';
 
 export default function TopNav() {
   const {
@@ -74,10 +75,12 @@ export default function TopNav() {
   };
 
   const handleDiscard = () => {
-    window.__confirmMsg = 'Discard all pending changes? This cannot be undone.';
-    window.__confirmCb = () => {
-      discardChanges();
-      toast('Changes discarded', 'warn');
+    handoff.confirm = {
+      message: 'Discard all pending changes? This cannot be undone.',
+      onConfirm: () => {
+        discardChanges();
+        toast('Changes discarded', 'warn');
+      },
     };
     setActiveModal('confirm');
   };

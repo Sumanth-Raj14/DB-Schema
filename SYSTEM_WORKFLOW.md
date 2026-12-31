@@ -301,11 +301,11 @@ flowchart LR
 sequenceDiagram
   participant U as User (SchemaTree / ERD context menu)
   participant DM as DataModal.jsx
-  participant Q as /api/query
+  participant Q as /api/data/rows
 
   U->>DM: right-click table → "View data"\n(or context menu → View data)
-  DM->>Q: POST /api/query\n{ connId, sql: dataQuery(table, dialect, limit, offset) }
-  Note over DM: dataQuery → dialect-aware\nLIMIT/OFFSET (pg/mysql/sqlite/mssql)
+  DM->>Q: POST /api/data/rows\n{ connectionId, schema, table, page, pageSize, sort, filters }
+  Note over Q: the server builds the query\nfor the connection’s engine
   Q-->>DM: { rows, columns }
   DM->>U: paginated row grid\nnulls shown as ∅\nPrev / Next buttons
   U->>DM: Esc or close → unmount

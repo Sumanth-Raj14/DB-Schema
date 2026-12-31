@@ -27,15 +27,6 @@ export const COMPARE_COLORS = {
   identical: null,     // no tint: the unchanged majority must stay quiet
 };
 
-/** Hex equivalents for the legend swatch and anything printed (no CSS vars). */
-export const COMPARE_SWATCH = { green: '#16a34a', red: '#dc2626', orange: '#d97706' };
-
-export const COMPARE_LEGEND = [
-  { status: 'added',   color: COMPARE_COLORS.added,   label: 'Only here' },
-  { status: 'removed', color: COMPARE_COLORS.removed, label: 'Only in the other schema' },
-  { status: 'changed', color: COMPARE_COLORS.changed, label: 'Columns differ' },
-];
-
 /**
  * Map a compareSchemas() result to per-table tints.
  *

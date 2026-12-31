@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  nextSort, removeSort, sortPosition, sortDirection, describeSort,
-  sortRows, compareValues, frozenOffsets, frozenWidth, MAX_SORT_COLUMNS,
+  nextSort, sortPosition, sortDirection, describeSort,
+  frozenOffsets, frozenWidth, MAX_SORT_COLUMNS,
 } from '../src/utils/gridSort.js';
 
 /* ── click behaviour ───────────────────────────────────────────────────── */
@@ -49,11 +49,6 @@ test('the sort depth is capped', () => {
   assert.equal(s.length, MAX_SORT_COLUMNS);
 });
 
-test('removeSort drops one column and leaves the rest in order', () => {
-  const s = [{ col: 'a', dir: 'ASC' }, { col: 'b', dir: 'DESC' }, { col: 'c', dir: 'ASC' }];
-  assert.deepEqual(removeSort(s, 'b'), [{ col: 'a', dir: 'ASC' }, { col: 'c', dir: 'ASC' }]);
-});
-
 test('position and direction are reported for the header badge', () => {
   const s = [{ col: 'a', dir: 'ASC' }, { col: 'b', dir: 'DESC' }];
   assert.equal(sortPosition(s, 'a'), 1);
@@ -69,64 +64,6 @@ test('describeSort reads as English', () => {
     describeSort([{ col: 'country', dir: 'ASC' }, { col: 'name', dir: 'DESC' }]),
     'country asc, then name desc',
   );
-});
-
-/* ── comparison ────────────────────────────────────────────────────────── */
-
-test('numbers compare numerically, not as strings', () => {
-  // The bug this prevents: "10" sorting before "9".
-  assert.ok(compareValues(9, 10) < 0);
-  assert.ok(compareValues('9', '10') < 0);
-  assert.ok(compareValues('100', '99') > 0);
-});
-
-test('NULL sorts last regardless of direction', () => {
-  // Engines disagree about this; a reader does not — a blank belongs at the end.
-  assert.ok(compareValues(null, 'a') > 0);
-  assert.ok(compareValues('a', null) < 0);
-  assert.equal(compareValues(null, undefined), 0);
-});
-
-test('text compares case-insensitively and naturally', () => {
-  assert.ok(compareValues('apple', 'Banana') < 0, 'case must not dominate');
-  assert.ok(compareValues('item2', 'item10') < 0, 'natural ordering');
-});
-
-test('dates compare chronologically', () => {
-  assert.ok(compareValues(new Date('2024-01-01'), new Date('2024-06-01')) < 0);
-});
-
-/* ── row sorting ───────────────────────────────────────────────────────── */
-
-const ROWS = [
-  { country: 'UK', name: 'Bob', age: 30 },
-  { country: 'FR', name: 'Ada', age: 41 },
-  { country: 'UK', name: 'Ada', age: 25 },
-  { country: 'FR', name: 'Zoe', age: 9 },
-];
-
-test('sortRows applies the columns in order', () => {
-  const out = sortRows(ROWS, [{ col: 'country', dir: 'ASC' }, { col: 'name', dir: 'ASC' }]);
-  assert.deepEqual(out.map((r) => `${r.country}-${r.name}`), ['FR-Ada', 'FR-Zoe', 'UK-Ada', 'UK-Bob']);
-});
-
-test('the second column only breaks ties in the first', () => {
-  const out = sortRows(ROWS, [{ col: 'country', dir: 'DESC' }, { col: 'age', dir: 'ASC' }]);
-  assert.deepEqual(out.map((r) => `${r.country}${r.age}`), ['UK25', 'UK30', 'FR9', 'FR41']);
-});
-
-test('sortRows does not mutate the input', () => {
-  // The virtual scroller reads the same array; sorting in place would reorder
-  // rows under the user mid-scroll.
-  const original = [...ROWS];
-  sortRows(ROWS, [{ col: 'name', dir: 'ASC' }]);
-  assert.deepEqual(ROWS, original);
-});
-
-test('an empty sort returns the rows unchanged', () => {
-  assert.deepEqual(sortRows(ROWS, []), ROWS);
-  assert.deepEqual(sortRows(ROWS, null), ROWS);
-  assert.deepEqual(sortRows(null, [{ col: 'a', dir: 'ASC' }]), []);
 });
 
 /* ── frozen columns ────────────────────────────────────────────────────── */

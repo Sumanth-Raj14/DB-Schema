@@ -7,9 +7,7 @@
  * reason sqlInspect does: a real parser would reject the half-typed input that
  * is the only input this ever sees.
  *
- * sqlRefactor.findAliases covers the rename case and is deliberately left
- * alone — it only reports references that HAVE an alias, and keeps the schema
- * glued to the table name. Completion needs the opposite: "FROM orders" with no
+ * A rename only cares about references that have an alias; completion needs: "FROM orders" with no
  * alias still has to answer for "orders.", and the schema has to come back
  * separately so the caller can look the table up in the model.
  */

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { introspectSchema } from '../server/drivers.js';
-import { buildRelationalSchema, computeRelationships, schemaStats, allTables } from '../src/utils/relationalModel.js';
+import { buildRelationalSchema, computeRelationships, allTables } from '../src/utils/relationalModel.js';
 
 const require = createRequire(import.meta.url);
 
@@ -80,10 +80,6 @@ test('buildRelationalSchema groups objects into a schema tree', async () => {
   assert.deepEqual(main.tables.map(t => t.name), ['categories', 'order_items', 'orders', 'products']);
   assert.deepEqual(main.views.map(v => v.name), ['v_orders']);
   assert.ok(main.routines.some(r => r.type === 'trigger'));
-
-  const stats = schemaStats(model);
-  assert.equal(stats.tables, 4);
-  assert.equal(stats.views, 1);
 });
 
 test('computeRelationships derives FK edges with cardinality + self-reference', async () => {

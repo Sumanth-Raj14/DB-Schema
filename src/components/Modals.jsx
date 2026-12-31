@@ -16,6 +16,7 @@ import { api } from '../utils/api';
 import Diagnostics from './Diagnostics';
 import ShortcutsModal from './ShortcutsModal';
 import { dialog } from '../utils/dialog';
+import { handoff } from './handoff';
 
 /* unique row id for imported rows (module scope: only ever called from event handlers) */
 const genRowId = () => Date.now() + Math.random();
@@ -756,19 +757,17 @@ function LineProtocolModal({ close, measurements, rows, config, toast }) {
 /* ================================================================ */
 
 function ConfirmModal({ close }) {
-  const msg = window.__confirmMsg || 'Are you sure?';
-  const cb = window.__confirmCb;
+  const msg = handoff.confirm?.message || 'Are you sure?';
+  const cb = handoff.confirm?.onConfirm;
 
   const handleConfirm = () => {
     if (cb) cb();
-    window.__confirmCb = null;
-    window.__confirmMsg = '';
+    handoff.confirm = null;
     close();
   };
 
   const handleCancel = () => {
-    window.__confirmCb = null;
-    window.__confirmMsg = '';
+    handoff.confirm = null;
     close();
   };
 
@@ -794,7 +793,7 @@ function MeasurementModal({
   setActiveModal, mode
 }) {
   /* For edit mode, read the measurement id from the window global set by Sidebar */
-  const editId = mode === 'edit' ? window.__editMeasurementId : null;
+  const editId = mode === 'edit' ? handoff.editMeasurementId : null;
   const existing = mode === 'edit' ? measurements.find(m => m.id === editId) : null;
 
   const [id, setId] = useState(existing ? existing.id : '');
@@ -836,10 +835,12 @@ function MeasurementModal({
 
   const handleDelete = () => {
     if (!existing) return;
-    window.__confirmMsg = `Delete measurement "${existing.label}" and all its fields?`;
-    window.__confirmCb = () => {
-      deleteMeasurement(editId);
-      toast(`Measurement "${existing.label}" deleted`, 'info');
+    handoff.confirm = {
+      message: `Delete measurement "${existing.label}" and all its fields?`,
+      onConfirm: () => {
+        deleteMeasurement(editId);
+        toast(`Measurement "${existing.label}" deleted`, 'info');
+      },
     };
     close();
     setTimeout(() => setActiveModal('confirm'), 10);
@@ -1171,7 +1172,7 @@ function ImportModal({ close, setMeasurements, setRows, setConfig, SWATCHES, toa
 
 function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
   const [mode, setMode] = useState('append');
-  const imported = window.__importedSchema;
+  const imported = handoff.importedSchema;
   if (!imported) {
     return (
       <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label="Import Schema">
@@ -1197,7 +1198,7 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
       setRows(prev => [...prev, ...imported.rows]);
     }
     toast(`Imported ${imported.rows.length} fields from database`, 'success');
-    window.__importedSchema = null;
+    handoff.importedSchema = null;
     close();
   };
 
@@ -1233,7 +1234,7 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
       </div>
 
       <div className={styles.footer}>
-        <button data-dialog-close className="btn" onClick={() => { window.__importedSchema = null; close(); }}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={() => { handoff.importedSchema = null; close(); }}>Cancel</button>
         <button className="btn btn-g" onClick={handleImport}>Import</button>
       </div>
     </div>

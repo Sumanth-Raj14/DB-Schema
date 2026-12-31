@@ -94,22 +94,6 @@ function splitGroups(rows, col, sortMode) {
 }
 
 /**
- * A compact summary of the shape, for a header line.
- * "1,240 rows in 3 regions · 18 countries".
- */
-export function describeGrouping(rows, spec = {}) {
-  const groupBy = (spec.groupBy || []).filter(Boolean);
-  const n = (rows || []).length;
-  if (!groupBy.length) return `${n.toLocaleString()} row${n === 1 ? '' : 's'}`;
-  const parts = [`${n.toLocaleString()} row${n === 1 ? '' : 's'}`];
-  for (const col of groupBy) {
-    const distinct = new Set((rows || []).map((r) => keyText((r || {})[col]))).size;
-    parts.push(`${distinct} ${col}`);
-  }
-  return parts.join(' · ');
-}
-
-/**
  * Count of each render-row kind — used to decide whether the report has enough
  * structure to be worth a grouped layout at all.
  */

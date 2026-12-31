@@ -283,21 +283,6 @@ export function allTables(schema) {
   return schema.schemas.flatMap((s) => [...s.tables, ...s.views]);
 }
 
-/** Total object counts for headers/badges. */
-export function schemaStats(schema) {
-  let tables = 0, views = 0, routines = 0, columns = 0, foreignKeys = 0;
-  schema.schemas.forEach((s) => {
-    tables += s.tables.length;
-    views += s.views.length;
-    routines += s.routines.length;
-    [...s.tables, ...s.views].forEach((t) => {
-      columns += t.columns.length;
-      foreignKeys += t.foreignKeys.length;
-    });
-  });
-  return { schemas: schema.schemas.length, tables, views, routines, columns, foreignKeys };
-}
-
 /**
  * Derive ER-diagram relationship edges from foreign keys.
  * Resolves FK targets across schemas; classifies cardinality from whether the

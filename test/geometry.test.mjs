@@ -3,7 +3,7 @@
 // silently draws a shape somewhere in the Pacific.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseGeometry, parseWkt, geometryToSvg, isGeometry, mapFit, mapOnWorld } from '../src/utils/geometry.js';
+import { parseGeometry, parseWkt, geometryToSvg, mapFit, mapOnWorld } from '../src/utils/geometry.js';
 import worldLand from '../src/utils/worldLand.js';
 
 test('WKT: every geometry type round-trips to GeoJSON', () => {
@@ -64,8 +64,6 @@ test('anything that is not a geometry is refused, quietly', () => {
   for (const v of [null, undefined, '', 'hello', '12345', '{"a":1}', 'POINTY(1 2)', 'zzzz', 42, {}]) {
     assert.equal(parseGeometry(v), null, `${JSON.stringify(v)} must not parse`);
   }
-  assert.equal(isGeometry('POINT(1 2)'), true);
-  assert.equal(isGeometry('not a shape'), false);
 });
 
 test('rendering fits the shape into a box and flips Y for screen coordinates', () => {

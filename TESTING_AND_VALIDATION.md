@@ -12,8 +12,8 @@ Cross-refs: [`docs/QA_CHECKLIST.md`](docs/QA_CHECKLIST.md) (manual live-DB QA),
   tree, connection utilities, DDL generation, error classification) is exhaustively unit-tested.
 - **Server routes** are integration-tested by spawning the real Express app against a throwaway SQLite
   (`DB_PATH` override) and asserting over HTTP `fetch`.
-- **Live-DB paths** (real Postgres/MySQL/SQL Server/Oracle/MongoDB connect/query/introspect) are covered
-  by the **manual QA checklist** — they cannot run headless in CI. This is the primary validation gap
+- **Live-DB paths** (real Postgres/MySQL/SQL Server/Oracle/MongoDB connect/query/introspect) are not proven by
+  `npm test` alone: see the live checks in §4 and the **manual QA checklist**. This is the primary validation gap
   (see §9).
 - **SQLite** is fully live-verified end-to-end: introspect, data browser, apply `CREATE INDEX` with
   `ALLOW_DB_WRITES=1` (see §9).
@@ -46,7 +46,7 @@ Run: `npm test` · `npm run build` · `npm run lint`.
 
 | Suite | Covers |
 |---|---|
-| `relationalModel.test.mjs` | `buildRelationalSchema`, `computeRelationships`, `allTables`, `schemaStats`, `formatType`; composite FK grouping, multi-schema normalization |
+| `relationalModel.test.mjs` | `buildRelationalSchema`, `computeRelationships`, `allTables`, `formatType`; composite FK grouping, multi-schema normalization |
 | `erdLayout.test.mjs` | force-directed layout (gravity, box-aware no-overlap), deterministic output, FK-less node containment, grid-snap helpers |
 | `schemaTree.test.mjs` | tree node construction (server→db→schema→tables/views/routines/enums/extensions→columns/indexes/FKs), search/filter match logic, lazy-thunk expansion |
 | `connectionErrors.test.mjs` | all 14 error classes (AUTH_FAILED, CONN_REFUSED, DNS_FAILURE, TIMEOUT, HOST_UNREACHABLE, SSL_REQUIRED, SSL_ERROR, DB_NOT_FOUND, PERMISSION_DENIED, DRIVER_MISSING, FILE_NOT_FOUND, READ_ONLY, SQL_ERROR, UNKNOWN); Node ESM "Cannot find package" → DRIVER_MISSING |
@@ -55,7 +55,7 @@ Run: `npm test` · `npm run build` · `npm run lint`.
 | `introspectMssql.test.mjs` | set-based `sys.*` fixture → normalized RelationalSchema; composite FK+cascade grouping, identity, row counts |
 | `aiSql.test.mjs` | NL→SQL extraction (fenced + bare), dialect hints, schema serialization as prompt context, invalid/empty rejection |
 | `schemaAdvisor.test.mjs` | NO_PK, UNINDEXED_FK, MISSING_FK (`*_id` naming heuristic), ORPHAN_TABLE rules; suggested SQL shape |
-| `ddlGenerate.test.mjs` | `diffTableToDDL`, `foreignKeyDDL`, `dropForeignKeyDDL`, `createTableDDL`, `schemaToSQL`, `dataQuery` (LIMIT/OFFSET dialects), `splitStatements`; pg/mysql/sqlite/mssql dialect matrix |
+| `ddlGenerate.test.mjs` | `diffTableToDDL`, `foreignKeyDDL`, `dropForeignKeyDDL`, `createTableDDL`, `schemaToSQL`, `splitStatements`; pg/mysql/sqlite/mssql dialect matrix |
 | `connEnv.test.mjs` | `${VAR}` substitution in connection fields at connect time; missing-var error; no-op passthrough |
 | `introspectMongo.test.mjs` | `inferMongoSchema` pure function: sampled-doc → collections→tables, inferred field types, nullability |
 | `sshTunnel.test.mjs` | `buildTunnelConfig` pure: host/port/user/password/private-key assembly; invalid-config rejection |
@@ -74,17 +74,23 @@ Run: `npm test` · `npm run build` · `npm run lint`.
 
 ## 4. System / regression tests
 
-- Full suite run after every change; **937 passing** (`npm test`) plus **37 passing** component
-  tests (`npx vitest run`, 5 files), as of 2026-09-06. Lint and build are clean.
+- Full suite run after every change: `npm test` (node:test) and `npm run test:ui` (component and screen
+  tests); `npm run test:all` runs both, and CI runs both with lint and build. No totals are written
+  here: they go out of date with the next change.
+- `test/ui/PlcSaveUndo.test.jsx` is the end-to-end save and undo check: the real app against a real
+  server, two edits, autosave, a reopen with an empty browser cache, then undo and redo.
 - **Live-server checks** (not in the default gate — they start real servers and are slow):
-  `npm run verify:live` runs all four: `verify:pg` (a real PostgreSQL on 55432 in a temp datadir,
-  31 checks), `verify:mongo` (a real mongod), `verify:driver` (downloads H2 from Maven Central and
-  connects through JDBC) and `verify:debug` (21 checks driving the script debugger against a real
+  `npm run verify:live` runs all four: `verify:pg` (a real PostgreSQL on 55432 in a temp datadir),
+  `verify:mongo` (a real mongod), `verify:driver` (downloads H2 from Maven Central and
+  connects through JDBC) and `verify:debug` (driving the script debugger against a real
   database). Each starts its own throwaway server and never touches one the user is running.
+  `node scripts/verify-ssh.mjs` checks the SSH tunnel against the SSH library's own server, with a
+  real PostgreSQL and MongoDB behind it; `node scripts/verify-odbc.mjs` checks ODBC with the
+  PostgreSQL ODBC driver, which must be installed. Oracle and real cloud accounts (AWS, Azure, Google,
+  Snowflake, BigQuery, Databricks) cannot be proven here and have no live check.
 - **Protocol-level servers in `test/helpers/`** stand in where no embeddable database exists:
   a RESP server for Redis and an LDAP server for directory sign-in. They verify OUR driver against
   the real wire protocol and claim nothing about the products themselves.
-  (Prior baselines: 58 passing at 2026-06-14; 102 passing mid-cycle.)
 - Regression guard: schema-diff/migration behavior locked by tests (views regression verified when
   routines added). New v3 tests lock: relational model normalization, ERD layout stability, DDL
   dialect matrix, error classifier completeness, env-var substitution, SSH config assembly.
@@ -151,21 +157,18 @@ is not on `PATH`.
 | Server introspect mappers (Postgres catalog, MSSQL sys.*, MongoDB sample) | **High** — fixture-based unit tests |
 | SSH tunnel config (`sshTunnel.js` pure layer) | **High** — unit-tested; `openTunnel` live path untested |
 | Connection pool registry (`pool.js`) | **High** — unit-tested; live pg.Pool/mysql pool path untested |
-| React components (LiveDiagram, SchemaTree, ConnectionManager, …) | **None** — deliberate zero-dep tradeoff; covered by Puppeteer UI scripts instead |
+| React components and screens | `test/ui/` (vitest, jsdom); layout and drawing by the Puppeteer scripts |
 | Live-DB driver execution (Postgres/MySQL/SQL Server/Oracle/MongoDB) | **None in CI** — manual QA checklist |
 | SQLite live path | **Verified** — end-to-end via Puppeteer + `ALLOW_DB_WRITES=1` apply test |
 
 ---
 
-## 8. Validation results (v3.0.0 · 2026-06-28)
+## 8. Validation
 
 ```
-npm test        → 937 pass / 0 fail   (node --test)
-npx vitest run  → 37 pass / 0 fail    (5 files, jsdom component tests)
-npm run lint    → 0 problems
-npm run build   → 2062 modules, 0 warnings
-npm run build   → success (Vite)
-npm run lint    → clean on all new/changed files
+npm run test:all   # node:test, then the vitest component and screen tests
+npm run lint
+npm run build
 ```
 
 Pre-existing lint debt in untouched PLC-editor files is tracked in `OPEN_ITEMS.md` and is not a
@@ -200,17 +203,17 @@ blocker for the database workbench features.
   connection path lazy-requires `mongodb`; absent → `DRIVER_MISSING`.
 - Live path unverified.
 
-### SSH tunnels — config layer verified; `openTunnel` unverified
-- `buildTunnelConfig` (pure) is unit-tested. `openTunnel` lazy-requires `ssh2`; absent →
-  `DRIVER_MISSING`. Live port-forward path not run against a real SSH bastion.
+### SSH tunnels — verified against the SSH library's own server
+- `scripts/verify-ssh.mjs`: password, key and passphrase-protected key, PostgreSQL and MongoDB behind the
+  tunnel. Not run against OpenSSH or another real SSH server.
 
 ### Connection pooling — registry verified; live pool objects unverified
 - `pool.js` keyed registry + idle eviction is unit-tested. Actual `pg.Pool` / `mysql` pool
   creation paths (which require a live DB) are not exercised in CI. Opt-in via `conn.pooled`.
 
-### UI / E2E — Puppeteer only; no captured performance baseline
-- No `@testing-library/react` tests; no Playwright suite. UI correctness relies on the Puppeteer
-  scripts in §5b.
+### UI / E2E — no captured performance baseline
+- No Playwright suite. Screens are tested in jsdom (`test/ui/`); what needs a real layout relies on
+  the Puppeteer scripts in §5b.
 - Performance harness exists (`scripts/benchmark/`) but baseline numbers are not yet captured;
   run it against the live app before shipping to production at scale.
 

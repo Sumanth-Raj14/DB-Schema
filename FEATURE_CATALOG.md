@@ -156,7 +156,7 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 
 > Added in v3.0.0 (2026-06-28). Sits alongside the existing PLC register editor; neither replaces the
 > other. The live database is a first-class native relational model rendered directly — no lossy
-> "Import to Editor" step required. ~~158 tests pass~~ **937 tests pass (`node --test`) plus 37 component tests (`vitest`)
+> "Import to Editor" step required. **Covered by `npm test` (node:test) and `npm run test:ui` (vitest)
 > as of 2026-09-06. PostgreSQL and MongoDB are now live-verified against real servers
 > (`npm run verify:live`).** SQLite, MySQL, MariaDB,
 > SQL Server, the NoSQL engines and the time-series databases are live-verified too, each by its own
@@ -172,7 +172,7 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 - **Outputs:** `RelationalSchema` object (`{tables, relationships, enums, extensions, stats}`).
 - **Dependencies:** none external (pure JS). Called by every driver after introspection.
 - **Related modules:** `src/utils/relationalModel.js` — exports `buildRelationalSchema`,
-  `computeRelationships`, `allTables`, `schemaStats`, `formatType`.
+  `computeRelationships`, `allTables`, `formatType`.
 - **UI screens:** consumed by LiveDiagram, SchemaTree, AdvisorPanel, EditTableModal.
 - **Backend services:** drivers populate; model lives client-side in React state.
 - **DB tables:** none (computed from introspection, not persisted).
@@ -416,7 +416,7 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
   - Drop existing FKs (generates `DROP CONSTRAINT` DDL).
   - Never auto-applied — always preview first.
 - **DDL utilities** (`ddlGenerate.js`): `diffTableToDDL`, `foreignKeyDDL`, `dropForeignKeyDDL`,
-  `createTableDDL`, `schemaToSQL`, `dataQuery`, `splitStatements`.
+  `createTableDDL`, `schemaToSQL`, `splitStatements`.
 - **Schema SQL export** (`SqlPreviewModal.jsx`): full `CREATE TABLE` + FK `ALTER` script via
   `schemaToSQL`; copyable to clipboard.
 - **Apply flow:** `splitStatements` → execute each sequentially → two-click confirm UI →
@@ -438,7 +438,7 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 - **User roles:** all.
 - **Inputs:** selected table + connection; page number.
 - **Outputs:** paginated row grid (read-only).
-- **Dependencies:** `src/utils/ddlGenerate.js` (`dataQuery` for dialect-aware LIMIT/OFFSET SQL).
+- **Dependencies:** `POST /api/data/rows` (the server builds the paged, sorted query for each engine).
 - **Related modules:** `src/components/DataModal.jsx` + `.css`.
 - **UI screens:** SchemaTree context menu → "View data" → DataModal overlay.
 - **Backend services:** `POST /api/query` (read-only path).

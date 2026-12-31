@@ -4,7 +4,7 @@
  * `buildTunnelConfig` is pure (unit-tested). `openTunnel` lazy-loads `ssh2`;
  * when the package is absent the import throws "Cannot find package", which the
  * error classifier surfaces as DRIVER_MISSING. Connections without SSH never
- * touch this module. LIVE PATH UNVERIFIED here (no SSH server).
+ * touch this module. Live path: scripts/verify-ssh.mjs (against ssh2's own server).
  */
 import net from 'net';
 

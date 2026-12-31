@@ -4,6 +4,7 @@ import { useSchema } from '../contexts/SchemaContext';
 import styles from './Diagram.module.css';
 import html2canvas from 'html2canvas';
 import { placeInColumns } from '../utils/erdArrange';
+import { handoff } from './handoff';
 
 /* ================================================================ */
 /*  Constants                                                        */
@@ -1039,7 +1040,7 @@ export default function Diagram() {
                     title="Edit measurement"
                     onClick={(e) => {
                       e.stopPropagation();
-                      window.__editMeasurementId = m.id;
+                      handoff.editMeasurementId = m.id;
                       setActiveModal('editMeasurement');
                     }}
                   >

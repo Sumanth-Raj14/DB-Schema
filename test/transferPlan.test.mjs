@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tableKey, dependencyOrder, externalReferences, planTransfer,
-  describePlan, stepStatements, ON_EXISTING,
+  describePlan, ON_EXISTING,
 } from '../src/utils/transferPlan.js';
 
 const t = (name, fks = [], columns = [{ name: 'id', type: 'integer' }]) => ({
@@ -184,22 +184,6 @@ test('a reference leaving the transfer is warned about, naming the tables', () =
 test('structure-only transfers skip the data', () => {
   const plan = planTransfer(CHAIN, { includeData: false });
   assert.ok(plan.steps.every((s) => s.copyData === false));
-});
-
-/* ── statements ────────────────────────────────────────────────────────── */
-
-test('a step emits drop, truncate and create in the right order', () => {
-  const step = { dropFirst: true, truncateFirst: false, createTable: true, definition: { name: 'x' } };
-  const out = stepStatements(step, {
-    dropSql: () => 'DROP', truncateSql: () => 'TRUNC', createTableDDL: (d) => `CREATE ${d.name}`,
-  });
-  assert.deepEqual(out, ['DROP', 'CREATE x']);
-});
-
-test('a truncate-only step does not recreate the table', () => {
-  const step = { truncateFirst: true, createTable: false };
-  const out = stepStatements(step, { truncateSql: () => 'TRUNC', createTableDDL: () => 'CREATE' });
-  assert.deepEqual(out, ['TRUNC']);
 });
 
 test('the summary describes the plan without needing the steps read', () => {

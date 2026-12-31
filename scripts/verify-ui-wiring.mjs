@@ -351,12 +351,19 @@ async function main() {
   await section('cloud-discovery', async () => {
     await click('Cloud…');
     await $label('Cloud instances').catch(() => null);
-    await waitText(/SDK not installed/);
-    const note = await page.$eval('[aria-label="Setup needed"]', (e) => e.textContent);
-    check('cloud-discovery', 'the Feature Map\'s "Databases → Cloud" now exists and explains the missing SDK', /npm install @aws-sdk\/client-rds/.test(note), note);
-    await click('List databases');
-    await waitText(/needs "@aws-sdk\/client-rds"/);
-    pass('cloud-discovery', 'listing reports the server\'s own reason instead of failing blank');
+    // The cloud SDKs are optional packages, so both states are normal. With them installed,
+    // "List databases" is not pressed: it would call the real cloud account.
+    if (fs.existsSync(new URL('../node_modules/@aws-sdk/client-rds', import.meta.url))) {
+      await waitText(/List databases/);
+      pass('cloud-discovery', 'the Feature Map\'s "Databases → Cloud" now exists (SDK installed, so nothing is listed)');
+    } else {
+      await waitText(/SDK not installed/);
+      const note = await page.$eval('[aria-label="Setup needed"]', (e) => e.textContent);
+      check('cloud-discovery', 'the Feature Map\'s "Databases → Cloud" now exists and explains the missing SDK', /npm install @aws-sdk\/client-rds/.test(note), note);
+      await click('List databases');
+      await waitText(/needs "@aws-sdk\/client-rds"/);
+      pass('cloud-discovery', 'listing reports the server\'s own reason instead of failing blank');
+    }
     await click('Close', { within: '[role=dialog]' });
   });
 

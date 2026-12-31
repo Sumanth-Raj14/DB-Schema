@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './PropertiesPanel.module.css';
+import { handoff } from './handoff';
 import { Info, Layers, Hash } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
@@ -318,7 +319,7 @@ export default function PropertiesPanel() {
           <div
             className={styles.editLink}
             onClick={() => {
-              window.__editMeasurementId = selectedSub;
+              handoff.editMeasurementId = selectedSub;
               setActiveModal('editMeasurement');
             }}
           >

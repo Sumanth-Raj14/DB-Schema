@@ -6,7 +6,7 @@
 // and assert the real engine matches every one — the strongest check available.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compilePattern, fromRegex, canGenerate } from '../src/utils/regexGen.js';
+import { compilePattern, canGenerate } from '../src/utils/regexGen.js';
 
 /** A small deterministic RNG, so a failure is reproducible rather than flaky. */
 function seeded(seed) {
@@ -198,6 +198,3 @@ test('a valid pattern reports that it can be generated', () => {
   assert.equal(canGenerate('').ok, true, 'the empty pattern generates the empty string');
 });
 
-test('fromRegex is the one-shot form', () => {
-  assert.match(fromRegex('\\d{5}', seeded(1)), /^\d{5}$/);
-});

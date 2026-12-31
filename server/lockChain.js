@@ -110,11 +110,6 @@ export function blockingSql(kind) {
   }
 }
 
-/** Does this engine expose a blocking chain at all? */
-export function supportsLockChain(kind) {
-  return blockingSql(kind) !== null;
-}
-
 /**
  * Normalise the `blocked_by` column, which every engine spells differently.
  *

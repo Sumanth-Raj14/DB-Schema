@@ -257,5 +257,3 @@ export function formatSql(sql, opts = {}) {
   code = assemble(code, unit);
   return unmask(code, masks);
 }
-
-export default formatSql;

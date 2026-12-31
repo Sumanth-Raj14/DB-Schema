@@ -65,7 +65,7 @@ Items below were open in v2.x and are now closed.
   the ones with a real embeddable server:
   - ✅ **SQLite** — end to end (introspect, data browser, migrations with `ALLOW_DB_WRITES=1`).
   - ✅ **PostgreSQL** — `npm run verify:pg` starts a real PostgreSQL (embedded-postgres, port 55432,
-    temp datadir, torn down after) and runs **31 checks**: DDL, enum types, FK/CHECK/UNIQUE, views,
+    temp datadir, torn down after) and checks: DDL, enum types, FK/CHECK/UNIQUE, views,
     indexes, comments, sequences, JOIN+GROUP BY, bigint-as-string, and error classification. This
     exercises the driver shared by all six Postgres-family engines — though *not* the dialect
     differences of CockroachDB / YugabyteDB / TimescaleDB / Redshift / Aurora themselves.
@@ -87,7 +87,7 @@ Items below were open in v2.x and are now closed.
      (measured by logging it, not assumed — the spec-ish `null` is what other engines send); both
      are now accepted, everything else still rejected.
   Verified by loading `dist/index.html` over `file://` in Chromium: renders, **zero failed requests,
-  zero page errors**. Locked by `test/packaging.test.mjs` (6 tests).
+  zero page errors**. Locked by `test/packaging.test.mjs`.
 - 🟡 **Electron + native modules** — `better-sqlite3` loads under system Node (ABI match). A packaged
   Electron build on a machine without Node requires `@electron/rebuild` against Electron's ABI
   (build-pipeline task).
@@ -117,14 +117,14 @@ Items below were open in v2.x and are now closed.
   passed both lint and build, then crashed the app at runtime.
 - 🟡 No E2E tests in the PLC editor (zero-dep tradeoff). Live-DB paths have Puppeteer screenshot
   coverage, **566 Node unit tests** (72 files) and **37 jsdom component tests** (5 files, `vitest`).
-- 🟢 Imperative `window.__confirm*`/`window.__importedSchema` globals; `config.tags` CSV string.
+- 🟢 `config.tags` is a comma-separated string (a stored format: saved models, exports and share links carry it).
 
 ## Missing functionality (prioritized)
 
 ✅ **RESOLVED 2026-09-06 — the ERD backlog (all seven).** Verified in a browser against a
 throwaway SQLite schema, not just built:
 - **align / distribute / grid** — six align modes, equal-GAP distribution (not equal centres, which
-  looks wrong when boxes differ in size), and grid packing. `src/utils/erdArrange.js`, 16 tests.
+  looks wrong when boxes differ in size), and grid packing. `src/utils/erdArrange.js`.
 - **alignment guides while dragging** — nearest edge per axis only; a guide per near-miss turns the
   canvas into graph paper. Single-node drags only: snapping one member of a group would shear it.
 - **layout undo/redo** — Ctrl+Z / Ctrl+Shift+Z and toolbar buttons, bounded 50-deep, whole-snapshot
@@ -132,12 +132,12 @@ throwaway SQLite schema, not just built:
   *Measured live: align moved a table 665px→80px, undo put it back to 665px.*
 - **right-click context menu** — edit/DDL/browse data/select related/align/pack.
 - **DDL from the diagram** — copy CREATE TABLE for one table, the selection, or the whole diagram.
-- **notation switching** — crow's foot / IDEF1X / UML / Chen, `src/utils/erdNotation.js`, 11 tests
+- **notation switching** — crow's foot / IDEF1X / UML / Chen, `src/utils/erdNotation.js`
   including one asserting the four render *differently* rather than being restyled defaults.
   *Measured live: crow's foot 0 text labels, UML 6, IDEF1X 3 filled circles.*
 - **print / PDF** — prints the exported SVG, not the viewport, so every table is on the page at true
   size regardless of pan/zoom; "Save as PDF" then yields a real vector PDF.
-- **visual schema comparison** — `src/utils/erdCompare.js` (9 tests) paints a `compareSchemas` diff
+- **visual schema comparison** — `src/utils/erdCompare.js` paints a `compareSchemas` diff
   onto the existing diagram via its own colour channel, with a legend bar and a Clear button. The
   overlay is deliberately not persisted: it describes a comparison, not the schema.
 
@@ -165,17 +165,17 @@ All twelve built, each with tests; the ones that could be exercised against some
 | # | Gap | Where it lives | Proof |
 |---|---|---|---|
 | 7 | JDBC driver manager | `server/jdbcCatalog.js`, `DriverManagerModal.jsx` | downloaded H2 from Maven Central and connected through it (`npm run verify:driver`) |
-| 3 | SQL inspections + quick-fixes | `src/utils/sqlInspect.js` | 29 tests; masks comments/literals so a keyword inside them never fires |
-| 2 | Rename / find-usages / extract CTE | `src/utils/sqlRefactor.js` | 21 tests; own masking, because identifier quotes must stay visible |
-| 4 | Git + local script history | `server/vcs.js` | 16 tests incl. one proving a nested repo never writes to its parent |
-| 5 | Scheduled jobs + CLI | `server/cron.js`, `server/scheduler.js`, `bin/dbwb.mjs` | 30 tests; CLI driven against a throwaway SQLite |
-| 6 | Logical vs physical model | `src/utils/logicalModel.js`, `LogicalModelModal.jsx` | 27 tests incl. a round trip |
-| 8 | Redis / Elasticsearch / Cassandra / Neo4j | `server/drivers/nosql.js` | 11 unit + 8 against a real RESP server |
-| 1 | Script debugger | `server/debugSession.js` | 24 tests + 21 live checks against a real database (`npm run verify:debug`) |
-| 10 | Multi-user web mode | `server/webMode.js` | 14 tests; refuses to start public-without-auth, verified by running it |
-| 11 | LDAP / OIDC sign-in | `server/ssoAuth.js` | 30 unit + 9 against a real LDAP server, incl. injection bypass attempts |
+| 3 | SQL inspections + quick-fixes | `src/utils/sqlInspect.js` | masks comments/literals so a keyword inside them never fires |
+| 2 | Rename / find-usages / extract CTE | `src/utils/sqlRefactor.js` | own masking, because identifier quotes must stay visible |
+| 4 | Git + local script history | `server/vcs.js` | Tests incl. one proving a nested repo never writes to its parent |
+| 5 | Scheduled jobs + CLI | `server/cron.js`, `server/scheduler.js`, `bin/dbwb.mjs` | CLI driven against a throwaway SQLite |
+| 6 | Logical vs physical model | `src/utils/logicalModel.js`, `LogicalModelModal.jsx` | Tests incl. a round trip |
+| 8 | Redis / Elasticsearch / Cassandra / Neo4j | `server/drivers/nosql.js` | Unit tests, and tests against a real RESP server |
+| 1 | Script debugger | `server/debugSession.js` | Tests + live checks against a real database (`npm run verify:debug`) |
+| 10 | Multi-user web mode | `server/webMode.js` | refuses to start public-without-auth, verified by running it |
+| 11 | LDAP / OIDC sign-in | `server/ssoAuth.js` | Unit tests, and tests against a real LDAP server, incl. injection bypass attempts |
 | 12 | Collaboration server and script presence | `server/collab.js`, `server/collabSocket.js`, `src/hooks/useScriptPresence.js` | Server: tests over real WebSockets and fuzzed interleavings. On screen: only "who else has this saved script open", checked with two signed-in browsers. Shared typing is not built. |
-| 9 | Cloud discovery (AWS/GCP/Azure) | `server/cloudExplorer.js` | 19 tests; read-only by design, asserted |
+| 9 | Cloud discovery (AWS/GCP/Azure) | `server/cloudExplorer.js` | read-only by design, asserted |
 
 Bugs this work uncovered in existing code: **JDBC never read foreign keys** (so the ERD drew no
 relationships for any JDBC database), and the Redis driver hung for ever on an unreachable host.

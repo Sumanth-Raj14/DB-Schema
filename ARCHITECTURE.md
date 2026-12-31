@@ -56,7 +56,7 @@ In dev, the renderer reaches the API via the Vite proxy (`/api` → :3042); the 
 | Desktop | Electron 42 (contextIsolation, sandbox, CSP) |
 | AI | Multi-provider proxy — Anthropic / OpenAI / Gemini / OpenRouter (server-side key) |
 | Docs/export | docx; SVG/PDF generated in-app |
-| Tests | Node built-in `node --test` (zero-dep) — 158 passing as of v3.0.0 |
+| Tests | Node built-in `node --test` (zero-dep); component and screen tests with vitest |
 
 ## 4. Database architecture
 
@@ -69,7 +69,7 @@ In dev, the renderer reaches the API via the Vite proxy (`/api` → :3042); the 
   localStorage / server versions. Drives the Schema Editor tab — untouched.
 - **Native RelationalSchema model (v3):** `buildRelationalSchema` + `computeRelationships` in
   `src/utils/relationalModel.js` normalise raw introspection into a typed, relationship-graphed
-  structure (`allTables`, `schemaStats`, `formatType`). The Tree Explorer and Live ERD render this
+  structure (`allTables`, `formatType`). The Tree Explorer and Live ERD render this
   model directly from introspection — no PLC conversion.
 - **Target databases:** connected via `withConn` (env resolve → SSH tunnel → driver connect →
   exec → close). Default path is per-request; opt-in pooling (`conn.pooled`) uses

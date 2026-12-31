@@ -19,8 +19,6 @@ export const DELIMITERS = [
   { id: 'space', label: 'Space', char: ' ' },
 ];
 
-export const DELIMITER_BY_ID = Object.fromEntries(DELIMITERS.map((d) => [d.id, d.char]));
-
 export const DEFAULT_OPTIONS = {
   delimiter: ',',
   quote: '"',

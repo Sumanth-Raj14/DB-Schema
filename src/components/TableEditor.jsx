@@ -4,6 +4,7 @@ import styles from './TableEditor.module.css';
 import { CommandsView, InfoView, GuideView } from './TableEditorTabs';
 import LiveTableEditor from './LiveTableEditor';
 import tabStyles from './TableEditorTabs.module.css';
+import { handoff } from './handoff';
 import anime from 'animejs';
 import {
   Trash2, GripVertical, Search, Copy, Plus,
@@ -308,10 +309,12 @@ function PlcTableEditor() {
   }, [rows, updateRow]);
 
   const handleDeleteRow = useCallback((originalIndex) => {
-    window.__confirmMsg = 'Delete this row?';
-    window.__confirmCb = () => {
-      deleteRow(originalIndex);
-      toast('Row deleted', 'info');
+    handoff.confirm = {
+      message: 'Delete this row?',
+      onConfirm: () => {
+        deleteRow(originalIndex);
+        toast('Row deleted', 'info');
+      },
     };
     setActiveModal('confirm');
   }, [deleteRow, toast, setActiveModal]);
@@ -430,13 +433,15 @@ function PlcTableEditor() {
 
   const handleBulkDelete = useCallback(() => {
     if (selectedRows.size === 0) return;
-    window.__confirmMsg = `Delete ${selectedRows.size} selected row(s)?`;
-    window.__confirmCb = () => {
-      const indices = [...selectedRows].sort((a, b) => b - a);
-      indices.forEach(i => deleteRow(i));
-      setSelectedRows(new Set());
-      setCtxMenu(null);
-      toast(`Deleted ${indices.length} row(s)`, 'info');
+    handoff.confirm = {
+      message: `Delete ${selectedRows.size} selected row(s)?`,
+      onConfirm: () => {
+        const indices = [...selectedRows].sort((a, b) => b - a);
+        indices.forEach(i => deleteRow(i));
+        setSelectedRows(new Set());
+        setCtxMenu(null);
+        toast(`Deleted ${indices.length} row(s)`, 'info');
+      },
     };
     setActiveModal('confirm');
   }, [selectedRows, deleteRow, toast, setActiveModal]);

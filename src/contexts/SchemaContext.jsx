@@ -109,6 +109,11 @@ function clampIndex(idx, len) {
   return Math.max(-1, Math.min(n, len - 1));
 }
 
+// history[i] is the state before the last edit, until an undo or redo makes it the state on
+// screen. With a single entry it can only be the former: an undo always leaves two.
+const canUndo = (i, length) => i > 0 || (i === 0 && length === 1);
+const sameSnapshot = (a, b) => !!a && JSON.stringify([a.measurements, a.rows]) === JSON.stringify([b.measurements, b.rows]);
+
 // Normalize an arbitrary {history, historyIndex} blob (from LS or the server) into
 // a bounded, validated pair. Returns null when nothing usable is present.
 function normalizeHistory(blob) {
@@ -275,11 +280,11 @@ export function SchemaProvider({ children }) {
   const [initialHistory] = useState(loadHistoryCache); // lazy: reads localStorage once
   const history = useRef(initialHistory.history);
   const historyIndex = useRef(initialHistory.historyIndex);
-  const [undoable, setUndoable] = useState(initialHistory.historyIndex > 0);
+  const [undoable, setUndoable] = useState(canUndo(initialHistory.historyIndex, initialHistory.history.length));
   const [redoable, setRedoable] = useState(initialHistory.historyIndex < initialHistory.history.length - 1);
 
   const syncUndoRedoFlags = useCallback(() => {
-    setUndoable(historyIndex.current > 0);
+    setUndoable(canUndo(historyIndex.current, history.current.length));
     setRedoable(historyIndex.current < history.current.length - 1);
   }, []);
 
@@ -309,7 +314,8 @@ export function SchemaProvider({ children }) {
     // Discard any redo entries beyond current index
     history.current = history.current.slice(0, historyIndex.current + 1);
 
-    history.current.push(snapshot);
+    // Straight after an undo the state on screen is already the last entry.
+    if (!sameSnapshot(history.current.at(-1), snapshot)) history.current.push(snapshot);
 
     // Enforce max size
     if (history.current.length > MAX_HISTORY) {
@@ -321,19 +327,16 @@ export function SchemaProvider({ children }) {
   }, [measurements, rows, syncUndoRedoFlags]);
 
   const undo = useCallback(() => {
-    if (historyIndex.current <= 0) return;
-    // If we are at the tip and haven't saved current state, save it so redo works
-    if (historyIndex.current === history.current.length - 1) {
-      const currentSnapshot = {
-        measurements: JSON.parse(JSON.stringify(measurements)),
-        rows:         JSON.parse(JSON.stringify(rows))
-      };
-      // Replace tip+1 or push
-      if (history.current.length === historyIndex.current + 1) {
-        history.current.push(currentSnapshot);
-      }
-    }
-    historyIndex.current -= 1;
+    const i = historyIndex.current;
+    if (i < 0) return;
+    const now = {
+      measurements: JSON.parse(JSON.stringify(measurements)),
+      rows:         JSON.parse(JSON.stringify(rows))
+    };
+    // Just edited: go back to history[i], keeping what is on screen for redo.
+    if (i === history.current.length - 1 && !sameSnapshot(history.current[i], now)) history.current.push(now);
+    else if (i > 0) historyIndex.current = i - 1;
+    else return;
     const snapshot = history.current[historyIndex.current];
     setMeasurements(JSON.parse(JSON.stringify(snapshot.measurements)));
     setRows(JSON.parse(JSON.stringify(snapshot.rows)));

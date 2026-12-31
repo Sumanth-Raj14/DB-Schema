@@ -82,6 +82,7 @@ vi.mock('../../src/utils/api', () => {
 import App from '../../src/App.jsx'
 import { SchemaProvider, useSchema } from '../../src/contexts/SchemaContext.jsx'
 import { askText } from '../../src/utils/dialogs'
+import { handoff } from '../../src/components/handoff.js'
 
 // Mirrors the boundary in src/main.jsx, which is not exported.
 class Boundary extends React.Component {
@@ -267,7 +268,7 @@ describe('every dialog in the activeModal registry mounts', () => {
   for (const [name, text] of Object.entries(MODALS)) {
     it(name, opts, async () => {
       await mount({ tab: 'learn' })
-      window.__editMeasurementId = 'plc_heartbeat'
+      handoff.editMeasurementId = 'plc_heartbeat'
       await opens(text, () => ctx.setActiveModal(name))
       expect(ctx.activeModal).toBe(name)
     })
