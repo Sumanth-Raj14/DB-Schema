@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import { loadAiConfig, AI_PROVIDERS } from '../utils/aiProvider';
 import { buildQueryExplainMessages } from '../utils/aiSql';
 import styles from './AiExplainModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * AiExplainModal — explains a given SQL query in plain English via the app's AI proxy.
@@ -49,12 +50,6 @@ export default function AiExplainModal({ sql, engine, onClose }) {
   // Auto-run on open when we have a key and something to explain.
   useEffect(() => { explain(); }, [explain]);
 
-  // Esc closes.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const copy = () => {
     navigator.clipboard?.writeText(text).then(
@@ -67,7 +62,7 @@ export default function AiExplainModal({ sql, engine, onClose }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Explain SQL query">
+      <div className={styles.modal} {...dialog} aria-label="Explain SQL query">
         <div className={styles.header}>
           <Sparkles size={15} className={styles.icon} />
           <span className={styles.title}>Explain query</span>
@@ -82,7 +77,7 @@ export default function AiExplainModal({ sql, engine, onClose }) {
               </button>
             </>
           )}
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>

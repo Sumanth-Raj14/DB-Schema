@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import RedisWatch from './RedisWatch';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const NEW_TYPES = ['string', 'hash', 'list', 'set', 'zset'];
 
@@ -103,13 +104,13 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(860px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Redis keys">
+      <div className={base.modal} style={{ width: 'min(860px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Redis keys" data-busy={busy || undefined}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><KeyRound size={17} /> Redis — {connection?.name}</h2>
             <p className={base.sub}>Each type is edited with its own commands: HSET for a field, LSET for a list position, ZADD for a score.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

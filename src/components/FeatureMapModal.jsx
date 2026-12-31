@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X, Search, Compass, ArrowRight } from 'lucide-react';
 import { FEATURE_GROUPS, FEATURE_COUNT, searchFeatures } from '../utils/featureCatalog';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './FeatureMapModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * FeatureMapModal — the whole workbench in one searchable list.
@@ -17,17 +18,12 @@ export default function FeatureMapModal({ onClose }) {
   const groups = useMemo(() => searchFeatures(query), [query]);
   const shownCount = groups.reduce((n, g) => n + g.items.length, 0);
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const go = (tab) => { if (tab) { setActiveTab(tab); onClose(); } };
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Feature map">
+      <div className={styles.modal} {...dialog} aria-label="Feature map">
         <div className={styles.header}>
           <Compass size={15} className={styles.icon} />
           <span className={styles.title}>Feature map</span>
@@ -46,7 +42,7 @@ export default function FeatureMapModal({ onClose }) {
               autoFocus
             />
           </div>
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>

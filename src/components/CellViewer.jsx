@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { X, Copy, Check, Braces, Download, Upload, Lock, Plus, Trash2 } from 'lucide-react';
 import { parseGeometry, geometryToSvg, mapFit, mapOnWorld } from '../utils/geometry';
 import { CATALOG_BY_TYPE } from '../utils/engineCatalog.js';
@@ -8,6 +8,7 @@ import {
 } from '../utils/cellTypes.js';
 import { backdrop } from '../utils/backdrop';
 import styles from './CellViewer.module.css';
+import { dialog } from '../utils/dialog';
 
 /* ────────────────────────────────────────────────────────────────────────────
  * Pure, dependency-free, side-effect-free helpers.
@@ -323,12 +324,6 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
   const current = draft === null ? raw : draft;
   const canEditInline = !!onReplace && !lockedWhy && INLINE_EDITORS.has(effective);
 
-  // Esc closes.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const copy = async () => {
     try {
@@ -483,7 +478,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
   return (
     <div className={styles.overlay} {...backdrop(onClose)}>
       <div
-        className={styles.modal} role="dialog" aria-label={`Value viewer${columnName ? `: ${columnName}` : ''}`}
+        className={styles.modal} {...dialog} aria-label={`Value viewer${columnName ? `: ${columnName}` : ''}`}
         onDragOver={onReplace ? (e) => e.preventDefault() : undefined}
         onDrop={onReplace ? (e) => { e.preventDefault(); loadFromFile(e.dataTransfer?.files?.[0]); } : undefined}
       >
@@ -514,7 +509,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
               />
             </label>
           )}
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Format switcher */}

@@ -7,6 +7,7 @@ import { buildRelationalSchema, allTables } from '../utils/relationalModel';
 import { confirmProduction } from '../utils/environment';
 import { backdrop } from '../utils/backdrop';
 import styles from './DataTransferModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /** Normalize a name for auto-matching source columns to target columns. */
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '');
@@ -141,12 +142,6 @@ export default function DataTransferModal({
     return m;
   }, [srcCols, overrides, autoMapping]);
 
-  // Escape closes (unless a transfer is in flight).
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !running) onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, running]);
 
   const columnMap = useMemo(() => {
     const m = {};
@@ -203,14 +198,14 @@ export default function DataTransferModal({
 
   return (
     <div className={styles.overlay} {...backdrop(() => { if (!running) onClose(); })}>
-      <div className={styles.modal} role="dialog" aria-label={`Transfer data from ${srcName}`}>
+      <div className={styles.modal} {...dialog} aria-label={`Transfer data from ${srcName}`}>
         {/* Header */}
         <div className={styles.header}>
           <ArrowRightLeft size={15} className={styles.icon} />
           <span className={styles.title}>Transfer data</span>
           <span className={styles.sub}>{srcSchema ? `${srcSchema}.${srcName}` : srcName}</span>
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={onClose} disabled={running} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} disabled={running} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Body */}

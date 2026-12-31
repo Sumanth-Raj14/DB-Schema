@@ -7,6 +7,7 @@ import {
 } from '../utils/keymap';
 import styles from './Modals.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const CONTEXT_LABEL = { global: 'Everywhere', editor: 'SQL editor' };
 
@@ -68,7 +69,7 @@ export default function ShortcutsModal({ close }) {
     .filter((g) => g.rows.length);
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: 'min(560px, 94vw)' }} role="dialog" aria-label="Keyboard shortcuts">
+    <div className={`${styles.modal} anime-popup`} style={{ width: 'min(560px, 94vw)' }} {...dialog} aria-label="Keyboard shortcuts">
       <h3 className={styles.title}><Keyboard size={16} /> Keyboard shortcuts</h3>
 
       <label className={extra.field} style={{ fontSize: 12, marginBottom: 8 }}>Shortcut set
@@ -89,12 +90,12 @@ export default function ShortcutsModal({ close }) {
       )}
 
       {pending && (
-        <div role="alertdialog" aria-label="Shortcut already in use" style={{ fontSize: 12, marginBottom: 8, padding: 8, border: '1px solid var(--border-color)', borderRadius: 6 }}>
+        <div {...dialog} role="alertdialog" aria-modal={undefined} aria-label="Shortcut already in use" style={{ fontSize: 12, marginBottom: 8, padding: 8, border: '1px solid var(--border-color)', borderRadius: 6 }}>
           <strong>{formatChord(pending.chord)}</strong> is already <strong>{labelOf(pending.displaced)}</strong>.
           {' '}Use it for <strong>{labelOf(pending.command)}</strong> and leave {labelOf(pending.displaced)} unbound?
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
             <button className="btn btn-primary" onClick={() => { commit({ ...pending.overrides, [pending.displaced]: '' }); setPending(null); }}>Reassign</button>
-            <button className="btn" onClick={() => setPending(null)}>Keep both as they were</button>
+            <button data-dialog-close className="btn" onClick={() => setPending(null)}>Keep both as they were</button>
           </div>
         </div>
       )}
@@ -135,7 +136,7 @@ export default function ShortcutsModal({ close }) {
 
       <div className={styles.footer}>
         {Object.keys(overrides).length > 0 && <button className="btn" onClick={() => commit({})}>Reset all</button>}
-        <button className="btn" onClick={close}>Close</button>
+        <button data-dialog-close className="btn" onClick={close}>Close</button>
       </div>
     </div>
   );

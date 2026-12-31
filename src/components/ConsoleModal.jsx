@@ -3,6 +3,7 @@ import { X, SquareTerminal, RotateCcw, ShieldAlert } from 'lucide-react';
 import { api } from '../utils/api';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 // Only the newest text is kept: one large result can be many megabytes.
 const KEEP = 200_000;
@@ -65,13 +66,13 @@ export default function ConsoleModal({ connection, info, onAllowed, onClose }) {
 
   return (
     <div className={base.backdrop}>
-      <div className={base.modal} style={{ width: 'min(960px, 96vw)' }} role="dialog" aria-label="Command-line console">
+      <div className={base.modal} style={{ width: 'min(960px, 96vw)' }} {...dialog} aria-label="Command-line console">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><SquareTerminal size={17} /> {info.program} — {connection.name}</h2>
             <p className={base.sub}>The command-line program of the database, run on this computer.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
         <div className={base.body}>
           <div className={base.warn}>

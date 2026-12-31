@@ -4,6 +4,7 @@ import { diffTableToDDL, dropForeignKeyDDL, createTableDDL, createIndexDDL } fro
 import { applyMigration } from '../utils/applyMigration';
 import { backdrop } from '../utils/backdrop';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * EditTableModal — create or edit a table's structure in the diagram and preview
@@ -88,10 +89,10 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
 
   return (
     <div className={styles.overlay} {...backdrop(close)}>
-      <div className={styles.modal}>
+      <div className={styles.modal} {...dialog} aria-label={create ? 'New table' : 'Edit table'}>
         <div className={styles.header}>
           <span className={styles.title}>{create ? 'New table' : 'Edit table'}</span>
-          <button className={styles.closeBtn} onClick={close} disabled={applying} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close className={styles.closeBtn} onClick={close} disabled={applying} aria-label="Close"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>

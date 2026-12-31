@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { parseDelimited, sniffDelimiter, DELIMITERS, describeOptions } from '../utils/delimitedText';
 import {
   X, Upload, FileText, Key, Loader2, CheckCircle2, AlertTriangle, ArrowRight, RefreshCw,
@@ -14,6 +14,7 @@ import {
 import { askText } from '../utils/dialogs';
 import { confirmProduction } from '../utils/environment';
 import { backdrop } from '../utils/backdrop';
+import { dialog } from '../utils/dialog';
 
 const PREVIEW_ROWS = 20;
 const CHUNK = 1000;               // rows per bulk-insert request (drives the progress bar)
@@ -214,12 +215,6 @@ export default function ImportDataModal({ connectionId, database, table, columns
     return m;
   }, [targetColumns, overrides, autoMapping]);
 
-  // Escape closes (unless mid-import).
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !importing) onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, importing]);
 
   // ── File handling ───────────────────────────────────────────────────────────
   const readFile = useCallback((file) => {
@@ -385,14 +380,14 @@ export default function ImportDataModal({ connectionId, database, table, columns
 
   return (
     <div className={styles.overlay} {...backdrop(() => { if (!importing) onClose(); })}>
-      <div className={styles.modal} role="dialog" aria-label={`Import data into ${tableName}`}>
+      <div className={styles.modal} {...dialog} aria-label={`Import data into ${tableName}`}>
         {/* Header */}
         <div className={styles.header}>
           <Upload size={15} className={styles.icon} />
           <span className={styles.title}>Import data</span>
           <span className={styles.sub}>{tableSchema ? `${tableSchema}.${tableName}` : tableName}</span>
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={onClose} disabled={importing} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} disabled={importing} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Body */}

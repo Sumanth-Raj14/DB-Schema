@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './UserAdminModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const MIN_PASSWORD = 8;
 
@@ -104,13 +105,6 @@ export default function UserAdminModal({ open, onClose }) {
     }
   }, [open]);
 
-  // Esc closes the panel (only while open).
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
 
   // ── Mutations ───────────────────────────────────────────────────────────────
   const changeRole = async (id, role) => {
@@ -203,7 +197,7 @@ export default function UserAdminModal({ open, onClose }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Users and roles">
+      <div className={styles.modal} {...dialog} aria-label="Users and roles" data-busy={savingRole || deleting || undefined}>
         {/* Header */}
         <div className={styles.header}>
           <Users size={15} className={styles.icon} />
@@ -215,7 +209,7 @@ export default function UserAdminModal({ open, onClose }) {
           <button className={`btn ${styles.tool}`} onClick={() => load()} disabled={loading} title="Refresh now">
             <RefreshCw size={13} className={loading ? styles.spin : ''} /> Refresh
           </button>
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Notice banner (surfaces 409s and successes as an inline message) */}

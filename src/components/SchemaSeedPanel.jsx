@@ -8,6 +8,7 @@ import { confirmProduction } from '../utils/environment';
 import { ddlKind } from '../utils/objectDdl';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const INT_TYPE = /int|serial|number|numeric\(\s*\d+\s*(,\s*0\s*)?\)/i;
 const SQL_KINDS = new Set(['postgres', 'mysql', 'mssql', 'oracle', 'sqlite', 'duckdb']);
@@ -62,10 +63,10 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
   if (!SQL_KINDS.has(kind)) {
     return (
       <div className={base.backdrop} onClick={onClose}>
-        <div className={base.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Generate test data">
+        <div className={base.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Generate test data">
           <div className={base.head}>
             <h2 className={base.title}><Sprout size={17} /> Generate test data</h2>
-            <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+            <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
           </div>
           <div className={base.body}><div className={base.errBox}>Whole-schema seeding is for SQL databases; {connection?.type} is not one.</div></div>
         </div>
@@ -166,7 +167,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
 
   return (
     <div className={base.backdrop} onClick={busy ? undefined : onClose}>
-      <div className={base.modal} style={{ width: 'min(720px, 94vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Generate test data">
+      <div className={base.modal} style={{ width: 'min(720px, 94vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Generate test data">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Sprout size={17} /> Generate test data for the whole schema</h2>
@@ -175,7 +176,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
               the rows pass the database&apos;s own constraints. Integer keys continue after the rows already there.
             </p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} disabled={busy} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

@@ -6,6 +6,7 @@ import {
 import { api } from '../utils/api';
 import { groupByObject, groupByPath, buildFilter } from '../utils/searchResults.js';
 import styles from './SearchAllModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const s = (n) => (n === 1 ? '' : 's');
 
@@ -78,12 +79,6 @@ export default function SearchAllModal({ connectionId, database, onOpenTable, on
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { inputRef.current?.focus(); }, []);
 
-  // Esc closes the modal.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const runSearch = useCallback(async () => {
     const q = term.trim();
@@ -141,13 +136,13 @@ export default function SearchAllModal({ connectionId, database, onOpenTable, on
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Search all tables">
+      <div className={styles.modal} {...dialog} aria-label="Search all tables">
         {/* Header */}
         <div className={styles.header}>
           <Search size={15} className={styles.icon} />
           <span className={styles.title}>Search all tables</span>
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Search bar */}

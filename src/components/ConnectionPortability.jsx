@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import { downloadBlob } from '../utils/exportUtils';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * ConnectionPortability — export the connection list to a file and import one.
@@ -31,16 +32,16 @@ export default function ConnectionPortability({ onImported, toast }) {
   );
 }
 
-function Shell({ title, sub, onClose, children, foot }) {
+function Shell({ title, sub, onClose, busy, children, foot }) {
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div className={base.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label={title} data-busy={busy || undefined}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}>{title}</h2>
             {sub && <p className={base.sub}>{sub}</p>}
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
         <div className={base.body}>{children}</div>
         <div className={base.foot}>{foot}</div>
@@ -73,6 +74,7 @@ function ExportDialog({ onClose, toast }) {
 
   return (
     <Shell
+      busy={busy}
       title="Export connections"
       sub="Writes every saved connection to a JSON file you can import on another machine."
       onClose={onClose}
@@ -154,6 +156,7 @@ function ImportDialog({ onClose, toast, onImported }) {
   const willChange = preview?.plan?.some((p) => p.action !== 'skip');
   return (
     <Shell
+      busy={busy}
       title="Import connections"
       sub="Nothing is added until you have seen what the file will do."
       onClose={onClose}

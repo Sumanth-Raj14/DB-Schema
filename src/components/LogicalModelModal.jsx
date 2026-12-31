@@ -3,6 +3,7 @@ import { X, Boxes, Download, ArrowRight } from 'lucide-react';
 import { toLogical, toPhysical, describeLogical, LOGICAL_TYPES } from '../utils/logicalModel';
 import { schemaToSQL } from '../utils/ddlGenerate';
 import styles from './LogicalModelModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * LogicalModelModal — the logical model behind a physical schema.
@@ -59,7 +60,7 @@ export default function LogicalModelModal({ open, onClose, model, toast }) {
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Logical model">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Logical model">
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}><Boxes size={17} /> Logical model</h2>
@@ -68,7 +69,7 @@ export default function LogicalModelModal({ open, onClose, model, toast }) {
               relationships stated directly. {logical ? describeLogical(logical) : ''}
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={styles.bar}>

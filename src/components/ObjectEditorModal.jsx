@@ -11,6 +11,7 @@ import {
 } from '../utils/objectDdl';
 import DropImpact from './DropImpact';
 import styles from './ObjectEditorModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * ObjectEditorModal — edit the objects that are not tables.
@@ -194,10 +195,10 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
   if (!types.length) {
     return (
       <div className={styles.backdrop} {...backdrop(onClose)}>
-        <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Objects">
           <div className={styles.head}>
             <h2 className={styles.title}>Objects</h2>
-            <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+            <button data-dialog-close className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
           </div>
           <div className={styles.empty}>
             {connection?.type} has no views, routines, triggers or sequences to edit.
@@ -209,7 +210,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
 
   return (
     <div className={styles.backdrop} {...backdrop(close)}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database objects">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Database objects">
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}>Views, routines &amp; sequences</h2>
@@ -218,7 +219,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
               Every change is shown as SQL before it runs.
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={close} disabled={running} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={close} disabled={running} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={styles.body}>

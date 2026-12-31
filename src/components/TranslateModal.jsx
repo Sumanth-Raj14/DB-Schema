@@ -8,6 +8,7 @@ import { formatSql } from '../utils/sqlFormat';
 import { dialectOf } from '../utils/translateDialects';
 import base from './AiExplainModal.module.css';
 import styles from './TranslateModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const LAST = 'translateTo';
 const GROUPS = Object.entries(Object.groupBy(CATALOG, (e) => e.group));
@@ -54,11 +55,6 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
     return () => { gone = true; };
   }, [isSql, text, from, to, pair, used]);
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const { provider, apiKey, model } = loadAiConfig();
   const askAi = async () => {
@@ -92,7 +88,7 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
 
   return (
     <div className={base.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`${base.modal} ${styles.wide}`} role="dialog" aria-label="Translate query">
+      <div className={`${base.modal} ${styles.wide}`} {...dialog} aria-label="Translate query">
         <div className={base.header}>
           <Languages size={15} className={base.icon} />
           <span className={base.title}>Translate query</span>
@@ -103,7 +99,7 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
           <button type="button" className={`btn ${base.tool}`} onClick={() => { onOpen(shown.sql); onClose(); }} disabled={!shown?.sql} title="Put the translated query in a new editor tab. It is not run.">
             <Plus size={13} /> Open in new tab
           </button>
-          <button type="button" className={base.iconBtn} onClick={onClose} title="Close (Esc)" aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={base.iconBtn} onClick={onClose} title="Close (Esc)" aria-label="Close"><X size={16} /></button>
         </div>
 
         <div className={styles.engines}>

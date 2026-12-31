@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { X, RefreshCw, Loader2, Activity, Ban, Check, DatabaseZap } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './SessionMonitor.module.css';
+import { dialog } from '../utils/dialog';
 
 const AUTO_REFRESH_MS = 3000;
 
@@ -95,12 +96,6 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
     return () => clearInterval(id);
   }, [autoRefresh, unsupported, load]);
 
-  // Esc closes the panel.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   // ── Kill ──────────────────────────────────────────────────────────────────────
   const doKill = async (pid) => {
@@ -134,7 +129,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Active sessions">
+      <div className={styles.modal} {...dialog} aria-label="Active sessions" data-busy={killing || undefined}>
         {/* Header */}
         <div className={styles.header}>
           <Activity size={15} className={styles.icon} />
@@ -160,7 +155,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
               <RefreshCw size={13} className={loading ? styles.spin : ''} /> Refresh
             </button>
           )}
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {error && !unsupported && (

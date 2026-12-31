@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Award, Trophy, Lock, CheckCircle2, Printer, Download, Upload } from 'lucide-react';
 import styles from './AchievementsPanel.module.css';
+import { dialog } from '../utils/dialog';
 import { TRACK_ORDER, trackOf } from '../learn/tracks';
 
 const lessonId = (l) => l.id || l.slug || l.title;
@@ -237,8 +238,7 @@ export default function AchievementsPanel({ lessons = [], progress, quizResults 
       {certOpen && (
         <div
           className={styles.overlay}
-          role="dialog"
-          aria-modal="true"
+          {...dialog}
           aria-label="Certificate of Completion"
           onClick={() => setCertOpen(false)}
         >
@@ -254,7 +254,7 @@ export default function AchievementsPanel({ lessons = [], progress, quizResults 
             <div className={styles.certMark}>Blackbox Factories · Learn SQL</div>
 
             <div className={styles.certActions}>
-              <button className="btn" onClick={() => setCertOpen(false)}>Close</button>
+              <button data-dialog-close className="btn" onClick={() => setCertOpen(false)}>Close</button>
               <button className="btn btn-primary" onClick={() => printCertificate(total)}>
                 <Printer size={14} /> Print
               </button>

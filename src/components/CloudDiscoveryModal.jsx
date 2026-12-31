@@ -3,6 +3,7 @@ import { X, Cloud } from 'lucide-react';
 import { api } from '../utils/api';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const PROVIDERS = [
   { id: 'aws', label: 'Amazon Web Services', scope: 'region', placeholder: 'us-east-1' },
@@ -52,13 +53,13 @@ export default function CloudDiscoveryModal({ onUse, onClose }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(820px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Cloud databases">
+      <div className={base.modal} style={{ width: 'min(820px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Cloud databases">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Cloud size={17} /> Databases in your cloud account</h2>
             <p className={base.sub}>Read-only: this lists managed databases and never changes a cloud resource. Credentials come from the server&apos;s own cloud login.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

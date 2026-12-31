@@ -15,6 +15,7 @@ import { mergeDetail, pendingSchemas } from '../utils/lazySchema';
 import { api } from '../utils/api';
 import Diagnostics from './Diagnostics';
 import ShortcutsModal from './ShortcutsModal';
+import { dialog } from '../utils/dialog';
 
 /* unique row id for imported rows (module scope: only ever called from event handlers) */
 const genRowId = () => Date.now() + Math.random();
@@ -114,7 +115,7 @@ function ValidatorModal({ close, measurements, rows }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '560px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '560px' }} {...dialog} aria-label="Schema Validation & Health">
       <h3 className={styles.title}>Schema Validation &amp; Health</h3>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
@@ -160,7 +161,7 @@ function ValidatorModal({ close, measurements, rows }) {
       )}
 
       <div className={styles.footer}>
-        <button className="btn" onClick={close}>Close</button>
+        <button data-dialog-close className="btn" onClick={close}>Close</button>
       </div>
     </div>
   );
@@ -238,7 +239,7 @@ function TestDataModal({ close, measurements, rows }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`}>
+    <div className={`${styles.modal} anime-popup`} {...dialog} aria-label="Generate Test Data">
       <h3 className={styles.title}>Generate Test Data</h3>
       <label className={styles.label}>Rows per measurement</label>
       <input
@@ -253,7 +254,7 @@ function TestDataModal({ close, measurements, rows }) {
         <option value="sql">SQL INSERT statements</option>
       </select>
       <div className={styles.footer}>
-        <button className="btn" onClick={close}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-g" onClick={generate}>Generate</button>
       </div>
     </div>
@@ -347,7 +348,7 @@ function DiffModal({ close, measurements, rows, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '680px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '680px' }} {...dialog} aria-label="Schema Diff & Migration">
       <h3 className={styles.title}>Schema Diff &amp; Migration</h3>
 
       {!diff ? (
@@ -392,7 +393,7 @@ function DiffModal({ close, measurements, rows, toast }) {
           </select>
 
           <div className={styles.footer}>
-            <button className="btn" onClick={close}>Cancel</button>
+            <button data-dialog-close className="btn" onClick={close}>Cancel</button>
             <button className="btn btn-b" onClick={compare}>Compare &amp; Generate</button>
           </div>
         </>
@@ -455,7 +456,7 @@ function DiffModal({ close, measurements, rows, toast }) {
 
           <div className={styles.footer}>
             <button className="btn" onClick={() => { setDiff(null); setMigration(null); }}>Back</button>
-            <button className="btn" onClick={close}>Close</button>
+            <button data-dialog-close className="btn" onClick={close}>Close</button>
           </div>
         </>
       )}
@@ -566,7 +567,7 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '600px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '600px' }} {...dialog} aria-label="Import schema">
       <h3 className={styles.title}>Import schema</h3>
       <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
         {Object.keys(IMPORT_LABEL).map((f) => (
@@ -642,7 +643,7 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
       )}
       {error && <Diagnostics diagnostics={error.diagnostics} message={error.error || 'Could not read the schema'} />}
       <div className={styles.footer}>
-        <button className="btn" onClick={close}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={close}>Cancel</button>
         {fmt === 'conn' && (
           <button className="btn btn-primary" disabled={!conn || dbs === null || busy} onClick={importConnection}>{busy ? 'Importing…' : 'Import'}</button>
         )}
@@ -712,7 +713,7 @@ function LineProtocolModal({ close, measurements, rows, config, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '680px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '680px' }} {...dialog} aria-label="InfluxDB Line Protocol Preview">
       <h3 className={styles.title}>InfluxDB Line Protocol Preview</h3>
       <p className={styles.desc}>
         Sample line-protocol strings generated from the current schema. Tag values and field
@@ -737,7 +738,7 @@ function LineProtocolModal({ close, measurements, rows, config, toast }) {
         {lpEntries.length > 0 && (
           <button className="btn btn-b" onClick={copyAll}>Copy All</button>
         )}
-        <button className="btn" onClick={close}>Close</button>
+        <button data-dialog-close className="btn" onClick={close}>Close</button>
       </div>
     </div>
   );
@@ -772,11 +773,11 @@ function ConfirmModal({ close }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '380px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '380px' }} {...dialog} aria-label="Confirm">
       <h3 className={styles.title}>Confirm</h3>
       <p className={styles.desc} style={{ fontSize: '13px', color: 'var(--text-main)' }}>{msg}</p>
       <div className={styles.footer}>
-        <button className="btn" onClick={handleCancel}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={handleCancel}>Cancel</button>
         <button className={`btn ${styles.btnDanger}`} onClick={handleConfirm}>Yes</button>
       </div>
     </div>
@@ -845,7 +846,7 @@ function MeasurementModal({
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label={mode === 'new' ? 'New Measurement' : 'Edit Measurement'}>
       <h3 className={styles.title}>{mode === 'new' ? 'New Measurement' : 'Edit Measurement'}</h3>
 
       <label className={styles.label}>ID</label>
@@ -933,7 +934,7 @@ function MeasurementModal({
             Duplicate
           </button>
         )}
-        <button className="btn" onClick={close}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-g" onClick={handleSave}>Save</button>
       </div>
     </div>
@@ -956,7 +957,7 @@ function ConfigModal({ close, config, setConfig, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label="InfluxDB Configuration">
       <h3 className={styles.title}>InfluxDB Configuration</h3>
 
       <label className={styles.label}>Bucket</label>
@@ -969,7 +970,7 @@ function ConfigModal({ close, config, setConfig, toast }) {
       <input className={styles.input} value={tags} onChange={e => setTags(e.target.value)} placeholder="plc_ip,plc_port" />
 
       <div className={styles.footer}>
-        <button className="btn" onClick={close}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-g" onClick={handleSave}>Save</button>
       </div>
     </div>
@@ -1117,7 +1118,7 @@ function ImportModal({ close, setMeasurements, setRows, setConfig, SWATCHES, toa
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '560px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '560px' }} {...dialog} aria-label={`Import ${importType === 'json' ? 'JSON' : 'CSV'}`}>
       <h3 className={styles.title}>Import {importType === 'json' ? 'JSON' : 'CSV'}</h3>
 
       <label className={styles.label}>Mode</label>
@@ -1157,7 +1158,7 @@ function ImportModal({ close, setMeasurements, setRows, setConfig, SWATCHES, toa
       />
 
       <div className={styles.footer}>
-        <button className="btn" onClick={close}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={close}>Cancel</button>
         <button className="btn btn-g" onClick={doImport}>Import</button>
       </div>
     </div>
@@ -1173,11 +1174,11 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
   const imported = window.__importedSchema;
   if (!imported) {
     return (
-      <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }}>
+      <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label="Import Schema">
         <h3 className={styles.title}>Import Schema</h3>
         <p className={styles.desc} style={{ fontSize: 13 }}>No schema data available. Please introspect a database first.</p>
         <div className={styles.footer}>
-          <button className="btn" onClick={close}>Close</button>
+          <button data-dialog-close className="btn" onClick={close}>Close</button>
         </div>
       </div>
     );
@@ -1201,7 +1202,7 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '520px' }}>
+    <div className={`${styles.modal} anime-popup`} style={{ width: '520px' }} {...dialog} aria-label="Import Schema from Database">
       <h3 className={styles.title}>Import Schema from Database</h3>
       <p className={styles.desc}>
         Ready to import <strong>{imported.measurements.length} tables</strong> with <strong>{imported.rows.length} fields</strong>.
@@ -1232,7 +1233,7 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
       </div>
 
       <div className={styles.footer}>
-        <button className="btn" onClick={() => { window.__importedSchema = null; close(); }}>Cancel</button>
+        <button data-dialog-close className="btn" onClick={() => { window.__importedSchema = null; close(); }}>Cancel</button>
         <button className="btn btn-g" onClick={handleImport}>Import</button>
       </div>
     </div>

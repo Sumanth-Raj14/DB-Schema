@@ -4583,5 +4583,7 @@
  "Learn → Achievements → Export / Import": "학습 → 업적 → 내보내기 / 가져오기",
  "Tools → Share & collaborate": "도구 → 공유 및 공동 작업",
  "For the PLC model: share link, saved versions, export and the activity log.": "PLC 모델용: 공유 링크, 저장된 버전, 내보내기, 활동 로그.",
- "User guide (14 sections)": "사용자 가이드(14개 섹션)"
+ "User guide (14 sections)": "사용자 가이드(14개 섹션)",
+ "Import {0}": "{0} 가져오기",
+ "What was typed here has not been saved.": "여기에 입력한 내용이 저장되지 않았습니다."
 }

@@ -4,6 +4,7 @@ import { runScript, summarizeResult } from '../utils/scriptRuntime.js';
 import { SCRIPT_TEMPLATES, templateById } from '../utils/scriptTemplates.js';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const TIMEOUT_MS = 2000;
 const PREVIEW_ROWS = 200;
@@ -54,7 +55,7 @@ export default function ScriptEditor({ rows = [], fromQuery = false, onClose }) 
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(900px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Script editor">
+      <div className={base.modal} style={{ width: 'min(900px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Script editor" data-busy={busy || undefined}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><FileCode2 size={17} /> Script editor</h2>
@@ -63,7 +64,7 @@ export default function ScriptEditor({ rows = [], fromQuery = false, onClose }) 
               The script gets <code>rows</code> and returns a value.
             </p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

@@ -3,6 +3,7 @@ import { useSchema } from '../contexts/SchemaContext';
 import { filterCommands } from '../utils/commandFilter';
 import { useKeymap } from '../hooks/useKeymap';
 import { chordFromEvent, resolveCommand } from '../utils/keymap';
+import { dialog } from '../utils/dialog';
 
 // Global command palette — Ctrl/Cmd+K. "Search everywhere": navigate, open tools,
 // run actions, and jump to any table. Keyboard-first power-user workflow.
@@ -85,7 +86,7 @@ export default function CommandPalette() {
   }, []);
 
   const onInputKey = (e) => {
-    if (e.key === 'Escape') { setOpen(false); return; }
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(s + 1, results.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); exec(results[sel]); }
@@ -101,7 +102,8 @@ export default function CommandPalette() {
 
   return (
     <div onMouseDown={() => setOpen(false)} style={overlay}>
-      <div onMouseDown={(e) => e.stopPropagation()} style={panel}>
+      <div onMouseDown={(e) => e.stopPropagation()} style={panel} {...dialog} aria-label="Command palette">
+        <button type="button" hidden data-dialog-close onClick={() => setOpen(false)} />
         <input
           ref={inputRef}
           value={query}

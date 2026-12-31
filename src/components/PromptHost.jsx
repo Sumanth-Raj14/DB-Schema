@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { registerPromptHost } from '../utils/dialogs';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * PromptHost — renders the one question `askText()` is currently asking.
@@ -42,9 +43,10 @@ export default function PromptHost() {
   return (
     <div
       className={styles.overlay}
+      // Above every window that can ask: the report designer and the tour included.
+      style={{ zIndex: 4100 }}
       onClick={(e) => { if (e.target === e.currentTarget) settle(null); }}
-      role="dialog"
-      aria-modal="true"
+      {...dialog}
       aria-label={req.title}
     >
       <div className={styles.modal} style={{ width: 460 }}>
@@ -53,7 +55,7 @@ export default function PromptHost() {
             {req.danger && <AlertTriangle size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />}
             {req.title}
           </span>
-          <button type="button" className={styles.closeBtn} onClick={() => settle(null)} aria-label="Close">
+          <button type="button" data-dialog-close className={styles.closeBtn} onClick={() => settle(null)} aria-label="Close">
             <X size={16} />
           </button>
         </div>
@@ -74,7 +76,6 @@ export default function PromptHost() {
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') { e.preventDefault(); accept(); }
-                if (e.key === 'Escape') { e.preventDefault(); settle(null); }
               }}
             />
           )}

@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './DbHealthModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * DbHealthModal — what is blocking, and what is slow.
@@ -130,7 +131,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database health">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Database health" data-busy={killing || undefined}>
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}>Blocking &amp; performance</h2>
@@ -146,7 +147,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
             <button className={styles.iconBtn} onClick={tab === 'blocking' ? loadChain : () => runReport(reportId)} title="Refresh">
               {loading || reportBusy ? <Loader2 size={16} className={styles.spin} /> : <RefreshCw size={16} />}
             </button>
-            <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+            <button data-dialog-close className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
           </div>
         </div>
 

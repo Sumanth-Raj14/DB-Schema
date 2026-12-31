@@ -9,6 +9,7 @@ import { readAllRows } from '../utils/sqlDumpExport';
 import { confirmProduction } from '../utils/environment';
 import { backdrop } from '../utils/backdrop';
 import styles from './DataCompareModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /** Max rows read from each side. ponytail: held in the browser; a larger table is compared in part. */
 const CAP = 50_000;
@@ -116,13 +117,7 @@ export default function DataCompareModal({
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  // Esc closes.
   const close = () => { if (!applying) onClose(); };
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !applying) onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, applying]);
 
   const targetConn = targetOptions.find((c) => String(c.id) === String(targetConnId));
   const dialect = dialectOf(targetConn?.type);
@@ -259,13 +254,13 @@ export default function DataCompareModal({
 
   return (
     <div className={styles.overlay} {...backdrop(close)}>
-      <div className={styles.modal} role="dialog" aria-label="Data compare and sync">
+      <div className={styles.modal} {...dialog} aria-label="Data compare and sync">
         {/* Header */}
         <div className={styles.header}>
           <GitCompare size={15} className={styles.icon} />
           <span className={styles.title}>Data compare &amp; sync</span>
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={close} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={close} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>

@@ -5,6 +5,7 @@ import { MONGO_TEMPLATES, templatesFor, searchTemplates } from '../utils/mongoTe
 import { STAGE_OPS, BSON_TYPES } from '../../server/mongoTools.js';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * Parse one pipeline stage's spec as typed.
@@ -82,13 +83,13 @@ export default function MongoToolsModal({ connection, database, collections = []
 
   return (
     <div className={base.backdrop} onClick={busy ? undefined : onClose}>
-      <div className={base.modal} style={{ width: 'min(860px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="MongoDB tools">
+      <div className={base.modal} style={{ width: 'min(860px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="MongoDB tools">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Braces size={17} /> MongoDB tools — {connection?.name}</h2>
             <p className={base.sub}>Filters and stage specs are Extended JSON: write an ObjectId as {'{"$oid":"…"}'} and a date as {'{"$date":"2024-01-01T00:00:00Z"}'}.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} disabled={busy} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

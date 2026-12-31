@@ -9,6 +9,7 @@ import { confirmProduction } from '../utils/environment';
 import { splitScript } from '../utils/splitScript';
 import { CATALOG_BY_TYPE } from '../utils/engines';
 import styles from './RestoreModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * RestoreModal — load a .sql dump back into a connection.
@@ -129,7 +130,7 @@ export default function RestoreModal({ open, onClose, connection, database, getM
 
   return (
     <div className={styles.backdrop} {...backdrop(close)}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Restore a dump">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Restore a dump" data-busy={saving || undefined}>
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}><Upload size={17} /> Stored dumps and restore</h2>
@@ -139,7 +140,7 @@ export default function RestoreModal({ open, onClose, connection, database, getM
               unless the dump drops them itself.
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={styles.body}>

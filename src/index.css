@@ -149,6 +149,8 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+/* A pop-up takes focus as it opens; a ring round the whole window says nothing. */
+[role="dialog"]:focus-visible, [role="alertdialog"]:focus-visible { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

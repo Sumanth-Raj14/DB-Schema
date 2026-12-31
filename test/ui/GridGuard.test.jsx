@@ -68,13 +68,24 @@ describe('Closing the data grid', () => {
     for (const way of ways) {
       way()
       await waitFor(() => expect(prompt('Discard uncommitted changes?')).toBeTruthy())
-      escape()                                   // the question keeps the key to itself
-      cancel()
+      escape()                                   // closes the question, and only the question
       await waitFor(() => expect(prompt('Discard uncommitted changes?')).toBeNull())
       expect(onClose).not.toHaveBeenCalled()
     }
     ways[0]()
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+  })
+
+  it('Escape drops a row being added before it closes the grid', async () => {
+    Element.prototype.scrollTo ||= () => {}   // jsdom has none; adding a row scrolls to the top
+    const onClose = await open()
+    fireEvent.click(screen.getByTitle(/^Insert a new r/))
+    expect(screen.getByTitle('Save new row')).toBeTruthy()
+    escape()
+    await waitFor(() => expect(screen.queryByTitle('Save new row')).toBeNull())
+    expect(onClose).not.toHaveBeenCalled()
+    escape()
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 

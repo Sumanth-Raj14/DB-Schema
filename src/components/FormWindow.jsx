@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Filter, ImagePlus, Loader2, ScrollText, X } from 'lucide-react';
 import { api } from '../utils/api.js';
+import { dialog } from '../utils/dialog';
 import { FormController } from '../utils/formController.js';
 import { FILTER_OPS } from '../utils/formSession.js';
 import { cleanRichText, makeEnv, registerFormHost } from '../utils/formHost.js';
@@ -220,8 +221,6 @@ function Frame({ def, controller, failed, modal, place, front, onFront, onClose 
   const [at, setAt] = useState(() => ({ x: 60 + (place % 8) * 28, y: 60 + (place % 8) * 28 }));
   const [filtering, setFiltering] = useState(false);
   const [logging, setLogging] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => { ref.current?.focus(); }, []);
   const root = controller?.root;
   const errors = controller?.logs.filter((l) => l.level === 'error').length || 0;
 
@@ -240,15 +239,14 @@ function Frame({ def, controller, failed, modal, place, front, onFront, onClose 
   };
   const win = (
     <section
-      ref={ref} tabIndex={-1} role="dialog" aria-modal={modal || undefined} aria-label={def.title} className={styles.window}
+      {...dialog} aria-modal={modal || undefined} aria-label={def.title} className={styles.window}
       style={{ left: at.x, top: at.y, zIndex: 1050 + front }} onPointerDownCapture={onFront}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}
     >
       <header onPointerDown={drag}>
         <strong>{def.title}</strong>
         <button type="button" aria-label="Filter records" title="Filter records" aria-pressed={filtering} onClick={() => setFiltering(!filtering)}><Filter size={14} /></button>
         <button type="button" aria-label="Script log" title="Script log" aria-pressed={logging} onClick={() => setLogging(!logging)} data-bad={errors ? '' : undefined}><ScrollText size={14} />{errors || ''}</button>
-        <button type="button" aria-label={`Close ${def.title}`} onClick={close}><X size={15} /></button>
+        <button type="button" data-dialog-close aria-label={`Close ${def.title}`} onClick={close}><X size={15} /></button>
       </header>
       {failed && <p role="alert">The form could not be opened: {failed}</p>}
       {!failed && !controller?.ready && <p className={styles.starting}><Loader2 size={13} className="spin" /> {def.language === 'python' ? 'Starting Python…' : 'Opening…'}</p>}

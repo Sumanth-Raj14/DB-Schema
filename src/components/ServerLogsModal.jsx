@@ -3,6 +3,7 @@ import { FileText, RefreshCw, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * ServerLogsModal — read the database server's own log.
@@ -59,13 +60,13 @@ export default function ServerLogsModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 880, maxWidth: '94vw' }}>
+      <div className={styles.modal} style={{ width: 880, maxWidth: '94vw' }} {...dialog} aria-label="Server log">
         <div className={styles.header}>
           <span className={styles.title}>
             <FileText size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
             Server log{activeConnection ? ` — ${activeConnection.name}` : ''}
           </span>
-          <button type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           {!connId && <p style={{ fontSize: 13 }}>Connect to a database first.</p>}

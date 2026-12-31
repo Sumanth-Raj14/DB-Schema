@@ -3,6 +3,7 @@ import { X, GitCommitVertical, FileDiff } from 'lucide-react';
 import { api } from '../utils/api';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * GitHistoryPanel — the git side of a saved script: its commits, the script as
@@ -58,13 +59,13 @@ export default function GitHistoryPanel({ scriptName, editorSql, onRestore, onCl
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(900px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Git history">
+      <div className={base.modal} style={{ width: 'min(900px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Git history">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><GitCommitVertical size={17} /> Git history — {scriptName}</h2>
             <p className={base.sub}>Pick a commit to see this script as it was, compare it with the editor, or put it back.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

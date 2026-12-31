@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Lock } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './RestoreModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /** Encrypt a SQLite file with SQLCipher, change its key, or decrypt it. */
 export default function EncryptionModal({ connection, onClose, onDone, toast }) {
@@ -40,7 +41,7 @@ export default function EncryptionModal({ connection, onClose, onDone, toast }) 
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database encryption">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Database encryption" data-busy={busy || undefined}>
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}><Lock size={17} /> Database encryption</h2>
@@ -50,7 +51,7 @@ export default function EncryptionModal({ connection, onClose, onDone, toast }) 
                 : <><strong>{connection.name}</strong> is not encrypted. Encrypting uses the SQLCipher 4 format.</>}
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
         <div className={styles.body}>
           {encrypted && (

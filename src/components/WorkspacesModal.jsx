@@ -6,6 +6,7 @@ import {
 import { askText } from '../utils/dialogs';
 import { useSchema } from '../contexts/SchemaContext';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * WorkspacesModal — name the set of things you have open, and come back to it.
@@ -57,10 +58,10 @@ export default function WorkspacesModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 560 }}>
+      <div className={styles.modal} style={{ width: 560 }} {...dialog} aria-label="Workspaces" data-busy={busy || undefined}>
         <div className={styles.header}>
           <span className={styles.title}><FolderOpen size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} /> Workspaces</span>
-          <button type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.5 }}>

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Download, Trash2, Check, Search, X, HardDrive } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './DriverManagerModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * DriverManagerModal — browse and install JDBC drivers.
@@ -78,7 +79,7 @@ export default function DriverManagerModal({ open, onClose, onUse, toast }) {
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="JDBC drivers">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="JDBC drivers" data-busy={!!busy || undefined}>
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}><HardDrive size={17} /> JDBC drivers</h2>
@@ -87,7 +88,7 @@ export default function DriverManagerModal({ open, onClose, onUse, toast }) {
               are stored locally; the driver class and URL are filled in for you.
             </p>
           </div>
-          <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={styles.search}>

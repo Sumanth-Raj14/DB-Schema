@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar';
 import FeatureMapModal from './components/FeatureMapModal';
 import PromptHost from './components/PromptHost';
 import SaveConflictBar from './components/SaveConflictBar';
+import { closeTopDialog } from './utils/dialog';
 import WorkspacesModal from './components/WorkspacesModal';
 import ServerLogsModal from './components/ServerLogsModal';
 import FeedbackModal from './components/FeedbackModal';
@@ -161,7 +162,8 @@ function App() {
         if (plcCommand) { e.preventDefault(); redo(); }
         break;
       case 'nav.closeModal':
-        if (activeModal) setActiveModal(null); break;
+        // Escape has already been dealt with in utils/dialog; this is for a remapped key.
+        if (!e.defaultPrevented) closeTopDialog(); break;
       case 'help.shortcuts':
         if (!typing && !activeModal) { e.preventDefault(); setActiveModal('shortcuts'); } break;
       default:

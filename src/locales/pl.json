@@ -4583,5 +4583,7 @@
  "Learn → Achievements → Export / Import": "Nauka → Osiągnięcia → Eksportuj / Importuj",
  "Tools → Share & collaborate": "Narzędzia → Udostępnianie i współpraca",
  "For the PLC model: share link, saved versions, export and the activity log.": "Dla modelu PLC: link udostępniania, zapisane wersje, eksport i dziennik aktywności.",
- "User guide (14 sections)": "Podręcznik użytkownika (14 rozdziałów)"
+ "User guide (14 sections)": "Podręcznik użytkownika (14 rozdziałów)",
+ "Import {0}": "Import {0}",
+ "What was typed here has not been saved.": "To, co tu wpisano, nie zostało zapisane."
 }

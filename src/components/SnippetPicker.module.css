@@ -150,7 +150,10 @@
   white-space: nowrap;
 }
 
-.del { flex-shrink: 0; color: var(--text-tertiary, #8b8f96); }
+.itemRow { display: flex; align-items: center; gap: 2px; }
+.itemRow > .item { flex: 1; min-width: 0; }
+
+.del { flex-shrink: 0; padding: 6px; background: transparent; border: 0; cursor: pointer; color: var(--text-tertiary, #8b8f96); }
 .del:hover { color: #f87171; }
 
 .main {

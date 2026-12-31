@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download, FolderOpen, LayoutTemplate, Play, Redo2, Save, Trash2, Undo2, X } from 'lucide-react';
 import { api } from '../utils/api.js';
+import { dialog } from '../utils/dialog';
 import { askConfirm, askText } from '../utils/dialogs.js';
 import { downloadBlob } from '../utils/exportUtils.js';
 import {
@@ -323,8 +324,6 @@ export default function FormDesigner({ initial, project, startConnection = '', o
   const keys = (e) => {
     const cmd = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
-    // The app closes its open panel on Escape, and that would take the unsaved form with it.
-    if (k === 'escape') e.stopPropagation();
     if (cmd && k === 's') { e.preventDefault(); e.stopPropagation(); if (document.activeElement?.tagName === 'INPUT') document.activeElement.blur(); setTimeout(() => saver.current(), 0); return; }
     if (e.target.closest('input,select,textarea,.cm-editor')) return;
     const step = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
@@ -387,7 +386,7 @@ export default function FormDesigner({ initial, project, startConnection = '', o
   const title = inside.map((id, i) => ({ id, name: listAt(def, inside.slice(0, i + 1)).name }));
 
   return (
-    <div className={styles.designer} role="dialog" aria-modal="true" aria-label="Form designer" onKeyDown={keys}>
+    <div className={styles.designer} {...dialog} aria-label="Form designer" onKeyDown={keys}>
       <header>
         <LayoutTemplate size={16} /><strong>Form designer</strong>
         <input aria-label="Form title" value={def.title} onChange={(e) => change((d) => ({ ...d, title: e.target.value.slice(0, 200) }), 'code')} />
@@ -400,7 +399,7 @@ export default function FormDesigner({ initial, project, startConnection = '', o
         <button type="button" className="btn" onClick={() => downloadBlob(new Blob([serializeForm(def)], { type: 'application/json' }), `${def.title.replace(/[\\/:*?"<>|]/g, '_')}.form.json`)}><Download size={14} /> Save as file</button>
         <button type="button" className="btn" onClick={() => openForm({ def: normalizeForm(def), project })}><Play size={14} /> Run</button>
         <button type="button" className="btn btn-primary" onClick={save} disabled={def === saved && !!initial?.title}><Save size={14} /> Save</button>
-        <button type="button" onClick={close} aria-label="Close form designer"><X size={16} /></button>
+        <button type="button" data-dialog-close onClick={close} aria-label="Close form designer"><X size={16} /></button>
         <input ref={file} type="file" accept=".json" hidden onChange={(e) => { if (e.target.files[0]) load(e.target.files[0]); e.target.value = ''; }} />
       </header>
       <div className={styles.columns}>

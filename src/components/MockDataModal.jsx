@@ -1,10 +1,11 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { X, Loader2, Wand2, Eye, Play, TriangleAlert } from 'lucide-react';
 import { api } from '../utils/api';
 import { GENERATORS, GEN_ORDER, defaultParams, defaultGen, genCell, num } from '../utils/mockGen';
 import { confirmProduction } from '../utils/environment';
 import { LANGUAGES } from '../utils/i18n';
 import styles from './MockDataModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const MAX_ROWS = 100000;
 const PREVIEW_ROWS = 5;
@@ -50,12 +51,6 @@ export default function MockDataModal({ table, columns, connectionId, database, 
     return init;
   });
 
-  // Esc closes.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !busy) onClose?.(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, busy]);
 
   const setGen = (name, gen) => setCfg((prev) => ({ ...prev, [name]: { gen, params: defaultParams(gen) } }));
   const setParam = (name, key, value) =>
@@ -132,14 +127,14 @@ export default function MockDataModal({ table, columns, connectionId, database, 
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose?.(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Generate mock data">
+      <div className={styles.modal} {...dialog} aria-label="Generate mock data">
         {/* Header */}
         <div className={styles.header}>
           <Wand2 size={15} className={styles.icon} />
           <span className={styles.title}>Generate mock data</span>
           {qualified && <span className={styles.sub}>{qualified}</span>}
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={() => !busy && onClose?.()} title="Close (Esc)" disabled={busy}><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={() => !busy && onClose?.()} title="Close (Esc)" disabled={busy}><X size={16} /></button>
         </div>
 
         {/* Body */}

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, RefreshCw, Loader2, Server } from 'lucide-react';
 import { api } from '../utils/api';
 import styles from './ServerInfoModal.module.css';
+import { dialog } from '../utils/dialog';
 
 // Which tabs an engine has is the server's to say (server/serverInfo.js). These are all their names.
 const VIEW_LABELS = {
@@ -25,17 +26,12 @@ export default function ServerInfoModal({ connectionId, database, onClose }) {
     });
     return () => { left = true; };
   }, [connectionId, database, asked]);
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const open = asked.kind ?? kind;
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Server info">
+      <div className={styles.modal} {...dialog} aria-label="Server info">
         <div className={styles.header}>
           <Server size={15} className={styles.icon} />
           <span className={styles.title}>Server info</span>
@@ -48,7 +44,7 @@ export default function ServerInfoModal({ connectionId, database, onClose }) {
           <button className={`btn ${styles.tool}`} onClick={() => setAsked({ kind: open })} disabled={loading} title="Refresh">
             <RefreshCw size={13} className={loading ? styles.spin : ''} />
           </button>
-          <button className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           {loading ? (

@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { X, Search, BookOpen, Loader2, Table2, Eye } from 'lucide-react';
 import { api } from '../utils/api';
 import { loadOverlay, saveOverlay, setTableDescription, setColumnDescription, clearDescription } from '../utils/descriptions';
 import styles from './DataDictionaryModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * DataDictionaryModal — Dataedo-style data dictionary editor.
@@ -97,13 +98,6 @@ function DictionaryEditor({ onClose, connection, tables, toast }) {
     if (confirmDiscard()) onClose();
   }, [saving, confirmDiscard, onClose]);
 
-  // ESC closes (guarded by the dirty confirm).
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') guardedClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [guardedClose]);
-
   const selectTable = (name) => {
     if (current && name === current.name) return;
     if (!confirmDiscard()) return;
@@ -183,10 +177,10 @@ function DictionaryEditor({ onClose, connection, tables, toast }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) guardedClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Data dictionary">
+      <div className={styles.modal} {...dialog} aria-label="Data dictionary">
         <div className={styles.header}>
           <span className={styles.title}><BookOpen size={15} /> Data dictionary{connection?.name ? ` — ${connection.name}` : ''}</span>
-          <button type="button" className={styles.closeBtn} onClick={guardedClose} title="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.closeBtn} onClick={guardedClose} title="Close"><X size={16} /></button>
         </div>
 
         {list.length === 0 ? (

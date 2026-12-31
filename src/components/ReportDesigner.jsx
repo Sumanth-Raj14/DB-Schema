@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
+import { useCallback, useState, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import {
   X, Save, FolderOpen, Printer, Undo2, Trash2, Plus, Copy, ClipboardPaste, Play,
   Type, Hash, Image as ImageIcon, Minus, Square, Barcode, LayoutTemplate,
@@ -10,6 +10,7 @@ import {
   pageBox, isColor, isImageSrc,
 } from '../utils/reportModel.js';
 import { renderReport } from '../utils/reportRender.js';
+import { dialog } from '../utils/dialog';
 import { AGGREGATES, PAGE_SIZES, reportFileName } from '../utils/reportBuild.js';
 import { downloadBlob } from '../utils/exportUtils.js';
 import { runReportSource, createScriptLog, evaluateObjectScripts, scriptedObjects } from '../utils/reportScripts.js';
@@ -501,6 +502,7 @@ export default function ReportDesigner({
   const tabsRef = useRef(null);
   const focusTab = useRef(null);
   const shellRef = useRef(null);
+  const setShell = useCallback((node) => { shellRef.current = node; return dialog.ref(node); }, []);
 
   // A data source run replaces the rows the designer was opened with.
   const data = srcResult ? srcResult.rows : rows;
@@ -533,8 +535,6 @@ export default function ReportDesigner({
     [lazyDef, data, params, showPreview, scripted, hasScripts],
   );
 
-  // Focus inside the dialog on open, so Esc and Ctrl+Z reach it before anything is clicked.
-  useEffect(() => { shellRef.current?.focus(); }, []);
 
   // The connection list is fetched the first time a source that needs one is picked.
   const needsConnection = srcKind === 'sql' || srcKind === 'mongo';
@@ -822,9 +822,9 @@ export default function ReportDesigner({
   };
 
   const onShellKey = (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (menu) setMenu(null); else onClose?.(def);
+    if (e.key === 'Escape' && menu) {
+      e.preventDefault();
+      setMenu(null);
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest?.('input,textarea,select')) {
       // Inside a text box Ctrl+Z belongs to the box.
       e.preventDefault();
@@ -841,7 +841,7 @@ export default function ReportDesigner({
 
   return (
     <div className={styles.overlay}>
-      <div className={styles.shell} role="dialog" aria-label="Report designer" tabIndex={-1} ref={shellRef} onKeyDown={onShellKey}>
+      <div className={styles.shell} {...dialog} ref={setShell} aria-label="Report designer" onKeyDown={onShellKey}>
         <datalist id="rd-refs">
           {dataColumns.map((c) => <option key={`c:${c}`} value={c} />)}
           {def.parameters.map((p) => <option key={`p:${p.name}`} value={`:${p.name}`} />)}
@@ -862,7 +862,7 @@ export default function ReportDesigner({
           <button className="btn" onClick={save} title="Save the definition as JSON"><Save size={14} /> Save</button>
           {printerSlot}
           <button className="btn btn-primary" onClick={print} disabled={!onPrint}><Printer size={14} /> Print</button>
-          <button className={styles.iconBtn} onClick={() => onClose?.(def)} aria-label="Close designer" title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={() => onClose?.(def)} aria-label="Close designer" title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {loadErrors && (
@@ -874,7 +874,7 @@ export default function ReportDesigner({
         )}
 
         {pendingPrint && (
-          <div className={styles.loadErrors} role="alertdialog" aria-label="Print a partial report?">
+          <div className={styles.loadErrors} {...dialog} role="alertdialog" aria-modal={undefined} aria-label="Print a partial report?">
             <strong>Only part of this report would print.</strong>
             {pendingPrint.profile.truncated && ` The render stopped at its size limit after ${pendingPrint.profile.pages} page${pendingPrint.profile.pages === 1 ? '' : 's'}, so rows past that point are missing.`}
             {pendingPrint.profile.scriptErrors.length > 0 && ` ${pendingPrint.profile.scriptErrors.length} script${pendingPrint.profile.scriptErrors.length === 1 ? '' : 's'} failed, so those items print as designed or blank.`}
@@ -882,7 +882,7 @@ export default function ReportDesigner({
             {' Fewer rows, shorter bands or fewer totals print in full.'}
             <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
               <button className="btn" onClick={() => sendToPrinter(pendingPrint)}>Print partial report</button>
-              <button className="btn" onClick={() => { setPendingPrint(null); setNotice('Not printed: the report would have printed incomplete.'); }}>Cancel</button>
+              <button data-dialog-close className="btn" onClick={() => { setPendingPrint(null); setNotice('Not printed: the report would have printed incomplete.'); }}>Cancel</button>
             </div>
           </div>
         )}

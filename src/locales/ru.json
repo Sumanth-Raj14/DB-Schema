@@ -4583,5 +4583,7 @@
  "Learn → Achievements → Export / Import": "Обучение → Достижения → Экспорт / Импорт",
  "Tools → Share & collaborate": "Инструменты → Общий доступ и совместная работа",
  "For the PLC model: share link, saved versions, export and the activity log.": "Для модели PLC: ссылка для общего доступа, сохранённые версии, экспорт и журнал действий.",
- "User guide (14 sections)": "Руководство пользователя (14 разделов)"
+ "User guide (14 sections)": "Руководство пользователя (14 разделов)",
+ "Import {0}": "Импорт {0}",
+ "What was typed here has not been saved.": "Введённое здесь не сохранено."
 }

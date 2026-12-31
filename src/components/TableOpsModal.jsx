@@ -6,6 +6,7 @@ import { confirmProduction } from '../utils/environment';
 import DropImpact from './DropImpact';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const OPS = {
   truncate: { title: 'Truncate table', icon: Eraser, verb: 'Truncate', destructive: true,
@@ -96,13 +97,13 @@ export default function TableOpsModal({ request, connection, database, onClose, 
   const Icon = meta.icon;
   return (
     <div className={base.backdrop} {...backdrop(close)}>
-      <div className={base.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={meta.title}>
+      <div className={base.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label={meta.title}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Icon size={17} /> {meta.title}</h2>
             <p className={base.sub}><strong>{qualified}</strong> on <strong>{connection?.name}</strong>. {meta.blurb}</p>
           </div>
-          <button className={base.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

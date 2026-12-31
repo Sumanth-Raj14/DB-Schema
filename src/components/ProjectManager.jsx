@@ -5,6 +5,7 @@ import {
   addItem, removeItem, updateItem, exportProject, importProject,
 } from '../utils/projects.js';
 import { api } from '../utils/api.js';
+import { dialog } from '../utils/dialog';
 import { askText, askConfirm } from '../utils/dialogs.js';
 import { parseForm, serializeForm } from '../utils/formModel.js';
 import { openFormItem, runStartup } from '../utils/formHost.js';
@@ -25,10 +26,17 @@ function ItemEditor({ item, onSave, onClose }) {
   const [connection, setConnection] = useState(item.payload.connection || '');
   const [startup, setStartup] = useState(!!item.payload.startup);
   const save = () => onSave({ ...item, name: name.trim(), payload: query ? { sql: code, connection } : { language, code, startup } });
+  const close = async () => {
+    const was = item.payload;
+    const changed = name !== item.name || code !== ((query ? was.sql : was.code) || '') || connection !== (was.connection || '')
+      || language !== (was.language || 'js') || startup !== !!was.startup;
+    if (changed && !await askConfirm({ title: 'Close without saving?', message: 'What was typed here has not been saved.', confirmLabel: 'Close', danger: true })) return;
+    onClose();
+  };
   return (
-    <div className={styles.overlay} style={{ zIndex: 1110 }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}>
-      <div className={styles.modal} role="dialog" aria-modal="true" aria-label={query ? 'Query' : 'Script'}>
-        <div className={styles.header}><span className={styles.title}>{query ? 'Query' : 'Script'}</span><button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close editor"><X size={16} /></button></div>
+    <div className={styles.overlay} style={{ zIndex: 1110 }}>
+      <div className={styles.modal} {...dialog} aria-label={query ? 'Query' : 'Script'}>
+        <div className={styles.header}><span className={styles.title}>{query ? 'Query' : 'Script'}</span><button type="button" data-dialog-close className={styles.closeBtn} onClick={close} aria-label="Close editor"><X size={16} /></button></div>
         <div className={styles.body}>
           <label className={styles.fieldLabel} htmlFor="item-name">Name{query ? '' : ' (forms use it to load the script)'}</label>
           <input id="item-name" className={styles.input} value={name} onChange={(e) => setName(e.target.value)} />
@@ -202,12 +210,12 @@ export default function ProjectManager({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close?.(); }}>
-      <div className={styles.modal} style={{ width: 760 }}>
+      <div className={styles.modal} style={{ width: 760 }} {...dialog} aria-label="Projects">
         <div className={styles.header}>
           <span className={styles.title}>
             <Boxes size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} /> Projects
           </span>
-          <button type="button" className={styles.closeBtn} onClick={() => close?.()} aria-label="Close">
+          <button type="button" data-dialog-close className={styles.closeBtn} onClick={() => close?.()} aria-label="Close">
             <X size={16} />
           </button>
         </div>

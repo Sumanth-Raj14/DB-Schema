@@ -10,6 +10,7 @@ import { compareTints, compareSummary } from '../utils/erdCompare';
 import { confirmProduction } from '../utils/environment';
 import Diagnostics from './Diagnostics';
 import styles from './SchemaCompareModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const fmtDef = (v) => (v === null || v === undefined || v === '' ? '∅' : String(v));
 
@@ -71,12 +72,6 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  // Esc closes, unless it was already used to cancel the production question on top.
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const connOf = useCallback(
     (id) => connections.find((c) => String(c.id) === String(id)),
@@ -262,13 +257,13 @@ function CompareDialog({ onClose, connections, activeConnection, toast, onShowOn
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Schema compare">
+      <div className={styles.modal} {...dialog} aria-label="Schema compare" data-busy={applying || undefined}>
         {/* Header */}
         <div className={styles.header}>
           <GitCompare size={15} className={styles.icon} />
           <span className={styles.title}>Schema compare</span>
           <div className={styles.spacer} />
-          <button type="button" className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.iconBtn} onClick={onClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Config: source → target */}

@@ -3,6 +3,7 @@ import { X, ArrowRightLeft, AlertTriangle } from 'lucide-react';
 import { api } from '../utils/api';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const ON_EXISTING = [
   { id: 'skip', label: 'Skip it', destructive: false },
@@ -89,13 +90,13 @@ export default function SchemaTransferModal({ source, sourceDatabase, connection
 
   return (
     <div className={base.backdrop} onClick={busy ? undefined : onClose}>
-      <div className={base.modal} style={{ width: 'min(780px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Copy tables to another connection">
+      <div className={base.modal} style={{ width: 'min(780px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Copy tables to another connection">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><ArrowRightLeft size={17} /> Copy tables to another connection</h2>
             <p className={base.sub}>From <strong>{source.name}</strong>. Target tables are created with types converted for the target engine; foreign keys are added after the data.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} disabled={busy} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} disabled={busy} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

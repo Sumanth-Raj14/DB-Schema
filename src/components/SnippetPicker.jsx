@@ -8,6 +8,7 @@ import {
 import styles from './SnippetPicker.module.css';
 import { loadPrefs, setPref } from '../utils/appPrefs';
 import { backdrop } from '../utils/backdrop';
+import { dialog } from '../utils/dialog';
 
 /**
  * SnippetPicker — pick a live template, fill it in, insert it.
@@ -87,11 +88,12 @@ export default function SnippetPicker({ onClose, onInsert, toast, engine = null 
   const removeMine = (id) => {
     setMine(deleteSnippet(id));
     if (selected?.id === id) setSelected(null);
+    searchRef.current?.focus();   // the button that had focus has just gone
   };
 
   return (
     <div className={styles.backdrop} {...backdrop(onClose)}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Snippets">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Snippets">
         <div className={styles.head}>
           <h2 className={styles.title}><Code2 size={16} /> Snippets</h2>
           <button
@@ -100,7 +102,7 @@ export default function SnippetPicker({ onClose, onInsert, toast, engine = null 
           >
             <Plus size={12} /> New
           </button>
-          <button className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
         <div className={styles.body}>
@@ -117,23 +119,27 @@ export default function SnippetPicker({ onClose, onInsert, toast, engine = null 
             </div>
             <div className={styles.list}>
               {list.map((s) => (
-                <button
-                  key={s.id}
-                  className={`${styles.item} ${selected?.id === s.id ? styles.itemOn : ''}`}
-                  onClick={() => choose(s)}
-                >
-                  <span className={styles.prefix}>{s.prefix}</span>
-                  <span className={styles.label}>{s.label}</span>
+                // Delete sits beside the row, not inside it: a button in a button cannot be reached by keyboard.
+                <div key={s.id} className={styles.itemRow}>
+                  <button
+                    className={`${styles.item} ${selected?.id === s.id ? styles.itemOn : ''}`}
+                    onClick={() => choose(s)}
+                  >
+                    <span className={styles.prefix}>{s.prefix}</span>
+                    <span className={styles.label}>{s.label}</span>
+                  </button>
                   {s.id?.startsWith('u_') && (
-                    <span
+                    <button
+                      type="button"
                       className={styles.del}
                       title="Delete this snippet"
-                      onClick={(e) => { e.stopPropagation(); removeMine(s.id); }}
+                      aria-label={`Delete ${s.label}`}
+                      onClick={() => removeMine(s.id)}
                     >
                       <Trash2 size={11} />
-                    </span>
+                    </button>
                   )}
-                </button>
+                </div>
               ))}
               {!list.length && <div className={styles.empty}>Nothing matches “{q}”.</div>}
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, opacity: 0.8, padding: '4px 0' }}>

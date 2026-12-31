@@ -3,6 +3,7 @@ import { Check, Copy, MessageSquare, X } from 'lucide-react';
 import { useSchema } from '../contexts/SchemaContext';
 import { ENGINE_LABELS } from '../utils/engines';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * FeedbackModal — compose a bug report that is actually useful.
@@ -52,12 +53,12 @@ export default function FeedbackModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 620 }}>
+      <div className={styles.modal} style={{ width: 620 }} {...dialog} aria-label="Report a problem">
         <div className={styles.header}>
           <span className={styles.title}>
             <MessageSquare size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} /> Report a problem
           </span>
-          <button type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.5 }}>

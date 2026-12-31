@@ -3,6 +3,7 @@ import { X, History, Search } from 'lucide-react';
 import { api } from '../utils/api';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const PAGE = 100;
 
@@ -66,13 +67,13 @@ export default function HistorySearchModal({ onOpen, onClose }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(920px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Search query history">
+      <div className={base.modal} style={{ width: 'min(920px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Search query history">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><History size={17} /> Search query history</h2>
             <p className={base.sub}>Every query run from this workbench, on every connection.</p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
 
         <div className={base.body}>

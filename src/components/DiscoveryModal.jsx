@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import { CATALOG_BY_TYPE } from '../utils/engineCatalog';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * Database servers found on the network or on the machine the server runs on.
@@ -31,7 +32,7 @@ export default function DiscoveryModal({ onUse, onSaved, onClose, toast }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(760px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Find servers">
+      <div className={base.modal} style={{ width: 'min(760px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Find servers">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Radar size={17} /> Find database servers</h2>
@@ -40,7 +41,7 @@ export default function DiscoveryModal({ onUse, onSaved, onClose, toast }) {
               port on the computer running this app. It does not sign in to any of them.
             </p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
         <div className={base.body}>
           {servers === null && <p className={base.hint} role="status">Looking…</p>}

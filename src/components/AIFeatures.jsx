@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSchema } from '../contexts/SchemaContext';
 import { api, auth } from '../utils/api';
+import { dialog } from '../utils/dialog';
 import { SCHEMA_GEN_SYSTEM, buildSchemaGenMessages, parseSchemaResponse } from '../utils/aiSchema';
 import styles from './Modals.module.css';
 import {
@@ -167,7 +168,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
   };
 
   return (
-    <div className={styles.modal} style={{ maxWidth: 700, width: '90%' }}>
+    <div className={styles.modal} style={{ maxWidth: 700, width: '90%' }} {...dialog} aria-label="AI Schema Assistant" data-busy={isLoading || undefined}>
       <div className={styles.modalHeader}>
         <div className={styles.row}>
           <div style={{
@@ -185,7 +186,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
         </div>
         <div className={styles.headerActions}>
           <button className={styles.closeBtn} onClick={() => setShowSettings(s => !s)} title="AI settings"><Settings size={18} /></button>
-          <button className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
+          <button data-dialog-close className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
         </div>
       </div>
 
@@ -412,13 +413,13 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
   };
 
   return (
-    <div className={styles.modal} style={{ maxWidth: 500, width: '90%' }}>
+    <div className={styles.modal} style={{ maxWidth: 500, width: '90%' }} {...dialog} aria-label="Team Collaboration">
       <div className={styles.modalHeader}>
         <div className={styles.row}>
           <Sparkles size={20} color="var(--brand-orange)" />
           <h2 className={styles.headerTitle}>Team Collaboration</h2>
         </div>
-        <button className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
+        <button data-dialog-close className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
       </div>
 
       <div className={styles.pad16}>
@@ -711,13 +712,13 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
   };
 
   return (
-    <div className={styles.modal} style={{ maxWidth: 550, width: '90%' }}>
+    <div className={styles.modal} style={{ maxWidth: 550, width: '90%' }} {...dialog} aria-label="Quick Start Wizard">
       <div className={styles.modalHeader}>
         <div className={styles.row}>
           <Lightbulb size={20} color="var(--brand-orange)" />
           <h2 className={styles.headerTitle}>Quick Start Wizard</h2>
         </div>
-        <button className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
+        <button data-dialog-close className={styles.closeBtn} onClick={close} aria-label="Close"><X size={18} /></button>
       </div>
 
       <div className={styles.pad16}>

@@ -11,6 +11,7 @@ import { createPrintLog } from '../utils/printLog.js';
 import { askConfirm } from '../utils/dialogs.js';
 import ReportDesigner from './ReportDesigner.jsx';
 import styles from './ReportModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const PREVIEW_CAP = 500;
 
@@ -90,12 +91,6 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
     }
   };
 
-  useEffect(() => {
-    // While the designer is open, Esc is the designer's: it closes that, not this.
-    const onKey = (e) => { if (e.key === 'Escape' && !designing) requestClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   useEffect(() => {
     const listPrinters = window.electronAPI?.getPrinters;
@@ -312,14 +307,14 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
-      <div className={styles.modal} role="dialog" aria-label="Report generator">
+      <div className={styles.modal} {...dialog} aria-label="Report generator">
         {/* Header */}
         <div className={styles.header}>
           <FileText size={15} className={styles.icon} />
           <span className={styles.title}>Report generator</span>
           <span className={styles.sub}>{rows.length} row{rows.length === 1 ? '' : 's'}</span>
           <div className={styles.spacer} />
-          <button className={styles.iconBtn} onClick={requestClose} aria-label="Close report generator" title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={requestClose} aria-label="Close report generator" title="Close (Esc)"><X size={16} /></button>
         </div>
 
         <div className={styles.layout}>

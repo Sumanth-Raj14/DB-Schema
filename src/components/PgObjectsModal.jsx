@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import { useSchema } from '../contexts/SchemaContext';
 import { formatFunctionSignature } from '../utils/pgObjects';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * PgObjectsModal — the PostgreSQL schema objects that are not tables.
@@ -94,13 +95,13 @@ export default function PgObjectsModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 760, maxWidth: '94vw' }}>
+      <div className={styles.modal} style={{ width: 760, maxWidth: '94vw' }} {...dialog} aria-label="PostgreSQL objects">
         <div className={styles.header}>
           <span className={styles.title}>
             <Boxes size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
             PostgreSQL objects{activeConnection ? ` — ${activeConnection.name}` : ''}
           </span>
-          <button type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           {!connId && <p style={{ fontSize: 13 }}>Connect to a PostgreSQL database first.</p>}

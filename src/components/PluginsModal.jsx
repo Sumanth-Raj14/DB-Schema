@@ -3,6 +3,7 @@ import { Puzzle, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { addPluginEngines } from '../utils/engines';
 import styles from './EditTableModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * PluginsModal — which folder the server reads plug-ins from, what it loaded,
@@ -25,13 +26,13 @@ export default function PluginsModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 760, maxWidth: '94vw' }} role="dialog" aria-label="Plug-ins">
+      <div className={styles.modal} style={{ width: 760, maxWidth: '94vw' }} {...dialog} aria-label="Plug-ins">
         <div className={styles.header}>
           <span className={styles.title}>
             <Puzzle size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
             Plug-ins
           </span>
-          <button type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
           <p style={{ fontSize: 13, marginTop: 0 }}>

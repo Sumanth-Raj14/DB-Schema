@@ -3,6 +3,7 @@ import { X, RefreshCw, FolderOpen } from 'lucide-react';
 import { api } from '../utils/api';
 import { canSync, chooseFolder, folderFile, savedFolder, syncWith } from '../utils/cloudSync';
 import base from './RestoreModal.module.css';
+import { dialog } from '../utils/dialog';
 
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -37,7 +38,7 @@ export default function SyncModal({ onClose, onDone, toast }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sync between computers">
+      <div className={base.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Sync between computers" data-busy={busy || undefined}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><RefreshCw size={17} /> Sync between computers</h2>
@@ -46,7 +47,7 @@ export default function SyncModal({ onClose, onDone, toast }) {
               other computers. Snippets, bookmarks and the connection list are kept in one file there. Passwords and keys are not.
             </p>
           </div>
-          <button className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
+          <button data-dialog-close className={base.iconBtn} onClick={onClose} aria-label="Close"><X size={17} /></button>
         </div>
         <div className={base.body}>
           {!supported && (

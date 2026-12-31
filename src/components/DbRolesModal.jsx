@@ -5,6 +5,7 @@ import {
 import { api } from '../utils/api';
 import { backdrop } from '../utils/backdrop';
 import styles from './DbRolesModal.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * DbRolesModal — the accounts INSIDE the database.
@@ -151,7 +152,7 @@ export default function DbRolesModal({ open, onClose, connection, toast }) {
 
   return (
     <div className={styles.backdrop} {...backdrop(close)}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Database users and privileges">
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Database users and privileges">
         <div className={styles.head}>
           <div>
             <h2 className={styles.title}><ShieldCheck size={17} /> Database users &amp; privileges</h2>
@@ -165,7 +166,7 @@ export default function DbRolesModal({ open, onClose, connection, toast }) {
             <button className={styles.iconBtn} onClick={load} title="Reload" aria-label="Reload">
               {state.loading ? <Loader2 size={16} className={styles.spin} /> : <RefreshCw size={16} />}
             </button>
-            <button className={styles.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
+            <button data-dialog-close className={styles.iconBtn} onClick={close} disabled={busy} aria-label="Close"><X size={17} /></button>
           </div>
         </div>
 

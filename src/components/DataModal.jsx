@@ -30,6 +30,7 @@ import styles from './DataModal.module.css';
 import { askText, askConfirm } from '../utils/dialogs';
 import { confirmProduction } from '../utils/environment';
 import { backdrop } from '../utils/backdrop';
+import { dialog } from '../utils/dialog';
 import { BULK_SCOPES, scopeRows, scopeCount, checkFilteredScope, describeBulkScope } from '../utils/bulkScope';
 import { parseClipboardTable, looksLikeTable, planPaste, describePaste } from '../utils/clipboardTable';
 import { FORMATS, formatCell, alignsRight, loadFormats, saveFormat } from '../utils/cellFormat';
@@ -512,9 +513,6 @@ export default function DataModal({ table, engine, connectionId, database, multi
   // Focus the edit input when a cell enters edit mode.
   useEffect(() => { if (edit && editInputRef.current) editInputRef.current.focus(); }, [edit]);
 
-  // Escape cancels an in-progress edit/insert, otherwise closes the modal.
-  // Read live state through a ref so the single listener never sees a stale
-  // value (registering per-render risks the active handler capturing old state).
   // Closing the grid with a transaction still open would leave the server holding
   // it (and its locks) until the idle timeout — roll it back on the way out.
   // Cleanup-only: no setState, so this can't trip react-hooks/set-state-in-effect.
@@ -529,22 +527,12 @@ export default function DataModal({ table, engine, connectionId, database, multi
     if (n && !await askConfirm({ title: 'Discard uncommitted changes?', message: `${n} change(s) made in this grid are not committed and will be rolled back.`, confirmLabel: 'Discard', danger: true })) return;
     onClose();
   };
-  const childOpen = showImport || showTransfer || showMock || showCompare || showReport || viewerCell != null;
-
-  const escState = useRef({});
-  escState.current = { edit, inserting, childOpen, requestClose };
-  useEffect(() => {
-    const onKey = (e) => {
-      const s = escState.current;
-      // A question or a window opened from here has the key, and closes only itself.
-      if (e.key !== 'Escape' || e.defaultPrevented || s.childOpen || document.querySelector('[aria-modal="true"]')) return;
-      if (s.edit) { setEdit(null); return; }
-      if (s.inserting) { setInserting(false); setInsertDraft({}); return; }
-      s.requestClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // Escape backs out of a row being edited or added before it closes the window.
+  const cancelDraft = () => {
+    if (edit) { setEdit(null); return; }
+    setInserting(false);
+    setInsertDraft({});
+  };
 
   // ── Sort / filter handlers ──────────────────────────────────────────────────
   // Shift-click adds a column instead of replacing the sort, so "country, then
@@ -1188,7 +1176,8 @@ export default function DataModal({ table, engine, connectionId, database, multi
   return (
     <>
     <div className={styles.overlay} {...backdrop(requestClose)}>
-      <div className={styles.modal} role="dialog" aria-label={`Data — ${table.name}`}>
+      <div className={styles.modal} {...dialog} aria-label={`Data — ${table.name}`} data-busy={busy || bulkBusy || txnBusy || undefined}>
+        {(edit || inserting) && <button type="button" hidden data-dialog-close onClick={cancelDraft} />}
         {/* Header */}
         <div className={styles.header}>
           <Table2 size={15} className={styles.icon} />
@@ -1402,7 +1391,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
             </>
           )}
           <button className={styles.iconBtn} onClick={() => reload()} title="Reload"><RefreshCw size={14} className={loading ? styles.spin : ''} /></button>
-          <button className={styles.iconBtn} onClick={requestClose} title="Close (Esc)"><X size={16} /></button>
+          <button data-dialog-close className={styles.iconBtn} onClick={requestClose} title="Close (Esc)"><X size={16} /></button>
         </div>
 
         {/* Editing-disabled notice */}
@@ -1815,7 +1804,7 @@ export default function DataModal({ table, engine, connectionId, database, multi
                         <td className={styles.actions}>
                           <RowSqlMenu rows={[row]} sqlOptions={sqlOptions} toast={toast} />
                           {references.length > 0 && (
-                            <span className={styles.refsWrap}>
+                            <span className={styles.refsWrap} onKeyDown={(e) => { if (e.key === 'Escape' && refsFor === i) { e.preventDefault(); setRefsFor(null); } }}>
                               <button
                                 className={styles.refBtn}
                                 onClick={() => setRefsFor(refsFor === i ? null : i)}

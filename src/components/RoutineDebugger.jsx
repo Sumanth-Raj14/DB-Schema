@@ -6,6 +6,7 @@ import { confirmProduction } from '../utils/environment';
 import frame from './ObjectEditorModal.module.css';
 import form from './ActionModal.module.css';
 import styles from './RoutineDebugger.module.css';
+import { dialog } from '../utils/dialog';
 
 /**
  * RoutineDebugger — step through one PL/pgSQL function or procedure, line by line.
@@ -144,13 +145,13 @@ export default function RoutineDebugger({ connection, database, routine, onClose
 
   return (
     <div className={frame.backdrop} {...backdrop(onClose)}>
-      <div className={frame.modal} role="dialog" aria-label="Step through a function">
+      <div className={frame.modal} {...dialog} aria-label="Step through a function">
         <div className={frame.head}>
           <div>
             <h2 className={frame.title}>Step through a function</h2>
             <p className={frame.sub}><code>{title}{chosen ? `(${chosen.signature})` : ''}</code></p>
           </div>
-          <button type="button" className={frame.iconBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button data-dialog-close type="button" className={frame.iconBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
         <div className={styles.content}>

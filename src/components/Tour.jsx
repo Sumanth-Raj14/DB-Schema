@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import styles from './Tour.module.css';
+import { dialog } from '../utils/dialog';
 
 // Dependency-free guided product tour: dim scrim + spotlight cut-out around a
 // target element, with an adjacent tooltip card. No target => centered card.
@@ -88,21 +89,26 @@ export default function Tour({ steps, onFinish, onSkip }) {
     };
   }, [position]);
 
+  const setCard = useCallback((node) => { cardRef.current = node; return dialog.ref(node); }, []);
   const next = useCallback(() => {
     if (i >= list.length - 1) onFinish?.(); else setI((v) => v + 1);
   }, [i, list.length, onFinish]);
-  const back = useCallback(() => setI((v) => Math.max(0, v - 1)), []);
+  const back = useCallback(() => {
+    // Back is disabled on the first step, which would drop focus out of the tour.
+    if (i <= 1) cardRef.current?.focus();
+    setI((v) => Math.max(0, v - 1));
+  }, [i]);
   const skip = useCallback(() => onSkip?.(), [onSkip]);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') skip();
-      else if (e.key === 'ArrowRight' || e.key === 'Enter') next();
+      // Enter on a button presses it; acting here as well skipped a step on Next and undid Back.
+      if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.target.closest?.('button'))) next();
       else if (e.key === 'ArrowLeft') back();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [skip, next, back]);
+  }, [next, back]);
 
   if (!list.length || !step) return null;
 
@@ -112,15 +118,14 @@ export default function Tour({ steps, onFinish, onSkip }) {
     <div ref={overlayRef} className={styles.overlay} onMouseDown={onBackdrop}>
       <div ref={spotRef} className={styles.spotlight} />
       <div
-        ref={cardRef}
+        {...dialog}
+        ref={setCard}
         className={styles.card}
-        role="dialog"
-        aria-modal="true"
         aria-label={step.title}
       >
         <div className={styles.head}>
           <h3 className={styles.title}>{step.title}</h3>
-          <button className={styles.close} onClick={skip} aria-label="Skip tour">
+          <button data-dialog-close className={styles.close} onClick={skip} aria-label="Skip tour">
             <X size={16} />
           </button>
         </div>

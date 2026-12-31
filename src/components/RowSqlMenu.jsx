@@ -43,7 +43,7 @@ export default function RowSqlMenu({ rows, sqlOptions, toast, label, writeClipbo
   };
 
   return (
-    <span className={styles.wrap}>
+    <span className={styles.wrap} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false); } }}>
       <button
         className={label ? `btn ${styles.textBtn}` : styles.iconBtn}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}

@@ -4583,5 +4583,7 @@
  "Learn → Achievements → Export / Import": "Навчання → Досягнення → Експортувати / Імпортувати",
  "Tools → Share & collaborate": "Інструменти → Спільний доступ і співпраця",
  "For the PLC model: share link, saved versions, export and the activity log.": "Для моделі PLC: посилання для спільного доступу, збережені версії, експорт і журнал дій.",
- "User guide (14 sections)": "Посібник користувача (14 розділів)"
+ "User guide (14 sections)": "Посібник користувача (14 розділів)",
+ "Import {0}": "Імпорт {0}",
+ "What was typed here has not been saved.": "Введене тут не збережено."
 }
