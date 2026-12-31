@@ -11,20 +11,22 @@
  *
  * Protocol (JSON, one message per frame):
  *   -> { type:'hello', room, doc?, name }        join, once; with sign-in on the name is the account's
+ *   -> { type:'hello', script, epoch? }          join the shared text of a saved script
  *   -> { type:'where', where }                   what I am looking at
  *   -> { type:'cursor', line, col }              where my caret is
- *   -> { type:'op', doc, op }                    a CRDT operation; ids are counter@site,
+ *   -> { type:'op', doc, op | ops }              CRDT operations; ids are counter@site,
  *                                                site of up to 40 letters, digits, _ or -
  *   -> { type:'ping' }                           keepalive (optional: the socket is pinged from here)
- *   <- { type:'welcome', id, peers, snapshot? }
+ *   <- { type:'welcome', id, peers, snapshot? }  for a script also epoch, saved, fresh, canType
  *   <- { type:'peers', peers }
- *   <- { type:'op', doc, op }
- *   <- { type:'error', error, doc? }
+ *   <- { type:'op', doc, op }  |  { type:'ops', doc, ops }
+ *   <- { type:'error', error, doc?, code? }
  *   <- close 4001 the session ended, 1008 too many messages, 1009 message too big
  */
 import { randomUUID } from 'node:crypto';
 import { createHub } from './collab.js';
 import { authEnabled, canWrite, getSessionUser } from './auth.js';
+import { getDb } from './db.js';
 
 const HEARTBEAT_MS = 15_000;
 const MISSED_BEATS = 2;   // unanswered pings before the next beat drops the socket: 45 s
@@ -203,15 +205,36 @@ function start(WebSocketServer, server, opts) {
         case 'hello': {
           if (meta.room !== null) return fail('This connection has already joined a room.');
           if (!spend(who, JOIN_COST)) return tooMany();
-          const roomName = text(msg.room, KEY_MAX) || 'default';
+          // A saved script, typed in together: the server says which room and text that is.
+          // Who may read it is who may join, as with GET /api/scripts.
+          const script = Number.isSafeInteger(msg.script) ? msg.script : null;
+          let saved = null;
+          if (script !== null) {
+            const row = getDb().prepare('SELECT sql FROM saved_scripts WHERE id=?').get(script);
+            if (!row) return fail('Script not found', { code: 'gone' });
+            saved = String(row.sql).replace(/\r\n?/g, '\n'); // as an editor holds it
+          }
+          const roomName = script !== null ? `edit:${script}` : text(msg.room, KEY_MAX) || 'default';
           if (!hub.list().includes(roomName)) {
             if (hub.size >= limits.rooms) hub.sweep(now, Infinity);   // empty rooms go first
-            if (hub.size >= limits.rooms) return fail('This server has no room for another shared session.');
+            if (hub.size >= limits.rooms) return fail('This server has no room for another shared session.', { code: 'full' });
+          }
+          const name = user ? user.username : text(msg.name, 60) || 'Someone';
+          const key = script !== null ? `script:${script}` : text(msg.doc, KEY_MAX);
+          const room = hub.room(roomName);
+          let shared = {};
+          if (script !== null) {
+            // An emptied session is kept only for whoever comes back to it (they name its
+            // epoch); anybody else starts from the script as it is saved now.
+            const fresh = !room.hasDoc(key) || (room.presence.size === 0 && room.doc(key).site !== msg.epoch);
+            if (fresh) {
+              if (saved.length > limits.docChars) return fail('This script is too long to type together.', { code: 'tooBig' });
+              if (allChars() + saved.length > limits.allChars) return fail('This server has no room for another shared session.', { code: 'full' });
+              room.reset(key, `s-${randomUUID().slice(0, 8)}`, saved);
+            }
+            shared = { epoch: room.doc(key).site, saved, fresh, canType: !user || canWrite(user.role) };
           }
           meta.room = roomName;
-          const name = user ? user.username : text(msg.name, 60) || 'Someone';
-          const key = text(msg.doc, KEY_MAX);
-          const room = hub.room(roomName);
           room.presence.join(id, { name, where: key || null, at: now });
 
           send(ws, {
@@ -220,6 +243,7 @@ function start(WebSocketServer, server, opts) {
             peers: peersOf(roomName),
             // A late joiner needs the document as it stands, not just future ops.
             snapshot: key ? room.snapshot(key) : null,
+            ...shared,
           });
           broadcast(roomName, { type: 'peers', peers: peersOf(roomName) }, ws);
           return undefined;
@@ -240,25 +264,35 @@ function start(WebSocketServer, server, opts) {
           if (!meta.room) return fail('Send hello first.');
           const key = text(msg.doc, KEY_MAX);
           if (!key) return fail('An op needs a doc.');
-          if (user && !canWrite(user.role)) return fail('Your account can watch but not change shared text.', { doc: key });
-          const op = cleanOp(msg.op);
-          if (!op) return fail('That was not a valid op.', { doc: key });
+          if (user && !canWrite(user.role)) return fail('Your account can watch but not change shared text.', { doc: key, code: 'readOnly' });
+          const many = Array.isArray(msg.ops);
+          const ops = (many ? msg.ops : [msg.op]).map(cleanOp);
+          if (ops.includes(null)) return fail('That was not a valid op.', { doc: key });
+          // A list is one message but the work of many, so it costs more of the allowance.
+          if (!spend(who, Math.floor(ops.length / 20))) return tooMany();
           const room = hub.room(meta.room);
           if (!room.hasDoc(key) && room.docCount >= limits.docsPerRoom) {
             return fail('This room has no room for another document.', { doc: key });
           }
           const doc = room.doc(key, 'server');
-          // Only what is new takes space, so deleting existing text always works.
-          // Waiting inserts are capped whether or not the id was seen (deleted early).
-          if ((!doc.has(op.id) && (doc.size >= limits.docChars || allChars() >= limits.allChars))
-            || (op.type === 'ins' && doc.held >= limits.held && !doc.placed(op.after))) {
-            return fail('This shared document is full.', { doc: key });
+          const changed = [];
+          let total = allChars();
+          let full = false;
+          for (const op of ops) {
+            // Only what is new takes space, so deleting existing text always works.
+            // Waiting inserts are capped whether or not the id was seen (deleted early).
+            full = (!doc.has(op.id) && (doc.size >= limits.docChars || total >= limits.allChars))
+              || (op.type === 'ins' && doc.held >= limits.held && !doc.placed(op.after));
+            if (full) break;
+            const before = doc.size;
+            // The server holds a replica too, so a peer arriving later gets a
+            // correct snapshot rather than a partial replay.
+            if (doc.apply(op)) changed.push(op);
+            total += doc.size - before;
           }
-          // The server holds a replica too, so a peer arriving later gets a
-          // correct snapshot rather than a partial replay.
-          const changed = doc.apply(op);
           room.presence.update(id, { at: now });
-          if (changed) broadcast(meta.room, { type: 'op', doc: key, op }, ws);
+          if (changed.length) broadcast(meta.room, many ? { type: 'ops', doc: key, ops: changed } : { type: 'op', doc: key, op: changed[0] }, ws);
+          if (full) fail('This shared document is full.', { doc: key, code: 'tooBig' });
           return undefined;
         }
 

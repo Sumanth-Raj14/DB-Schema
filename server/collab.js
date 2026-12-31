@@ -96,6 +96,7 @@ export function createDoc(site, initial = '') {
   const clock = new Map();          // site -> highest counter seen
   const pending = new Map();        // parent id -> inserts waiting for it
   let held = 0;                     // how many inserts are waiting, over all parents
+  let last = 0;                     // where the last character went in: a run of text continues there
 
   const doc = {
     site,
@@ -121,6 +122,30 @@ export function createDoc(site, initial = '') {
       return op;
     },
 
+    /** Local insert of a run of text at a visible index. Returns the ops to broadcast. */
+    insertText(index, text) {
+      let after = visibleIdAt(order, index);
+      return [...text].map((ch) => {
+        const op = { type: 'ins', id: `${++counter}@${site}`, ch, after };
+        applyLocal(op);
+        after = op.id;
+        return op;
+      });
+    },
+
+    /** Local delete of `count` visible characters from `index`, in one pass. */
+    deleteRange(index, count) {
+      const ops = [];
+      let at = 0;
+      for (let i = 0; i < order.length && ops.length < count; i++) {
+        const c = order[i];
+        if (c.deleted || at++ < index) continue;
+        c.deleted = true;
+        ops.push({ type: 'del', id: c.id });
+      }
+      return ops;
+    },
+
     /** Local delete of the visible character at `index`. */
     delete(index) {
       const target = order.filter((c) => !c.deleted)[index];
@@ -135,11 +160,12 @@ export function createDoc(site, initial = '') {
       if (!op) return false;
       if (op.type === 'ins') {
         if (chars.has(op.id) && !chars.get(op.id).orphan) return false;   // already seen
-        // Keep the local counter ahead of anything received, so this site can
-        // never mint an id that collides with one already in the document.
+        // Keep the local counter ahead of everything received, not only of this
+        // site's own ids: a new character must outrank what is already behind the
+        // same parent, or typing in the middle of a text lands after its end.
         const [n, s] = String(op.id).split('@');
         clock.set(s, Math.max(clock.get(s) || 0, Number(n)));
-        if (s === site) counter = Math.max(counter, Number(n));
+        counter = Math.max(counter, Number(n));
 
         // CAUSAL DELIVERY. An insert whose parent has not arrived cannot be
         // placed yet: guessing a position (the front, say) makes the result
@@ -195,7 +221,7 @@ export function createDoc(site, initial = '') {
     if (existing?.orphan) c.deleted = true;
     chars.set(op.id, c);
 
-    const parentIdx = order.findIndex((x) => x.id === op.after);
+    const parentIdx = order[last]?.id === op.after ? last : order.findIndex((x) => x.id === op.after);
     // Callers buffer until the parent exists, so -1 should be unreachable;
     // appending rather than prepending keeps a stray replay in order.
     let at = parentIdx === -1 ? order.length : parentIdx + 1;
@@ -222,6 +248,7 @@ export function createDoc(site, initial = '') {
       at++;
     }
     order.splice(at, 0, c);
+    last = at;
   }
 
   /** A character is "placed" once it actually sits in `order`. */
@@ -250,7 +277,7 @@ export function createDoc(site, initial = '') {
 
   order.push({ id: ROOT, ch: '', after: null, deleted: true, depth: 0 });
   chars.set(ROOT, order[0]);
-  for (const ch of initial) doc.insert(doc.text().length, ch);
+  doc.insertText(0, initial);
 
   return doc;
 }
@@ -282,6 +309,11 @@ export function createRoom(name) {
     presence,
     doc(key, site) {
       if (!docs.has(key)) docs.set(key, createDoc(site || 'server'));
+      return docs.get(key);
+    },
+    /** Start a document over, from a given text. */
+    reset(key, site, initial) {
+      docs.set(key, createDoc(site, initial));
       return docs.get(key);
     },
     hasDoc(key) { return docs.has(key); },

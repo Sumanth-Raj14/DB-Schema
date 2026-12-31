@@ -4619,5 +4619,21 @@
  "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis выполняет по одной команде за раз, поэтому блокировок в нём нет и транзакции не считаются. Вместо размера базы показана занятая память.",
  "DB size counts what the signed-in user owns, not the whole database.": "Размер БД учитывает только то, что принадлежит вошедшему пользователю, а не всю базу.",
  "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis выполняет по одной команде за раз и не имеет блокировок, поэтому ни один сеанс не может заблокировать другой. Монитор сеансов отмечает клиентов, ожидающих данные.",
- "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis хранит имя последней команды каждого клиента, но не её аргументы. Длительность — это время, прошедшее после этой команды."
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis хранит имя последней команды каждого клиента, но не её аргументы. Длительность — это время, прошедшее после этой команды.",
+ "Joining…": "Подключение…",
+ "Connection lost. What you type is kept and sent when it is back.": "Соединение потеряно. Набранное сохраняется и будет отправлено, когда связь вернётся.",
+ "Typing together: view only": "Совместный набор: только просмотр",
+ "Typing together ({0} here)": "Совместный набор (участников: {0})",
+ "Everyone who chooses this for this saved script sees one text and can type in it. Saving works as before.": "Все, кто выбрал это для этого сохранённого сценария, видят один текст и могут в нём печатать. Сохранение работает как прежде.",
+ "Stop typing together": "Прекратить совместный набор",
+ "Type together": "Печатать вместе",
+ "The script was deleted, so typing together stopped. Your text is still in this tab.": "Сценарий удалён, поэтому совместный набор прекращён. Ваш текст остался на этой вкладке.",
+ "You were signed out, so typing together stopped. Your text is still in this tab.": "Вы вышли из системы, поэтому совместный набор прекращён. Ваш текст остался на этой вкладке.",
+ "Your account can only read, so typing together stopped. Your text is still in this tab.": "Ваша учётная запись может только читать, поэтому совместный набор прекращён. Ваш текст остался на этой вкладке.",
+ "This text is too long to type together. Your text is still in this tab.": "Этот текст слишком длинный для совместного набора. Ваш текст остался на этой вкладке.",
+ "This server has no room for another shared script or person right now.": "На этом сервере сейчас нет места для ещё одного общего сценария или участника.",
+ "The server could not be reached, so typing together did not start.": "Не удалось связаться с сервером, поэтому совместный набор не начался.",
+ "Close a tab first: your own text has to be kept in a new one.": "Сначала закройте вкладку: ваш собственный текст нужно сохранить в новой.",
+ "Your text differed from the shared one, so it is kept in a new tab": "Ваш текст отличался от общего, поэтому он сохранён в новой вкладке",
+ "Typing together stopped: {0}": "Совместный набор прекращён: {0}"
 }

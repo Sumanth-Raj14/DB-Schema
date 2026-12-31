@@ -4619,5 +4619,21 @@
  "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis는 한 번에 하나의 명령만 실행하므로 잠금이 없고 트랜잭션도 세지 않습니다. 데이터베이스 크기 대신 사용 메모리를 표시합니다.",
  "DB size counts what the signed-in user owns, not the whole database.": "DB 크기는 로그인한 사용자가 소유한 부분만 계산하며, 데이터베이스 전체가 아닙니다.",
  "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis는 한 번에 하나의 명령만 실행하고 잠금이 없으므로 어떤 세션도 다른 세션을 차단할 수 없습니다. 세션 모니터는 데이터를 기다리는 클라이언트를 표시합니다.",
- "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis는 각 클라이언트의 마지막 명령 이름만 보관하며 인수는 보관하지 않습니다. 시간은 그 명령 이후 지난 시간입니다."
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis는 각 클라이언트의 마지막 명령 이름만 보관하며 인수는 보관하지 않습니다. 시간은 그 명령 이후 지난 시간입니다.",
+ "Joining…": "참여하는 중…",
+ "Connection lost. What you type is kept and sent when it is back.": "연결이 끊겼습니다. 입력한 내용은 보관되며 연결이 돌아오면 전송됩니다.",
+ "Typing together: view only": "함께 입력: 보기 전용",
+ "Typing together ({0} here)": "함께 입력 중 (참여자 {0})",
+ "Everyone who chooses this for this saved script sees one text and can type in it. Saving works as before.": "이 저장된 스크립트에서 이 기능을 선택한 모든 사람이 같은 텍스트를 보고 입력할 수 있습니다. 저장 방식은 이전과 같습니다.",
+ "Stop typing together": "함께 입력 끝내기",
+ "Type together": "함께 입력",
+ "The script was deleted, so typing together stopped. Your text is still in this tab.": "스크립트가 삭제되어 함께 입력이 중지되었습니다. 텍스트는 이 탭에 그대로 있습니다.",
+ "You were signed out, so typing together stopped. Your text is still in this tab.": "로그아웃되어 함께 입력이 중지되었습니다. 텍스트는 이 탭에 그대로 있습니다.",
+ "Your account can only read, so typing together stopped. Your text is still in this tab.": "계정이 읽기 전용이라 함께 입력이 중지되었습니다. 텍스트는 이 탭에 그대로 있습니다.",
+ "This text is too long to type together. Your text is still in this tab.": "텍스트가 너무 길어 함께 입력할 수 없습니다. 텍스트는 이 탭에 그대로 있습니다.",
+ "This server has no room for another shared script or person right now.": "지금은 이 서버에 공유 스크립트나 참여자를 더 받을 공간이 없습니다.",
+ "The server could not be reached, so typing together did not start.": "서버에 연결할 수 없어 함께 입력이 시작되지 않았습니다.",
+ "Close a tab first: your own text has to be kept in a new one.": "먼저 탭을 하나 닫으세요. 작성한 텍스트를 새 탭에 보관해야 합니다.",
+ "Your text differed from the shared one, so it is kept in a new tab": "작성한 텍스트가 공유 텍스트와 달라 새 탭에 보관했습니다",
+ "Typing together stopped: {0}": "함께 입력이 중지되었습니다: {0}"
 }

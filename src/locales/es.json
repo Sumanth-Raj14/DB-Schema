@@ -4619,5 +4619,21 @@
  "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis ejecuta un comando cada vez, por lo que no tiene bloqueos ni cuenta transacciones. La memoria que usa hace las veces del tamaño de la base de datos.",
  "DB size counts what the signed-in user owns, not the whole database.": "El tamaño de la base de datos cuenta lo que pertenece al usuario conectado, no la base entera.",
  "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis ejecuta un comando cada vez y no tiene bloqueos, así que ninguna sesión puede bloquear a otra. El monitor de sesiones señala los clientes que esperan datos.",
- "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis conserva el nombre del último comando de cada cliente, no sus argumentos. La duración es el tiempo transcurrido desde ese comando."
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis conserva el nombre del último comando de cada cliente, no sus argumentos. La duración es el tiempo transcurrido desde ese comando.",
+ "Joining…": "Uniéndose…",
+ "Connection lost. What you type is kept and sent when it is back.": "Se perdió la conexión. Lo que escriba se conserva y se envía cuando vuelva.",
+ "Typing together: view only": "Escritura conjunta: solo lectura",
+ "Typing together ({0} here)": "Escritura conjunta ({0} aquí)",
+ "Everyone who chooses this for this saved script sees one text and can type in it. Saving works as before.": "Todos los que elijan esto en este script guardado ven un mismo texto y pueden escribir en él. Guardar funciona como antes.",
+ "Stop typing together": "Dejar de escribir juntos",
+ "Type together": "Escribir juntos",
+ "The script was deleted, so typing together stopped. Your text is still in this tab.": "El script se eliminó, así que se detuvo la escritura conjunta. Su texto sigue en esta pestaña.",
+ "You were signed out, so typing together stopped. Your text is still in this tab.": "Se cerró su sesión, así que se detuvo la escritura conjunta. Su texto sigue en esta pestaña.",
+ "Your account can only read, so typing together stopped. Your text is still in this tab.": "Su cuenta solo puede leer, así que se detuvo la escritura conjunta. Su texto sigue en esta pestaña.",
+ "This text is too long to type together. Your text is still in this tab.": "Este texto es demasiado largo para escribirlo juntos. Su texto sigue en esta pestaña.",
+ "This server has no room for another shared script or person right now.": "Este servidor no admite ahora otro script compartido ni otra persona.",
+ "The server could not be reached, so typing together did not start.": "No se pudo contactar con el servidor, así que no se inició la escritura conjunta.",
+ "Close a tab first: your own text has to be kept in a new one.": "Cierre antes una pestaña: su propio texto debe guardarse en una nueva.",
+ "Your text differed from the shared one, so it is kept in a new tab": "Su texto difería del compartido, así que se conserva en una pestaña nueva",
+ "Typing together stopped: {0}": "La escritura conjunta se detuvo: {0}"
 }

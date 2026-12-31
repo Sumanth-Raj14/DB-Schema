@@ -4619,5 +4619,21 @@
  "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis führt jeweils nur einen Befehl aus; es gibt daher keine Sperren und es werden keine Transaktionen gezählt. Statt der Datenbankgröße steht der belegte Speicher.",
  "DB size counts what the signed-in user owns, not the whole database.": "Die DB-Größe zählt nur, was dem angemeldeten Benutzer gehört, nicht die gesamte Datenbank.",
  "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis führt jeweils nur einen Befehl aus und hat keine Sperren; keine Sitzung kann also eine andere blockieren. Der Sitzungsmonitor kennzeichnet die Clients, die auf Daten warten.",
- "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis merkt sich nur den Namen des letzten Befehls jedes Clients, nicht seine Argumente. Die Dauer ist die Zeit seit diesem Befehl."
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis merkt sich nur den Namen des letzten Befehls jedes Clients, nicht seine Argumente. Die Dauer ist die Zeit seit diesem Befehl.",
+ "Joining…": "Beitreten…",
+ "Connection lost. What you type is kept and sent when it is back.": "Verbindung verloren. Was Sie tippen, bleibt erhalten und wird gesendet, sobald sie wieder besteht.",
+ "Typing together: view only": "Gemeinsames Tippen: nur ansehen",
+ "Typing together ({0} here)": "Gemeinsames Tippen ({0} hier)",
+ "Everyone who chooses this for this saved script sees one text and can type in it. Saving works as before.": "Alle, die dies für dieses gespeicherte Skript wählen, sehen denselben Text und können darin tippen. Speichern funktioniert wie bisher.",
+ "Stop typing together": "Gemeinsames Tippen beenden",
+ "Type together": "Gemeinsam tippen",
+ "The script was deleted, so typing together stopped. Your text is still in this tab.": "Das Skript wurde gelöscht, daher wurde das gemeinsame Tippen beendet. Ihr Text ist noch in diesem Tab.",
+ "You were signed out, so typing together stopped. Your text is still in this tab.": "Sie wurden abgemeldet, daher wurde das gemeinsame Tippen beendet. Ihr Text ist noch in diesem Tab.",
+ "Your account can only read, so typing together stopped. Your text is still in this tab.": "Ihr Konto darf nur lesen, daher wurde das gemeinsame Tippen beendet. Ihr Text ist noch in diesem Tab.",
+ "This text is too long to type together. Your text is still in this tab.": "Dieser Text ist zu lang, um gemeinsam darin zu tippen. Ihr Text ist noch in diesem Tab.",
+ "This server has no room for another shared script or person right now.": "Dieser Server hat derzeit keinen Platz für ein weiteres gemeinsames Skript oder eine weitere Person.",
+ "The server could not be reached, so typing together did not start.": "Der Server war nicht erreichbar, daher wurde das gemeinsame Tippen nicht gestartet.",
+ "Close a tab first: your own text has to be kept in a new one.": "Schließen Sie zuerst einen Tab: Ihr eigener Text muss in einem neuen aufbewahrt werden.",
+ "Your text differed from the shared one, so it is kept in a new tab": "Ihr Text wich vom gemeinsamen ab und wird daher in einem neuen Tab aufbewahrt",
+ "Typing together stopped: {0}": "Gemeinsames Tippen beendet: {0}"
 }

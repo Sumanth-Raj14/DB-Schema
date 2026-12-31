@@ -4619,5 +4619,21 @@
  "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis はコマンドを 1 つずつ実行するため、ロックはなく、トランザクションも数えません。データベースのサイズとして使用メモリを表示します。",
  "DB size counts what the signed-in user owns, not the whole database.": "DB サイズはサインインしたユーザーが所有する分だけで、データベース全体ではありません。",
  "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis はコマンドを 1 つずつ実行し、ロックがないため、セッションが他のセッションをブロックすることはありません。セッションモニターは、データを待っているクライアントを示します。",
- "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis は各クライアントの最後のコマンド名だけを保持し、引数は保持しません。時間は、そのコマンドからの経過時間です。"
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis は各クライアントの最後のコマンド名だけを保持し、引数は保持しません。時間は、そのコマンドからの経過時間です。",
+ "Joining…": "参加しています…",
+ "Connection lost. What you type is kept and sent when it is back.": "接続が切れました。入力内容は保持され、接続が戻ると送信されます。",
+ "Typing together: view only": "共同入力: 閲覧のみ",
+ "Typing together ({0} here)": "共同入力中 (参加者 {0})",
+ "Everyone who chooses this for this saved script sees one text and can type in it. Saving works as before.": "この保存済みスクリプトでこれを選んだ全員が同じテキストを見て入力できます。保存はこれまでどおりです。",
+ "Stop typing together": "共同入力を終了",
+ "Type together": "共同入力",
+ "The script was deleted, so typing together stopped. Your text is still in this tab.": "スクリプトが削除されたため、共同入力を終了しました。テキストはこのタブに残っています。",
+ "You were signed out, so typing together stopped. Your text is still in this tab.": "サインアウトされたため、共同入力を終了しました。テキストはこのタブに残っています。",
+ "Your account can only read, so typing together stopped. Your text is still in this tab.": "このアカウントは閲覧のみのため、共同入力を終了しました。テキストはこのタブに残っています。",
+ "This text is too long to type together. Your text is still in this tab.": "テキストが長すぎるため共同入力できません。テキストはこのタブに残っています。",
+ "This server has no room for another shared script or person right now.": "このサーバーには現在、これ以上の共有スクリプトや参加者を受け入れる余裕がありません。",
+ "The server could not be reached, so typing together did not start.": "サーバーに接続できないため、共同入力を開始できませんでした。",
+ "Close a tab first: your own text has to be kept in a new one.": "先にタブを 1 つ閉じてください。自分のテキストは新しいタブに残す必要があります。",
+ "Your text differed from the shared one, so it is kept in a new tab": "テキストが共有中のものと異なるため、新しいタブに残しました",
+ "Typing together stopped: {0}": "共同入力を終了しました: {0}"
 }

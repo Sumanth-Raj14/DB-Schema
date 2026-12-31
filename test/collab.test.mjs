@@ -243,3 +243,14 @@ test('sweeping twice does not throw or double-close', () => {
   assert.deepEqual(hub.sweep(100_000), []);
   assert.equal(hub.size, 0);
 });
+
+test('a second writer types where they typed, not after the end of the text', () => {
+  const server = createDoc('server', 'abcdef');
+  const late = createDoc('late');
+  for (const op of server.ops()) late.apply(op);
+  server.apply(late.insert(2, 'X'));
+  for (const op of late.insertText(0, '12')) server.apply(op);
+  for (const op of late.deleteRange(5, 2)) server.apply(op);
+  assert.equal(late.text(), '12abXef');
+  assert.equal(server.text(), late.text());
+});

@@ -45,6 +45,7 @@ import TranslateModal from './TranslateModal';
 import styles from './SqlEditor.module.css';
 import { useKeymap } from '../hooks/useKeymap';
 import { useScriptPresence } from '../hooks/useScriptPresence';
+import { useSharedScript } from '../hooks/useSharedScript';
 import { chordFor, toCodeMirrorKey } from '../utils/keymap';
 import { askText, askConfirm } from '../utils/dialogs';
 import { confirmProduction } from '../utils/environment';
@@ -263,6 +264,13 @@ function PlanNode({ node, depth, maxCost }) {
   );
 }
 
+// The editor while typing together. Its text is given once, when it appears; after that only
+// changes are sent into it, as a `value` that trails behind would undo other people's.
+function SharedCodeMirror({ read, ...props }) {
+  const [value] = useState(read);
+  return <CodeMirror {...props} value={value} />;
+}
+
 /* ─────────────────────────── component ─────────────────────────── */
 
 export default function SqlEditor() {
@@ -346,6 +354,13 @@ export default function SqlEditor() {
   const [scriptsOpen, setScriptsOpen] = useState(false);
 
   const viewRef = useRef(null);      // EditorView, for insert-at-cursor + doc swaps
+  // A text about to be replaced by the shared one goes to a tab of its own; false if there is no room.
+  const keepText = (text) => {
+    if (tabs.length >= MAX_TABS) return false;
+    setBank((cur) => ({ tabs: [...cur.tabs, { ...blankTab(cur.nextId, text), baseSql: '' }], nextId: cur.nextId + 1 }));
+    return true;
+  };
+  const together = useSharedScript({ connKey, activeId, tabs, viewRef, updateTab, keepText, toast });
   const runRef = useRef(() => {});
   const explainRef = useRef(() => {});
   const formatRef = useRef(() => {});
@@ -927,8 +942,9 @@ export default function SqlEditor() {
       { key: 'Shift-Alt-ArrowUp', preventDefault: true, run: () => { moveStmtRef.current(-1); return true; } },
       { key: 'Shift-Alt-ArrowDown', preventDefault: true, run: () => { moveStmtRef.current(1); return true; } },
     ])),
+    together.extension,
     ];
-  }, [dialect, editorKeys, aliasCompletion, identifierCompletion, joinCompletion, snippetCompletion]);
+  }, [dialect, editorKeys, aliasCompletion, identifierCompletion, joinCompletion, snippetCompletion, together.extension]);
 
   // The editor is the single source of truth for the ACTIVE tab's text.
   const readDoc = useCallback(() => viewRef.current?.state.doc.toString() ?? '', []);
@@ -936,12 +952,12 @@ export default function SqlEditor() {
   // Swap the mounted editor's document without remounting it. Annotated as an
   // external change so CodeMirror does not echo it back through onChange —
   // that echo would otherwise land in whichever tab we just switched away from.
-  const setDoc = useCallback((text) => {
+  const setDoc = useCallback((text, edited) => {
     const view = viewRef.current;
     if (view && view.state.doc.toString() !== text) {
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: text },
-        annotations: [ExternalChange.of(true)],
+        annotations: edited ? [] : [ExternalChange.of(true)],
       });
     }
   }, []);
@@ -1033,9 +1049,10 @@ export default function SqlEditor() {
   // is no longer the saved script it was — only `meta` can say which it is now,
   // or Save would write this text over that script.
   const setEditor = useCallback((text, clean, meta) => {
-    setDoc(text);
+    if (!clean && together.viewOnly) return; // someone else's shared text, to look at
+    setDoc(text, !clean);
     updateTab(activeId, { ...(clean ? { sql: text, baseSql: text, scriptId: null, name: null } : { sql: text }), ...(meta || {}) });
-  }, [setDoc, updateTab, activeId]);
+  }, [setDoc, updateTab, activeId, together.viewOnly]);
 
   /* ── editor commands (src/utils/editorCommands.js does the deciding) ── */
 
@@ -2170,6 +2187,20 @@ ${memoryNote}`)) return;
                   <Users size={12} style={{ verticalAlign: -2 }} /> <span>Also has this script open:</span> {alsoOpen.join(', ')}
                 </span>
               )}
+              {together.here && (
+                <span className={styles.connName} role="status">
+                  <span>{!together.joined ? 'Joining…'
+                    : !together.online ? 'Connection lost. What you type is kept and sent when it is back.'
+                      : together.viewOnly ? 'Typing together: view only'
+                        : `Typing together (${together.count} here)`}</span>
+                </span>
+              )}
+              {together.available && active.scriptId && (
+                <button type="button" className={`btn ${styles.tbBtn}`} onClick={together.here ? together.stop : () => together.start(active)}
+                  title="Everyone who chooses this for this saved script sees one text and can type in it. Saving works as before.">
+                  {together.here ? 'Stop typing together' : 'Type together'}
+                </button>
+              )}
               <span className={styles.connName}>{activeConnection.name}</span>
               <span className={styles.dialectBadge}>{ENGINE_LABELS[dialectLabel] || dialectLabel}</span>
             </div>
@@ -2185,17 +2216,16 @@ ${memoryNote}`)) return;
             {/* The affordance: without it a drag over a plain text area gives no
                 sign it will be accepted, and people drop into the void. */}
             {dragOver && <div style={DROP_HINT_STYLE}>Drop to insert SQL</div>}
-            <CodeMirror
-              value={sqlText}
-              onChange={onChange}
-              onCreateEditor={onCreateEditor}
-              extensions={extensions}
-              theme={cmTheme}
-              height="100%"
-              placeholder={notSql ? 'Write a query, then Run (⌘/Ctrl+Enter)…' : 'Write SQL, then Run (⌘/Ctrl+Enter)…'}
-              basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true, autocompletion: true }}
-              className={styles.cm}
-            />
+            {(() => {
+              const editor = {
+                onChange, onCreateEditor, extensions, theme: cmTheme, height: '100%', className: styles.cm,
+                placeholder: notSql ? 'Write a query, then Run (⌘/Ctrl+Enter)…' : 'Write SQL, then Run (⌘/Ctrl+Enter)…',
+                basicSetup: { lineNumbers: true, foldGutter: false, highlightActiveLine: true, autocompletion: true },
+              };
+              return together.viewing
+                ? <SharedCodeMirror key="together" read={together.read} readOnly={together.viewOnly} {...editor} />
+                : <CodeMirror key="own" value={sqlText} {...editor} />;
+            })()}
           </div>
         </div>
 
