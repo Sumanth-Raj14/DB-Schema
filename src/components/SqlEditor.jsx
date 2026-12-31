@@ -619,7 +619,7 @@ export default function SqlEditor() {
     if (!active.sql.trim()) { toast?.('Nothing to debug — the editor is empty', 'error'); return; }
     try {
       const r = await api.debugStart({ connectionId: activeConnection.id, sql: active.sql, database: selectedDb || undefined });
-      if (r.success) setDbg(r);
+      if (r.success) setDbg({ ...r, conn: activeConnection });
       else toast?.(r.error || 'Could not start the debugger', 'error');
     } catch (e) { toast?.(e.message, 'error'); }
   }, [activeConnection, active.sql, selectedDb, toast]);
@@ -636,6 +636,8 @@ export default function SqlEditor() {
 
   const dbgEnd = useCallback(async (action) => {
     if (!dbg?.id) return;
+    // The connection the session was started on, which may not be the one selected now.
+    if (action === 'commit' && !(await confirmProduction(dbg.conn, 'commit the changes of this debug session'))) return;
     try {
       const r = await api.debugEnd(dbg.id, action);
       toast?.(`Debug session ${r.action}${r.statementsRun ? ` after ${r.statementsRun} statement(s)` : ''}`,
