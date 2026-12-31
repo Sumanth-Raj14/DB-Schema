@@ -82,6 +82,10 @@ _Share schemas with your team and track changes_
 
 Before making big changes: create a version. If things go wrong, you can always restore from a previous version. Choose Tools → Share & collaborate; Create New Version is on its Versions tab.
 
+### Typing together in a script
+
+When collaboration is on (network mode has it), open a saved script in the SQL Editor and press Type together. Everyone who does the same sees one text and can type in it at once; viewers can watch but not type. Nothing is stored until someone presses Save. If your own text differs from the shared one when you join, or after the server restarts, yours is kept in a new tab. Leaving the SQL Editor stops sharing for you; your text stays in the tab.
+
 ## 1. Getting Started
 
 _Everything you need to know to start using this tool_
@@ -190,7 +194,7 @@ _See your schema as a visual picture_
 
 ### What You're Looking At
 
-The Diagram tab shows each table as a box with its fields listed inside. Lines between boxes show relationships (foreign keys connecting one table to another). You can drag boxes to rearrange them, zoom in/out with your mouse wheel, and pan by clicking and dragging on empty space.
+The Diagram tab shows each table as a box with its fields listed inside. Lines between boxes show relationships (foreign keys connecting one table to another). You can drag boxes to rearrange them, zoom in/out with your mouse wheel, and pan by clicking and dragging on empty space. A diagram of one schema shows a link to another schema's table as an orange line to a small dashed card named schema.table. Choose that schema in the schema list to see the table's columns.
 
 > The Diagram tab has two lanes, exactly like the Table Editor. Database ERD draws whichever database you are connected to; PLC modeldraws the register model. Connected? You land on the ERD.
 
@@ -271,7 +275,7 @@ Validate runs 13 checks (unbalanced parentheses, missing clauses, unknown tables
 4
 
 **Moving a query to another database?**  
-Press Translate above the editor and pick the database you need. It answers at once for every engine in the list, also for those without SQL: MongoDB, Elasticsearch, OpenSearch, Neo4j, Cassandra, Redis, InfluxDB, Prometheus, VictoriaMetrics, Graphite and OpenTSDB, in both directions and from one to the other. What an engine cannot do, such as a join in Elasticsearch, is refused by name. From one engine without SQL to another it helps most into MongoDB, Neo4j and Elasticsearch; from a time-series engine into Redis, Cassandra or InfluxDB nearly everything is refused. Notes under the result name the parts it is not sure of, but read all of it: a translation can still be wrong. The AI assistant can try what was refused, which needs an API key. InfluxDB 3 takes SQL itself, so for that version pick PostgreSQL. Nothing is run: open the result in a new tab, read it, then run it yourself.
+Press Translate above the editor and pick the database you need. It answers at once for every engine in the list, also for those without SQL: MongoDB, Elasticsearch, OpenSearch, Neo4j, Cassandra, Redis, InfluxDB, Prometheus, VictoriaMetrics, Graphite and OpenTSDB, in both directions and from one to the other. What an engine cannot do, such as a join in Elasticsearch, is refused by name. From one engine without SQL to another it helps most into MongoDB, Neo4j and Elasticsearch. PromQL, Graphite and OpenTSDB queries are not translated to Redis or Cassandra, nor Graphite and OpenTSDB queries to Elasticsearch, Neo4j or InfluxDB, nor Graphite to OpenTSDB; translate to PostgreSQL to see them as SQL. Notes under the result name the parts it is not sure of, but read all of it: a translation can still be wrong. The AI assistant can try what was refused, which needs an API key. With an InfluxDB 3 connection it writes SQL for InfluxDB and reads the SQL in the editor as SQL; for InfluxDB 1 and 2 it writes InfluxQL. Nothing is run: open the result in a new tab, read it, then run it yourself.
 
 ### Visual Query Builder (No SQL Needed!)
 
@@ -414,9 +418,11 @@ If both are configured the SSH tunnel wins — the bastion is the outer hop. Whe
 
 ### Marking production
 
-A connection can be tagged Development, Staging or Production. Only a production tag changes behaviour: anything schema-changing or destructive asks you to type the connection name first. Dev and staging are never interrupted — a prompt everyone clicks through is a prompt that has stopped working.
+A connection can be tagged Development, Staging or Production. Only a production tag changes behaviour: anything schema-changing or destructive asks you to type the connection name first. Dev and staging are never interrupted — a prompt everyone clicks through is a prompt that has stopped working. That covers users and privileges, views, routines and sequences, database comments, MongoDB collections and Redis keys, ending a session, copying tables into the connection and committing in the script debugger.
 
 > Writes are refused entirely unless the server was started in write mode (ALLOW_DB_WRITES=1). If you see “read-only mode”, that is the switch it means.
+
+Windows sign-in. To sign in with your Windows account to SQL Server or PostgreSQL, press Use Windows sign-in (ODBC) in the connection form; PostgreSQL needs the PostgreSQL ODBC driver. In network mode, ODBC and JDBC connections that could sign in as the account running the server (Windows sign-in, a data source name, a PostgreSQL driver or no password) are refused.
 
 ## 8. Working With Data
 
@@ -448,7 +454,7 @@ Press Design to change the form: hide fields you never fill in, rename labels to
 
 ### Big values and spatial columns
 
-Click the expand icon in a cell to open the value viewer. It recognises what it is looking at: JSON is formatted, XML is indented, images are shown, binary gets a hex dump, and a geometry column is drawn — points, lines and polygons, whether the database returned WKB hex (what PostGIS gives you by default), WKT or GeoJSON. When the coordinates can be longitude and latitude, Show on map draws the shape over an outline map held on this computer.
+Click the expand icon in a cell to open the value viewer. It recognises what it is looking at: JSON is formatted, XML is indented, images are shown, binary gets a hex dump, and a geometry column is drawn — points, lines and polygons, whether the database returned WKB hex (what PostGIS gives you by default), WKT or GeoJSON. When the coordinates can be longitude and latitude, Show on map draws the shape over an outline map held on this computer. A file loaded into a cell can be up to 25 MB.
 
 ### The visual query builder
 
@@ -469,6 +475,8 @@ Press Report in the data grid or on a query result. Choose the columns, give it 
 | Option | What it gives you |
 | --- | --- |
 | Group by | A heading and row count per group, plus a subtotal for every column you total |
+| Then by | More group levels under the first |
+| Calculated field | A column worked out from others; each :name in it gets a box for its value |
 | Total (per column) | Sum, average, minimum, maximum or a count of filled cells — shown per group and as a grand total |
 | Table / Labels | Rows in a grid, or one card per row for labels, tags and badges |
 | Page | A4, Letter or A5, portrait or landscape — applied to the printed page, not just the screen |
@@ -598,6 +606,12 @@ _Where the rest is. Tools → Feature map lists everything and can be searched_
 | Users and privileges | Databases → More → User administration, or Database users & privileges | The database's own accounts and grants |
 | Backup and restore | Databases → More → Backup (SQL dump), or Stored dumps and restore | Writes a dump and loads one back |
 | Plug-ins | Tools → Plug-ins | Database engines and panels from one folder on the server machine. On a shared server they stay off until it is started with PLUGINS=1 |
+
+For PostgreSQL, MySQL and MariaDB, Stored dumps and restore also has a button that downloads a pg_dump or mysqldump backup. The program must be installed on the computer the server runs on (or set PG_DUMP_PATH or MYSQLDUMP_PATH); restore the file with psql or mysql.
+
+On PostgreSQL, MySQL, MariaDB and SQLite, a SQL dump backup shows the database as it was at one moment. On other engines, rows in a table without a primary key that change during the backup may be missing or doubled, and the backup says so.
+
+For Redis, the session monitor lists the connected clients with each one's last command name and the time since it, and can end a client's connection when changes are allowed. Its dashboard shows commands per second, key hit ratio and memory used; Redis has no locks, so there is no blocking chain. For Oracle, seeing other sessions needs the SELECT_CATALOG_ROLE role, and ending one needs the ALTER SYSTEM privilege.
 
 ### Signing in
 
