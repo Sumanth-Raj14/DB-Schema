@@ -226,7 +226,8 @@ function columnsFrom(fields, rows) {
 export async function runReportSource(kind, code, { rows = [], params = {}, execute, aggregate, timeoutMs, spawn, engineKind, python } = {}) {
   const t0 = Date.now();
   const fail = (error, extra = {}) => ({ ok: false, error, rows: [], columns: [], ms: Date.now() - t0, ...extra });
-  const done = (out, fields) => ({ ok: true, error: '', rows: out, columns: columnsFrom(fields, out), ms: Date.now() - t0 });
+  // `cap` is the most rows a source hands back; a result that long may have been cut short.
+  const done = (out, fields, cap) => ({ ok: true, error: '', rows: out, columns: columnsFrom(fields, out), ms: Date.now() - t0, ...(cap && out.length >= cap ? { capped: true } : {}) });
 
   if (kind === 'json') {
     const r = parseJsonRows(code);
@@ -254,7 +255,7 @@ export async function runReportSource(kind, code, { rows = [], params = {}, exec
     if (typeof execute !== 'function') return fail('Choose a connection to run the SQL against.');
     const r = await runSqlScript(code, execute, { kind: engineKind });
     if (!r.ok) return fail(r.error);
-    return done(r.rows, r.results.at(-1)?.fields);
+    return done(r.rows, r.results.at(-1)?.fields, engineKind === 'jdbc' ? 5000 : 0);   // server/drivers/jdbc.js
   }
   if (kind === 'mongo') {
     if (typeof aggregate !== 'function') return fail('Choose a MongoDB connection and a collection.');
@@ -265,7 +266,7 @@ export async function runReportSource(kind, code, { rows = [], params = {}, exec
     let r;
     try { r = await aggregate(s.stages); } catch (e) { r = { success: false, error: e?.message || String(e) }; }
     if (!r || r.success === false) return fail(r?.error || 'The query failed.');
-    return done(Array.isArray(r.rows) ? r.rows.filter(isRow) : []);
+    return done(Array.isArray(r.rows) ? r.rows.filter(isRow) : [], undefined, 1000);   // the aggregate cap in server/drivers.js
   }
   return fail(`Unknown data source "${kind}".`);
 }

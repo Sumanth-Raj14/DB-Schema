@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "No se imprimiría ninguna fila de subinforme para: {0}. Asígnele filas en Origen de datos y revise sus dos campos de vínculo.",
  "Rows go to": "Las filas van a",
  "This sub-report has {0} rows.": "Filas de este subinforme: {0}.",
- "This report has a sub-report. Print it from the report designer.": "Este informe tiene un subinforme. Imprímalo desde el diseñador de informes."
+ "This report has a sub-report. Print it from the report designer.": "Este informe tiene un subinforme. Imprímalo desde el diseñador de informes.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Una consulta se detuvo en el máximo de filas que da su origen, por lo que las filas y los totales pueden estar incompletos."
 }

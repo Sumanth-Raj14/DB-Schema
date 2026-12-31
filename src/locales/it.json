@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Nessuna riga di sottoreport verrebbe stampata per: {0}. Assegnare le righe in Origine dati e controllare i due campi di collegamento.",
  "Rows go to": "Le righe vanno a",
  "This sub-report has {0} rows.": "Righe di questo sottoreport: {0}.",
- "This report has a sub-report. Print it from the report designer.": "Questo report ha un sottoreport. Stamparlo dal designer dei report."
+ "This report has a sub-report. Print it from the report designer.": "Questo report ha un sottoreport. Stamparlo dal designer dei report.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Una query si è fermata al numero massimo di righe fornito dalla sua origine, quindi righe e totali potrebbero essere incompleti."
 }

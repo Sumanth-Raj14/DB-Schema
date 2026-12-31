@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "다음 하위 보고서의 행은 인쇄되지 않습니다: {0}. 데이터 원본에서 행을 지정하고 두 연결 필드를 확인하세요.",
  "Rows go to": "행 대상",
  "This sub-report has {0} rows.": "이 하위 보고서의 행 수: {0}",
- "This report has a sub-report. Print it from the report designer.": "이 보고서에는 하위 보고서가 있습니다. 보고서 디자이너에서 인쇄하세요."
+ "This report has a sub-report. Print it from the report designer.": "이 보고서에는 하위 보고서가 있습니다. 보고서 디자이너에서 인쇄하세요.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "쿼리가 원본이 제공하는 최대 행 수에서 멈춰 행과 합계가 부족할 수 있습니다."
 }

@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Keine Unterberichtszeilen würden gedruckt für: {0}. Weisen Sie unter Datenquelle Zeilen zu und prüfen Sie die beiden Verknüpfungsfelder.",
  "Rows go to": "Zeilen gehen an",
  "This sub-report has {0} rows.": "Zeilen in diesem Unterbericht: {0}.",
- "This report has a sub-report. Print it from the report designer.": "Dieser Bericht hat einen Unterbericht. Drucken Sie ihn im Berichtsdesigner."
+ "This report has a sub-report. Print it from the report designer.": "Dieser Bericht hat einen Unterbericht. Drucken Sie ihn im Berichtsdesigner.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Eine Abfrage hat bei der höchsten Zeilenzahl ihrer Quelle aufgehört; Zeilen und Summen sind daher möglicherweise unvollständig."
 }

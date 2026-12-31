@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "次のサブレポートの行は印刷されません: {0}。データソースで行を指定し、2つの関連付けフィールドを確認してください。",
  "Rows go to": "行の送り先",
  "This sub-report has {0} rows.": "このサブレポートの行数: {0}",
- "This report has a sub-report. Print it from the report designer.": "このレポートにはサブレポートがあります。レポートデザイナーから印刷してください。"
+ "This report has a sub-report. Print it from the report designer.": "このレポートにはサブレポートがあります。レポートデザイナーから印刷してください。",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "クエリがデータ元の返せる最大行数で打ち切られたため、行や合計が不足している可能性があります。"
 }

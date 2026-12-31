@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Рядки підзвіту не надрукуються для: {0}. Задайте рядки в розділі «Джерело даних» і перевірте два поля зв’язку.",
  "Rows go to": "Куди йдуть рядки",
  "This sub-report has {0} rows.": "Рядків у цьому підзвіті: {0}.",
- "This report has a sub-report. Print it from the report designer.": "У цьому звіті є підзвіт. Надрукуйте його з конструктора звітів."
+ "This report has a sub-report. Print it from the report designer.": "У цьому звіті є підзвіт. Надрукуйте його з конструктора звітів.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Запит зупинився на найбільшій кількості рядків, яку віддає джерело, тому рядки й підсумки можуть бути неповними."
 }

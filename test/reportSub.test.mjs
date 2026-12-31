@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReport, createControl, addPart, parseReport, serializeReport } from '../src/utils/reportModel.js';
 import { renderReport } from '../src/utils/reportRender.js';
-import { scriptedObjects } from '../src/utils/reportScripts.js';
+import { scriptedObjects, runReportSource } from '../src/utils/reportScripts.js';
 
 const field = (name, extra) => createControl('field', { field: name, w: 100, ...extra });
 const say = (text) => createControl('text', { text });
@@ -55,4 +55,12 @@ test('a saved sub-report opens as it was; other parts gain no keys; its scripts 
   assert.equal('masterField' in back.report.parts[0], false);
   d.parts.find((p) => p.kind === 'sub').script = 'return false';
   assert.deepEqual(scriptedObjects(d), []);
+});
+
+test('a result as long as its source gives at most is marked as cut short', async () => {
+  const rows = (n) => Array.from({ length: n }, (_, i) => ({ i }));
+  const sql = (n, engineKind) => runReportSource('sql', 'SELECT 1', { execute: async () => ({ success: true, rows: rows(n) }), engineKind });
+  assert.equal((await sql(5000, 'jdbc')).capped, true);
+  assert.equal((await sql(4999, 'jdbc')).capped, undefined);
+  assert.equal((await sql(5000, 'postgresql')).capped, undefined);
 });

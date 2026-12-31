@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Строки подотчёта не будут напечатаны для: {0}. Задайте строки в разделе «Источник данных» и проверьте два поля связи.",
  "Rows go to": "Куда идут строки",
  "This sub-report has {0} rows.": "Строк в этом подотчёте: {0}.",
- "This report has a sub-report. Print it from the report designer.": "В этом отчёте есть подотчёт. Напечатайте его из конструктора отчётов."
+ "This report has a sub-report. Print it from the report designer.": "В этом отчёте есть подотчёт. Напечатайте его из конструктора отчётов.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Запрос остановился на максимальном числе строк, которое отдаёт источник, поэтому строки и итоги могут быть неполными."
 }

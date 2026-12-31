@@ -4602,5 +4602,6 @@
  "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Nie wydrukowałby się żaden wiersz podraportu dla: {0}. Przypisz wiersze w Źródle danych i sprawdź oba pola łączące.",
  "Rows go to": "Wiersze trafiają do",
  "This sub-report has {0} rows.": "Wiersze w tym podraporcie: {0}.",
- "This report has a sub-report. Print it from the report designer.": "Ten raport ma podraport. Wydrukuj go w projektancie raportów."
+ "This report has a sub-report. Print it from the report designer.": "Ten raport ma podraport. Wydrukuj go w projektancie raportów.",
+ "A query stopped at the most rows its source gives, so rows and totals may be short.": "Zapytanie zatrzymało się na największej liczbie wierszy, jaką daje źródło, więc wiersze i sumy mogą być niepełne."
 }

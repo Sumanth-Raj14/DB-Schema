@@ -33,6 +33,8 @@ const clickByText = async (page, text) => {
 
   // Click the saved connection card to connect (triggers introspection).
   await clickByText(page, 'Sample Shop');
+  // The tab opens on the table list.
+  await (await page.waitForSelector('[title="ER diagram of the live database"]')).click();
   await new Promise((r) => setTimeout(r, 2500)); // introspect + layout + fit
 
   // Confirm the live diagram mounted by checking for table node titles.

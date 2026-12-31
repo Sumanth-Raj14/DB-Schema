@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
 // The Databases tab MOUNTED, with and without an open connection. Both views
 // once shipped dead behind a green gate: a hook's dependency array named a
@@ -68,8 +68,9 @@ describe('the Databases tab mounts', () => {
   })
 
   it('opens on the list, and a table whose columns are not read yet does not break it', async () => {
+    // A big database answers with names only: the schema is left to be read.
     api.introspectSchema.mockResolvedValueOnce({
-      success: true, database: 'main', level: 'full',
+      success: true, database: 'main', level: 'names', schemaStatus: [{ name: 'main', loaded: false, tableCount: 1 }],
       tables: [{ name: 'later', schema: 'main', type: 'table', primaryKey: [], foreignKeys: [], columns: null }],
     })
     ctx.activeConnection = { id: 8, name: 'shop', type: 'sqlite', filepath: '/tmp/big.db' }
@@ -77,6 +78,8 @@ describe('the Databases tab mounts', () => {
     expect((await screen.findAllByText('later')).length).toBeGreaterThan(0)
     expect(screen.queryByText(/encountered an unexpected error/)).toBeNull()
     expect(document.querySelector('.react-flow')).toBeNull()
+    fireEvent.click(screen.getAllByText('later').at(-1))
+    await vi.waitFor(() => expect(api.introspectSchema).toHaveBeenCalledWith(8, undefined, { schemas: ['main'] }))
   })
 
   it.each([['compare', 'Schema compare'], ['exportSql', null]])('a %s asked for from another tab opens once the schema is there', async (name, dialog) => {

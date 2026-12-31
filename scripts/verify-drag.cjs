@@ -24,6 +24,8 @@ const nodeInfo = (p, name) => p.evaluate((name) => {
   await new Promise(r => setTimeout(r, 800));
   await clickText(p, 'Databases'); await new Promise(r => setTimeout(r, 500));
   await clickText(p, 'Sample Shop');
+  // The tab opens on the table list.
+  await (await p.waitForSelector('[title="ER diagram of the live database"]')).click();
   // Poll until the diagram node actually renders (introspect+layout is async).
   await p.waitForFunction(() => [...document.querySelectorAll('*')].some(e => e.style && e.style.width === '232px' && e.textContent.includes('products')), { timeout: 12000 });
   await new Promise(r => setTimeout(r, 400));
@@ -46,6 +48,8 @@ const nodeInfo = (p, name) => p.evaluate((name) => {
   await new Promise(r => setTimeout(r, 800));
   await clickText(p, 'Databases'); await new Promise(r => setTimeout(r, 500));
   await clickText(p, 'Sample Shop');
+  // The tab opens on the table list.
+  await (await p.waitForSelector('[title="ER diagram of the live database"]')).click();
   await p.waitForFunction(() => [...document.querySelectorAll('*')].some(e => e.style && e.style.width === '232px' && e.textContent.includes('products')), { timeout: 12000 });
   await new Promise(r => setTimeout(r, 400));
   const afterReload = await nodeInfo(p, 'products');

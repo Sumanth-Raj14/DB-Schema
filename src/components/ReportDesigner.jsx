@@ -535,6 +535,7 @@ export default function ReportDesigner({
   const inSub = SUB_KINDS.includes(part?.kind);
   const ownSub = inSub ? subParts[def.parts.filter((p) => p.kind === part.kind).indexOf(part)] : null;
   const fieldColumns = inSub ? subData[ownSub?.id]?.columns || [] : dataColumns;
+  const capped = !!srcResult?.capped || subParts.some((p) => subData[p.id]?.capped);
   const target = subParts.some((p) => p.id === srcTarget) ? srcTarget : '';
   const subRows = useMemo(() => Object.fromEntries(Object.entries(subData).map(([id, d]) => [id, d.rows])), [subData]);
   // In labels mode the first detail part is the label; every other part is not drawn.
@@ -764,14 +765,14 @@ export default function ReportDesigner({
     setRuns(scriptLog.entries());
     setSrcBusy(false);
     if (!r.ok) { setNotice(`The ${srcKind.toUpperCase()} run failed: ${r.error}`); return; }
-    const got = { rows: r.rows, columns: r.columns };
+    const got = { rows: r.rows, columns: r.columns, capped: r.capped };
     if (target) {
       setSubData((m) => ({ ...m, [target]: got }));
-      setNotice(`The sub-report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
+      setNotice(r.capped ? 'A query stopped at the most rows its source gives, so rows and totals may be short.' : `The sub-report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
       return;
     }
     setSrcResult(got);
-    setNotice(`The report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
+    setNotice(r.capped ? 'A query stopped at the most rows its source gives, so rows and totals may be short.' : `The report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
   };
 
   const openJson = async (e) => {
@@ -850,7 +851,7 @@ export default function ReportDesigner({
     // silently would hand someone a report that looks complete and is not, so
     // it waits for an explicit yes — asked inside the designer, because the
     // app's prompt host sits beneath this full-screen overlay.
-    if (out.profile.truncated || out.profile.skippedTotals || out.profile.scriptErrors.length || out.profile.emptySubs.length) setPendingPrint(out); else sendToPrinter(out);
+    if (out.profile.truncated || out.profile.skippedTotals || out.profile.scriptErrors.length || out.profile.emptySubs.length || capped) setPendingPrint(out); else sendToPrinter(out);
   };
 
   const onShellKey = (e) => {
@@ -914,6 +915,7 @@ export default function ReportDesigner({
             {pendingPrint.profile.truncated && ` The render stopped at its size limit after ${pendingPrint.profile.pages} page${pendingPrint.profile.pages === 1 ? '' : 's'}, so rows past that point are missing.`}
             {pendingPrint.profile.scriptErrors.length > 0 && ` ${pendingPrint.profile.scriptErrors.length} script${pendingPrint.profile.scriptErrors.length === 1 ? '' : 's'} failed, so those items print as designed or blank.`}
             {pendingPrint.profile.skippedTotals > 0 && ` ${pendingPrint.profile.skippedTotals} total${pendingPrint.profile.skippedTotals === 1 ? ' is' : 's are'} left blank: too many different totals over this many rows.`}
+            {capped && ' A query stopped at the most rows its source gives, so rows and totals may be short.'}
             {pendingPrint.profile.emptySubs.length > 0 && ` No sub-report rows would print for: ${pendingPrint.profile.emptySubs.join(', ')}. Give it rows in Data source and check its two link fields.`}
             {(pendingPrint.profile.truncated || pendingPrint.profile.skippedTotals > 0) && ' Fewer rows, shorter bands or fewer totals print in full.'}
             <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
