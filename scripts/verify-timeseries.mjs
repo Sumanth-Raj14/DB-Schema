@@ -349,9 +349,14 @@ const CHECKS = {
     const c = await connect('graphite', need('GRAPHITE'));
     const at = Math.floor(Date.now() / 60000) * 60 - 300;
     const M = `plc_ts.${RUN}.temp`;
-    await new Promise((done, fail) => dial(Number(carbon.port), carbon.hostname).on('error', fail)
+    const send = () => new Promise((done, fail) => dial(Number(carbon.port), carbon.hostname).on('error', fail)
       .end([0, 60, 120].map((s, i) => `${M} ${i + 0.5} ${at + s}\n`).join(''), done));
-    for (let i = 0; i < 240 && (await c.query(`target=${M}&from=-1h&noCache=1`)).rows?.length !== 3; i++) await wait(500);
+    // Carbon throws a new series away when it is over its limit, so send again while it is missing.
+    for (let i = 0; i < 240; i++) {
+      if (i % 10 === 0) await send();
+      if ((await c.query(`target=${M}&from=-1h&noCache=1`)).rows?.length === 3) break;
+      await wait(500);
+    }
     // Graphite reads "name((" as the name alone, so a wrong function it is.
     await metrics(t, c, M, ['time', 'value'], [2.5, 1.5, 0.5], `no_such_function(${M})`);
     const q = await c.query(`target=scale(${M},2)&from=-1h`);

@@ -26,9 +26,10 @@ export async function start({ sleep }) {
   const [url, carbon] = ['GRAPHITE', 'CARBON'].map((n) => new URL(process.env[`PLC_TS_${n}`] ?? (() => { throw new Error(`PLC_TS_${n} is not set.`); })()));
   const conn = { type: 'graphite', host: url.hostname, port: Number(url.port) || 80 };
   const lines = Object.entries(ROWS).flatMap(([t, rows]) => rows.map(([time, v]) => `${t} ${v} ${Date.parse(`${time.replace(' ', 'T')}Z`) / 1000}\n`)).join('');
-  await new Promise((done, fail) => { const s = connect(Number(carbon.port), carbon.hostname).on('error', fail); s.end(lines, done); });
+  const send = () => new Promise((done, fail) => { const s = connect(Number(carbon.port), carbon.hostname).on('error', fail); s.end(lines, done); });
+  // Carbon makes 50 new series a minute, its own among them, and throws the rest away for good: send again while some are missing.
   // Graphite keeps an answer for a minute, the empty one as well.
-  for (const [t, rows] of Object.entries(ROWS)) for (let i = 0; ; i++) { const r = await executeQuery(conn, `target=${t}&${span}&noCache=1`); if (r.rows?.length === rows.length) break; if (i > 240) throw new Error(`${t} has ${r.rows?.length ?? r.error} of ${rows.length} samples`); await sleep(500); }
+  for (const [t, rows] of Object.entries(ROWS)) for (let i = 0; ; i++) { if (i % 10 === 0) { if (i) console.log(`${t} is not in Graphite yet: sending again`); await send(); } const r = await executeQuery(conn, `target=${t}&${span}&noCache=1`); if (r.rows?.length === rows.length) break; if (i > 240) throw new Error(`${t} has ${r.rows?.length ?? r.error} of ${rows.length} samples`); await sleep(500); }
   return [conn];
 }
 export const flat = ({ series: _, ...row }) => row;
