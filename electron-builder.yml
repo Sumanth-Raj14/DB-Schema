@@ -12,6 +12,7 @@ files:
   - electron/**
   - server/**
   - src/**/*.{js,json}
+  - scripts/seed-learn-db.mjs
   - "!server/data/**"
   - "!server/node_modules/**"
   - "!**/*.{db,db-wal,db-shm,key,log}"

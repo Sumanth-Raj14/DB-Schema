@@ -150,3 +150,28 @@ test('an installed app runs its own Node and keeps its files in the user folder'
 test('run from the source folder, nothing changes', () => {
   assert.deepEqual(serverHome({ isPackaged: false }), { node: 'node', env: {} });
 });
+
+test('the installer holds every file the server and the main process import', async () => {
+  const { readFileSync, readdirSync, existsSync } = await import('node:fs');
+  const { join, dirname, relative } = await import('node:path');
+  const root = join(dirname((await import('node:url')).fileURLToPath(import.meta.url)), '..');
+  const named = readFileSync(join(root, 'electron-builder.yml'), 'utf8');
+  const packed = (file) => /^(server|electron)\/|^src\/.*\.(js|json)$/.test(file) || named.includes(`  - ${file}`);
+  const todo = ['server', 'electron'].flatMap((dir) => readdirSync(join(root, dir), { recursive: true })
+    .filter((f) => /\.(js|mjs|cjs)$/.test(f) && !/(^|[\\/])(node_modules|data)[\\/]/.test(f)).map((f) => join(root, dir, f)));
+  const seen = new Set(), missing = [];
+  while (todo.length) {
+    const file = todo.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, to] of readFileSync(file, 'utf8').matchAll(/(?:from\s+|import\(\s*|^import\s+)['"](\.\.?\/[^'"]+)['"]/gm)) {
+      const target = join(dirname(file), to);
+      if (!existsSync(target)) continue;
+      const name = relative(root, target).replaceAll('\\', '/');
+      if (!packed(name)) missing.push(name);
+      if (/\.(js|mjs|cjs)$/.test(target)) todo.push(target);
+    }
+  }
+  assert.ok(seen.size > 50, 'the walk found the server');
+  assert.deepEqual([...new Set(missing)], []);
+});

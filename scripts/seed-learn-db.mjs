@@ -75,7 +75,7 @@ export function seedDatabase(db) {
 }
 
 /** Where the server keeps it, unless it is told otherwise. */
-export const LEARN_DB = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'learn.db');
+export const LEARN_DB = join(process.env.APP_DATA_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'data'), 'learn.db');
 
 /**
  * Create the practice database if it is not there. It is not in the repository
