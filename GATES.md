@@ -622,14 +622,13 @@ way. With the PostgreSQL queries: from it, 131 of 154 give the same rows, 11 are
 refused and 12 give other rows with a hint that names the difference (LIMIT is
 counted for each field, `elapsed()` starts with a 0, `SHOW TAG VALUES` covers one
 day, ties of `first()`); 10 of the differences counted before were the check's
-own, which sent those queries to InfluxDB 3 as SQL. Into it, of 168: 98 the same
-rows, 16 refused, 38 other rows with a warning and 16 with a hint only. These
-were counted while what InfluxDB 3 gives nothing for was a warning; it is now a
-hint, and the run has not been repeated. It is mostly about COUNT(*) by a tag and
-DISTINCT; 29 results that are right on InfluxDB 1.8 had it too, as the
-translator does not know which server a query is for. No form was found that is
-right on both where a tag is missing from a row. It takes SQL itself, so there
-PostgreSQL is the language to choose.
+own, which sent those queries to InfluxDB 3 as SQL. Into it: InfluxDB 3 takes
+SQL, so for a connection to it the translator writes SQL, and on InfluxDB 3.9.0
+154 of the 168 PostgreSQL queries give the same rows (98 when InfluxQL was
+written for it). The three kinds of result seen to differ with no sign of it
+(`to_char` with PostgreSQL patterns, a time cast to a date and compared, `FILTER`
+on a NULL condition with `GROUP BY`) now carry a warning, and some functions
+(`variance`, `mode`, `percentile_disc` among them) fail with InfluxDB's own error.
 
 Between two engines without SQL, and with fewer columns known (L23), the first
 runs found nine mistakes of the translator without a warning, all put right
@@ -639,7 +638,8 @@ InfluxDB or one of the three metric databases is refused: keys on one side,
 points by time on the other. No translation with the right rows was seen from
 Prometheus, Graphite or OpenTSDB to Cassandra or Redis, from Graphite or OpenTSDB
 to Elasticsearch, Neo4j or InfluxDB, or from Graphite to OpenTSDB: nearly all of
-it is refused, or comes with a warning. These counts come by way of SQL over
+it was refused, or came with a warning. Those pairs are now refused with the
+reason; L23 has not been run again since. These counts come by way of SQL over
 tables with several columns, which the second step cannot find again from the
 names of metrics, so they may say more of the check than of the translator. That
 was so for Prometheus to InfluxDB: PromQL's own queries, run in Prometheus and
