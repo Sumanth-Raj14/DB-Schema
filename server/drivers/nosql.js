@@ -112,6 +112,31 @@ async function withRedis(conn, fn) {
   }
 }
 
+/* One line of a watch is cut here: a published message can be megabytes. */
+const WATCH_LINE = 4000;
+const clip = (text) => (text.length > WATCH_LINE ? `${text.slice(0, WATCH_LINE)} …` : text);
+// The server hides AUTH itself; a proxy or an older one may not, and these carry passwords.
+const hideSecrets = (line) => line.replace(/("(?:auth|hello|acl|config|migrate)")\s.*$/i, '$1 (hidden)');
+
+/**
+ * Watch what other clients do: the messages on channels that match a pattern, or
+ * every command the server runs. `onEvent` gets one line at a time until
+ * `stopped` settles or the server hangs up, and the connection is then closed.
+ */
+export async function watchRedis(conn, { mode, pattern }, onEvent, stopped) {
+  return withRedis(conn, async (c) => {
+    const lost = new Promise((_, reject) => {
+      const gone = () => reject(new Error('The Redis server closed the connection.'));
+      c.once('end', gone);
+      c.once('error', gone);
+    });
+    if (mode === 'commands') await c.monitor((line) => onEvent({ type: 'line', text: clip(hideSecrets(String(line))) }));
+    else await c.pSubscribe(String(pattern || '*'), (message, channel) => onEvent({ type: 'line', channel: clip(String(channel)), text: clip(String(message)) }));
+    onEvent({ type: 'ready' });
+    await Promise.race([stopped, lost]);
+  });
+}
+
 /** Keys that match a pattern, until there are `limit`. A Set, because SCAN may name a key twice. */
 async function scanKeys(c, pattern, limit, keep = () => true) {
   const keys = new Set();

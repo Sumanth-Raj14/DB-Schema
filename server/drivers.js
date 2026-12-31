@@ -47,7 +47,7 @@ const through = (conn, tunnel) => ({ ...conn, host: tunnel.host, port: tunnel.po
  * when one is configured (host/port rewritten to the local forwarded endpoint,
  * tunnel always closed afterward). Non-SSH connections run `fn` directly.
  */
-async function withConn(rawConn, fn) {
+export async function withConn(rawConn, fn) {
   const conn = prepare(rawConn);
   const open = hopOf(conn);
   if (!open) return fn(conn);
@@ -1044,7 +1044,7 @@ async function sessionExtras(conn, kind) {
  * — that needs a real RDS endpoint — so this path is built and unit-verified,
  * not live-verified end to end.
  */
-async function resolveAuth(conn) {
+export async function resolveAuth(conn) {
   if (!usesIam(conn)) return { password: conn.password ?? '' };
   const { rdsAuthToken } = await import('./awsSigV4.js');
   const { host, port } = conn.signedFor ?? conn;

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, KeyRound, Search, Timer, Gauge, Trash2, Plus } from 'lucide-react';
+import { X, KeyRound, Search, Timer, Gauge, Trash2, Plus, Radio, Activity } from 'lucide-react';
 import { api } from '../utils/api';
+import RedisWatch from './RedisWatch';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
 
@@ -24,6 +25,11 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
   const [busy, setBusy] = useState(false);
   const [slowlog, setSlowlog] = useState(null);
   const [newKey, setNewKey] = useState({ key: '', type: 'string', a: '', b: '' });
+  // Watching shows what other clients do, so it is offered only when the server says this person may.
+  const [mayWatch, setMayWatch] = useState(false);
+  useEffect(() => {
+    api.connectionTools?.(connection.id).then((r) => setMayWatch(!!r.redisWatch), () => {});
+  }, [connection.id]);
 
   const call = useCallback(async (body) => {
     setBusy(true);
@@ -110,6 +116,8 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
           <div className={extra.row} role="tablist">
             <button role="tab" aria-selected={tab === 'keys'} className={tab === 'keys' ? extra.btnPrimary : base.btnGhost} onClick={() => setTab('keys')}>Keys</button>
             <button role="tab" aria-selected={tab === 'slowlog'} className={tab === 'slowlog' ? extra.btnPrimary : base.btnGhost} onClick={() => setTab('slowlog')}><Gauge size={13} /> Slow log</button>
+            {mayWatch && <button role="tab" aria-selected={tab === 'channels'} className={tab === 'channels' ? extra.btnPrimary : base.btnGhost} onClick={() => setTab('channels')}><Radio size={13} /> Watch channels</button>}
+            {mayWatch && <button role="tab" aria-selected={tab === 'commands'} className={tab === 'commands' ? extra.btnPrimary : base.btnGhost} onClick={() => setTab('commands')}><Activity size={13} /> Watch commands</button>}
           </div>
 
           {error && <div className={base.errBox} role="alert">{error}</div>}
@@ -171,6 +179,8 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
               </div>
             </div>
           )}
+
+          {(tab === 'channels' || tab === 'commands') && <RedisWatch key={tab} connectionId={connection.id} mode={tab} />}
 
           {tab === 'slowlog' && (
             <table className={extra.table} aria-label="Slow log">

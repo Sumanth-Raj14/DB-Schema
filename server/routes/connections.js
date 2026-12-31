@@ -13,8 +13,11 @@ import { ddlKind } from '../../src/utils/objectDdl.js';
 import { authEnabled, canAdmin } from '../auth.js';
 import { recordAudit } from '../audit.js';
 import { closePools } from '../pool.js';
+import liveTools from './liveTools.js';
 
 const router = Router();
+// Watching and the console live under a connection, so the rule for changing one covers them.
+router.use(liveTools);
 
 /**
  * Refuse bad session settings at SAVE time.

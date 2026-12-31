@@ -11,6 +11,8 @@ import SchemaTree from './SchemaTree';
 import TableOpsModal from './TableOpsModal';
 import SchemaSeedPanel from './SchemaSeedPanel';
 import RedisKeyModal from './RedisKeyModal';
+import ConsoleModal from './ConsoleModal';
+import { confirmProduction } from '../utils/environment';
 import SchemaTransferModal from './SchemaTransferModal';
 import MongoToolsModal from './MongoToolsModal';
 import Diagnostics from './Diagnostics';
@@ -22,7 +24,7 @@ import { pushRecent } from '../utils/connectionPrefs';
 import { schemas, places, forget } from '../utils/schemaCache';
 import { schemaToSQL } from '../utils/ddlGenerate';
 import styles from './DatabaseBrowser.module.css';
-import { Database, Table, KeyRound, Link2, ArrowRight, Loader, AlertTriangle, RefreshCw, Import, Layers, GitCompare, CheckCircle2, Copy, X, Network, List, Bot, ShieldCheck, Code, MoreHorizontal, FileText, Activity, UserCog, Search, BookOpen, Upload, Eye, Sprout } from 'lucide-react';
+import { Database, Table, KeyRound, Link2, ArrowRight, Loader, AlertTriangle, RefreshCw, Import, Layers, GitCompare, CheckCircle2, Copy, X, Network, List, Bot, ShieldCheck, Code, MoreHorizontal, FileText, Activity, UserCog, Search, BookOpen, Upload, Eye, Sprout, SquareTerminal } from 'lucide-react';
 import SessionMonitor from './SessionMonitor';
 import UserAdminModal from './UserAdminModal';
 import DbRolesModal from './DbRolesModal';
@@ -100,6 +102,8 @@ export default function DatabaseBrowser() {
   const [dictOpen, setDictOpen] = useState(false); // data dictionary (descriptions editor)
   const [seedOpen, setSeedOpen] = useState(false); // whole-schema test data
   const [redisOpen, setRedisOpen] = useState(false); // Redis per-type key editor
+  const [consoleOpen, setConsoleOpen] = useState(false); // psql / mysql / sqlcmd
+  const [tools, setTools] = useState(null); // what the server offers for the active connection
   const [mongoOpen, setMongoOpen] = useState(false); // aggregation builder / $jsonSchema / nested edits
   const [transferOpen, setTransferOpen] = useState(false); // copy tables (creating them) to another connection
   const [tableOp, setTableOp] = useState(null); // { schema, table, op, nonce } — truncate/duplicate/rename/drop
@@ -237,6 +241,11 @@ export default function DatabaseBrowser() {
   useEffect(() => {
     loadConnections(); // always load so the "Compare DB" picker has options
   }, [activeConnection, loadConnections]);
+
+  useEffect(() => {
+    const id = activeConnection?.id;
+    if (id) api.connectionTools?.(id)?.then((r) => setTools({ ...r, id }), () => {});
+  }, [activeConnection?.id]);
 
   // Enumerate sibling databases on the server so the user can switch between
   // them without editing the connection (DBeaver-style navigator). When the
@@ -513,6 +522,7 @@ export default function DatabaseBrowser() {
   }
 
   const activeConn = activeConnection;
+  const consoleInfo = tools?.id === activeConn?.id ? tools?.console : null;
 
   return (
     <div className={styles.container}>
@@ -612,7 +622,8 @@ export default function DatabaseBrowser() {
               </button>
             </div>
           )}
-          {(schema?.tables?.length > 0 || model) && (
+          {/* The console needs no tables: an empty database is where one is often wanted. */}
+          {(schema?.tables?.length > 0 || model || consoleInfo) && (
             <div className={styles.moreWrap} ref={moreRef}>
               <button
                 className={`${styles.actionBtn} ${moreOpen ? styles.actionBtnActive : ''}`}
@@ -681,6 +692,11 @@ export default function DatabaseBrowser() {
                   {activeConn.type === 'redis' && (
                     <button className={styles.moreItem} onClick={() => { setMoreOpen(false); setRedisOpen(true); }}>
                       <KeyRound size={14} /> Redis keys &amp; slow log
+                    </button>
+                  )}
+                  {consoleInfo && (
+                    <button className={styles.moreItem} onClick={async () => { setMoreOpen(false); if (await confirmProduction(activeConn, 'open a command-line console, which can change data')) setConsoleOpen(true); }}>
+                      <SquareTerminal size={14} /> Command-line console ({consoleInfo.program})
                     </button>
                   )}
                   <button className={styles.moreItem} onClick={() => { setMoreOpen(false); setRestoreOpen(true); }}>
@@ -891,6 +907,10 @@ export default function DatabaseBrowser() {
       )}
       {redisOpen && activeConn && (
         <RedisKeyModal connection={activeConn} onClose={() => setRedisOpen(false)} toast={toast} />
+      )}
+      {consoleOpen && consoleInfo && (
+        <ConsoleModal key={activeConn.id} connection={activeConn} info={consoleInfo} onClose={() => setConsoleOpen(false)}
+          onAllowed={(allowed) => setTools((t) => ({ ...t, console: { ...t.console, allowed } }))} />
       )}
       {seedOpen && model && (
         <SchemaSeedPanel

@@ -10,6 +10,7 @@
  * Supports the connection commands the driver needs, plus the per-type read and
  * edit commands the workbench issues: HGETALL/HSET/HDEL, LRANGE/LSET/LREM/
  * R?PUSH, SMEMBERS/SADD/SREM, ZRANGE/ZADD/ZREM, EXPIRE/PERSIST and SLOWLOG GET.
+ * PSUBSCRIBE, PUBLISH and MONITOR push to the sockets that asked, as Redis does.
  *
  * Value shapes in `data`: string → string; list → array; set → array (unique);
  * hash → object; zset → array of [member, score].
@@ -54,7 +55,19 @@ function parseCommand(buf) {
 export function startRespServer(data = new Map(), opts = {}) {
   const version = opts.version || '7.2.4';
 
+  const sockets = new Set();
+  const subscribers = new Map(); // socket → pattern
+  const monitors = new Set();
+  const glob = (pattern) => new RegExp(`^${String(pattern).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+  const publish = (channel, message) => {
+    const to = [...subscribers].filter(([, pattern]) => glob(pattern).test(channel));
+    for (const [socket, pattern] of to) socket.write(array(['pmessage', pattern, channel, message].map(bulk)));
+    return to.length;
+  };
+
   const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on('close', () => { sockets.delete(socket); subscribers.delete(socket); monitors.delete(socket); });
     let buf = Buffer.alloc(0);
 
     socket.on('data', (chunk) => {
@@ -63,7 +76,13 @@ export function startRespServer(data = new Map(), opts = {}) {
         const parsed = parseCommand(buf);
         if (!parsed) break;
         buf = buf.subarray(parsed.consumed);
-        socket.write(respond(parsed.args));
+        const cmd = String(parsed.args[0]).toUpperCase();
+        // Real Redis keeps AUTH out of what a monitor sees; this one does not, so the app's own hiding is tested.
+        for (const m of monitors) m.write(simple(`1700000000.000000 [0 127.0.0.1:1] ${parsed.args.map((a) => JSON.stringify(a)).join(' ')}`));
+        if (cmd === 'MONITOR') { monitors.add(socket); socket.write(simple('OK')); }
+        else if (cmd === 'PSUBSCRIBE') { subscribers.set(socket, parsed.args[1]); socket.write(array([bulk('psubscribe'), bulk(parsed.args[1]), num(1)])); }
+        else if (cmd === 'PUBLISH') socket.write(num(publish(parsed.args[1], parsed.args[2])));
+        else socket.write(respond(parsed.args));
       }
     });
     socket.on('error', () => { /* the client hung up */ });
@@ -294,7 +313,9 @@ export function startRespServer(data = new Map(), opts = {}) {
       resolve({
         port,
         data,
-        stop: () => new Promise((r) => server.close(r)),
+        publish,
+        watchers: () => subscribers.size + monitors.size,
+        stop: () => new Promise((r) => { for (const socket of sockets) socket.destroy(); server.close(r); }),
       });
     });
   });

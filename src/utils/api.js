@@ -51,6 +51,27 @@ async function request(path, options = {}) {
   return data;
 }
 
+// A request that stays open: the server sends one JSON value per line until it ends the
+// response or `signal` is aborted. Lines that arrive together are handed over together.
+async function listen(path, body, { signal, onEvents }) {
+  const token = auth.getToken();
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST', signal, body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const lines = (rest + decoder.decode(value, { stream: true })).split('\n');
+    rest = lines.pop();
+    if (lines.length) onEvents(lines.map((line) => JSON.parse(line)));
+  }
+}
+
 // Bytes travel as base64: written as a list of numbers they are about four times as long.
 const base64 = (bytes) => {
   let text = '';
@@ -397,6 +418,13 @@ export const api = {
 
   // Redis per-type ops: op ∈ keys | read | edit | ttl | slowlog.
   redisOp: (body) => request('/data/redis', { method: 'POST', body: JSON.stringify(body), allowFailure: true }),
+
+  // Tools that stay open on one connection (server/routes/liveTools.js).
+  connectionTools: (id) => request(`/connections/${id}/tools`, { allowFailure: true }),
+  redisWatch: (id, body, opts) => listen(`/connections/${id}/redis-watch`, body, opts),
+  openConsole: (id, opts) => listen(`/connections/${id}/console`, {}, opts),
+  consoleInput: (id, session, text) => request(`/connections/${id}/console/${session}/input`, { method: 'POST', body: JSON.stringify({ text }) }),
+  consoleAllow: (id, allow) => request(`/connections/${id}/console-allow`, { method: 'PUT', body: JSON.stringify({ allow }) }),
 
   // Cloud discovery — read-only listing of managed databases.
   cloudProviders: () => request('/cloud/providers', { allowFailure: true }),

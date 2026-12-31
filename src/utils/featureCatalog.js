@@ -134,6 +134,8 @@ export const FEATURE_GROUPS = [
       { name: 'Copy tables to another connection', path: 'Databases → More → Copy tables to another connection', tab: 'database', note: 'Creates the target tables with types converted, and names each conversion that changes meaning.' },
       { name: 'MongoDB aggregation, validators and nested edits', path: 'Databases → More → MongoDB tools', tab: 'database' },
       { name: 'Redis key editor and slow log', path: 'Databases → More → Redis keys & slow log', tab: 'database' },
+      { name: 'Watch Redis channels and commands', path: 'Databases → More → Redis keys & slow log → Watch channels', tab: 'database' },
+      { name: 'Command-line console (psql, mysql, sqlcmd)', path: 'Databases → More → Command-line console', tab: 'database', note: 'Only on your own computer, with write mode on and the console allowed for the connection.' },
       { name: 'Transfer rows to another database', path: 'Data grid → Transfer', tab: 'table' },
       { name: 'Generate mock data', path: 'Data grid → Generate', tab: 'table' },
       { name: 'Compare & sync data', path: 'Data grid → Compare', tab: 'table' },

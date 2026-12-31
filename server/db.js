@@ -74,6 +74,8 @@ export function getDb() {
   try { db.exec(`ALTER TABLE connections ADD COLUMN init_sql TEXT DEFAULT ''`); } catch { /* exists */ }
   try { db.exec(`ALTER TABLE connections ADD COLUMN keep_alive INTEGER DEFAULT 0`); } catch { /* exists */ }
   try { db.exec(`ALTER TABLE connections ADD COLUMN driver_props TEXT DEFAULT ''`); } catch { /* exists */ }
+  // The command-line console writes past every read-only protection, so each connection allows it for itself.
+  try { db.exec(`ALTER TABLE connections ADD COLUMN console_allowed INTEGER DEFAULT 0`); } catch { /* exists */ }
   // TLS: a mode (libpq's six) plus certificate paths. The old ssl /
   // ssl_reject_unauthorized columns stay, because sslConfig.js maps them onto a
   // mode so saved connections keep the behaviour they had.
