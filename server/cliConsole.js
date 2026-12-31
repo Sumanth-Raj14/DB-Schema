@@ -6,6 +6,8 @@
  * other programs from its own prompt, so it is offered only to the person at
  * this computer, and only when the app and the connection both allow writing.
  */
+import { join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -119,6 +121,25 @@ export function dumpCommand(conn, password, env = process.env) {
       String(conn.database),
     ],
   };
+}
+
+/**
+ * pg_dump and mysqldump on Windows read PGPASSWORD / MYSQL_PWD in the ANSI code page, so a
+ * password with other letters is refused. A file is read byte for byte: such a password goes
+ * into one, in a private folder the caller empties when the program is done.
+ */
+export async function passwordInFile(dump, password, dir) {
+  const secret = String(password ?? '');
+  if (!/[^\x20-\x7e]/.test(secret) || /[\r\n]/.test(secret)) return dump;
+  const file = join(dir, 'auth');
+  const { PGPASSWORD, MYSQL_PWD, ...env } = dump.env;
+  if (dump.program === 'pg_dump') {
+    await writeFile(file, `*:*:*:*:${secret.replace(/[\\:]/g, '\\$&')}\n`, { mode: 0o600 });
+    return { ...dump, env: { ...env, PGPASSFILE: file } };
+  }
+  await writeFile(file, `[client]\npassword="${secret.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"\n`, { mode: 0o600 });
+  // The option file has to be named first.
+  return { ...dump, env, args: [`--defaults-extra-file=${file}`, ...dump.args] };
 }
 
 /**

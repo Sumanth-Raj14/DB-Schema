@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { getDb } from '../db.js';
 import { resolveKind, executeQuery, openTxnSession, txnExec, txnEnd, withConn, resolveAuth } from '../drivers.js';
-import { dumpCommand, olderDumpTool } from '../cliConsole.js';
+import { dumpCommand, olderDumpTool, passwordInFile } from '../cliConsole.js';
 import { resolveConnEnv } from '../connEnv.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { saveDump, listDumps, readDump, deleteDump, MAX_DUMP_BYTES } from '../dumpStore.js';
@@ -92,11 +92,8 @@ router.post('/native', async (req, res) => {
     const out = await withConn(conn, async (c) => {
       const { password } = await resolveAuth(c);
       const secret = typeof password === 'function' ? password() : password;
-      let failed = await runDump(dumpCommand(c, secret), file, res);
-      // Some dump programs read the environment in the Windows code page, not as UTF-8.
-      if (failed && process.platform === 'win32' && /[^\x20-\x7e]/.test(secret) && /password authentication failed|access denied/i.test(failed)) {
-        failed += ` The password has characters outside plain ASCII, which ${program} on Windows may not read as the server stored them.`;
-      }
+      const dump = await passwordInFile(dumpCommand(c, secret), secret, dir);
+      const failed = await runDump(dump, file, res).finally(() => rm(join(dir, 'auth'), { force: true }));
       return failed ? refused('DUMP_FAILED', failed) : { success: true };
     });
     if (!out.success) return res.json(out);

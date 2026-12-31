@@ -67,3 +67,28 @@ test('a missing dump program is named, with the setting that points at it', asyn
     assert.ok(r.error.includes(`${program.toUpperCase()}_PATH`), r.error);
   }
 });
+
+test('a password with letters outside ASCII goes to the dump program in a file', async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { dumpCommand, passwordInFile } = await import('../server/cliConsole.js');
+  const dir = mkdtempSync(join(tmpdir(), 'dump-auth-'));
+  const conn = (type) => ({ type, host: '127.0.0.1', username: 'u', database: 'shop' });
+  try {
+    const plain = dumpCommand(conn('mysql'), 's3cret', {});
+    assert.equal(await passwordInFile(plain, 's3cret', dir), plain, 'a plain password stays in the environment');
+
+    const my = await passwordInFile(dumpCommand(conn('mysql'), 'pä"\\x', {}), 'pä"\\x', dir);
+    assert.equal(my.args[0], `--defaults-extra-file=${join(dir, 'auth')}`);
+    assert.equal(my.env.MYSQL_PWD, undefined);
+    assert.equal(readFileSync(join(dir, 'auth'), 'utf8'), '[client]\npassword="pä\\"\\\\x"\n');
+    assert.ok(!my.args.some((a) => a.includes('pä')), 'never an argument');
+
+    const pg = await passwordInFile(dumpCommand(conn('postgresql'), 'é:\\y', {}), 'é:\\y', dir);
+    assert.deepEqual([pg.env.PGPASSWORD, pg.env.PGPASSFILE], [undefined, join(dir, 'auth')]);
+    assert.equal(readFileSync(join(dir, 'auth'), 'utf8'), '*:*:*:*:é\\:\\\\y\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
