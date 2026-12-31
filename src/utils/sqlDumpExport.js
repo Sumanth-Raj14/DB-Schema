@@ -590,7 +590,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
     const k = `${t.schema}.${t.name}`;
     const keyed = !!t.primaryKey?.length;
     try {
-      // A table with no key has no order to page by, so a snapshot reads it in one piece.
+      // A table with no key has no order to page by, so a snapshot reads one statement through.
       const got = await readAllRows(
         (args) => api.fetchRows(connectionId, args),
         {
@@ -598,7 +598,6 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
           ...(snapshot && { snapshot, whole: !keyed, withCount: false }),
         },
         maxRows,
-        snapshot && !keyed ? maxRows : SERVER_PAGE_CAP,
       );
       if (got.error && !got.rows.length) {
         rowsByTable[k] = [];

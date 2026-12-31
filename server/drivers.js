@@ -852,6 +852,7 @@ export async function txnExec(sessionId, sql, params = []) {
     const safe = entry.kind === 'mysql' || entry.kind === 'mssql' ? readOnlyStatement(sql, { kind: entry.kind }) : sessionSafe(sql);
     if (!safe.ok) return { success: false, code: 'READ_ONLY', error: safe.reason };
   }
+  await endRows(entry);   // a table left half read would keep the connection to itself
   armTxnIdle(sessionId, entry);
   entry.busy = true; // running != idle; the timer must not reap this session mid-statement
   const bind = Array.isArray(params) ? params : [];
@@ -900,6 +901,62 @@ export async function txnExec(sessionId, sql, params = []) {
   }
 }
 
+// ── A table with no key, in pieces ─────────────────────────────────────────
+// One statement read once through inside a snapshot, so each row comes exactly once although
+// there is nothing to page by, and neither side holds the whole table. PostgreSQL has cursors
+// for that; for the others the statement's own row stream is kept on the session.
+
+/** Finish a stream left unread: a MySQL connection answers nothing else until it is. */
+async function endRows(entry) {
+  const rows = entry.rows;
+  entry.rows = null;
+  if (!rows) return;
+  try {
+    if (entry.kind === 'mysql') for await (const _ of rows) { /* the rest is not wanted */ }
+    else rows.return();
+  } catch { /* it failed, and so is over */ }
+}
+
+/** The next `size` rows of `sql`; `page` 0 starts it. A batch shorter than `size` is the end. */
+export async function txnRead(sessionId, sql, size, page) {
+  const entry = ownSession(sessions.get(sessionId));
+  if (!entry?.snapshot) return noSession();
+  if (entry.kind === 'postgres') {
+    if (!page) {
+      if (entry.cursor) await txnExec(sessionId, 'CLOSE plc_read');
+      const opened = await txnExec(sessionId, `DECLARE plc_read NO SCROLL CURSOR FOR ${sql}`);
+      entry.cursor = opened.success;
+      if (!opened.success) return opened;
+    }
+    return txnExec(sessionId, `FETCH ${Number(size)} FROM plc_read`);
+  }
+  if (!page) await endRows(entry);
+  armTxnIdle(sessionId, entry);
+  entry.busy = true;
+  try {
+    if (!page) {
+      entry.rows = entry.kind === 'mysql'
+        ? entry.client.connection.execute(sql).stream()[Symbol.asyncIterator]()
+        : entry.client.prepare(sql).safeIntegers(true).iterate();
+    }
+    // Never "no more rows": that would end a table short without a word.
+    if (!entry.rows) return { success: false, error: 'The reading of this table was interrupted. Run the backup again.' };
+    const rows = [];
+    while (rows.length < size) {
+      const next = await entry.rows.next();
+      if (next.done) break;
+      if (entry.kind === 'sqlite') plainIntegers(next.value);
+      rows.push(next.value);
+    }
+    return { success: true, rows };
+  } catch (err) {
+    return { success: false, error: err.message };
+  } finally {
+    entry.busy = false;
+    if (sessions.get(sessionId) === entry) armTxnIdle(sessionId, entry);
+  }
+}
+
 // COMMIT or ROLLBACK, then always free the connection + tunnel and drop the
 // entry — a failed COMMIT must not strand an open connection.
 export async function txnEnd(sessionId, action = 'commit') {
@@ -909,6 +966,7 @@ export async function txnEnd(sessionId, action = 'commit') {
   sessions.delete(sessionId);   // delete first: a concurrent end can't double-close
   clearTimeout(entry.timer);
   try {
+    await endRows(entry);
     if (entry.kind === 'postgres') await entry.client.query(commit ? 'COMMIT' : 'ROLLBACK');
     else if (entry.kind === 'mysql') await (commit ? entry.client.commit() : entry.client.rollback());
     else if (entry.kind === 'mssql') await entry.client.query(commit && !entry.readOnly ? 'IF @@TRANCOUNT > 0 COMMIT' : 'IF @@TRANCOUNT > 0 ROLLBACK');
@@ -1292,6 +1350,11 @@ function sqliteBind(value) {
 // Run ONE statement against an already-open better-sqlite3 handle. Shared by the
 // one-shot exec path (opens/closes per call) and the manual-commit session path
 // (handle stays open across requests), so both classify reader/writer alike.
+/** A SQLite row's integers as numbers again, or as text past 2^53. */
+function plainIntegers(row) {
+  for (const k in row) if (typeof row[k] === 'bigint') row[k] = Number.isSafeInteger(Number(row[k])) ? Number(row[k]) : String(row[k]);
+}
+
 function sqliteRunStmt(db, sql, params = []) {
   const stmt = db.prepare(sql);
   const bind = params.map(sqliteBind);
@@ -1305,9 +1368,7 @@ function sqliteRunStmt(db, sql, params = []) {
   if (returnsRows) {
     // Past 2^53 an integer comes back as text, as the other drivers have it. As a number it would be rounded.
     const rows = stmt.safeIntegers(true).all(...bind);
-    for (const row of rows) {
-      for (const k in row) if (typeof row[k] === 'bigint') row[k] = Number.isSafeInteger(Number(row[k])) ? Number(row[k]) : String(row[k]);
-    }
+    rows.forEach(plainIntegers);
     return { success: true, rows, fields: stmt.columns().map(c => c.name), rowCount: rows.length };
   }
   const result = stmt.run(...bind);

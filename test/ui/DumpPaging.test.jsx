@@ -26,7 +26,7 @@ describe('SQL backup of a table longer than one page', () => {
 })
 
 describe('SQL backup from one snapshot', () => {
-  it('reads every table through it, a table with no key in one piece, and closes it', async () => {
+  it('reads every table through it, a table with no key read through a page at a time, and closes it', async () => {
     api.openSnapshot.mockResolvedValue({ success: true, sessionId: 'snap-1' })
     api.closeSnapshot.mockResolvedValue({ success: true })
     api.fetchRows.mockReset()
@@ -38,7 +38,7 @@ describe('SQL backup from one snapshot', () => {
     expect(api.openSnapshot).toHaveBeenCalledWith(1, 'a')
     const calls = api.fetchRows.mock.calls.map((c) => c[1])
     expect(calls.every((a) => a.snapshot === 'snap-1')).toBe(true)
-    expect(calls.filter((a) => a.table === 'loose')).toEqual([expect.objectContaining({ whole: true, page: 0 })])
+    expect(calls.filter((a) => a.table === 'loose').map((a) => [a.whole, a.page])).toEqual([[true, 0], [true, 1]])
     expect(calls.filter((a) => a.table === 'keyed').map((a) => [a.whole, a.page])).toEqual([[false, 0], [false, 1]])
     expect(d.rows).toBe(3003)
     expect(d.unordered).toEqual([])

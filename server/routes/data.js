@@ -13,7 +13,7 @@ export { makeBinder } from '../bind.js';
 import { makeBinder, pageClause, LITERAL_LIMIT } from '../bind.js';
 import { questdbPage } from '../drivers/pgTimeseries.js';
 import { getDb } from '../db.js';
-import { executeQuery, executeTransaction, resolveKind, openTxnSession, txnEnd, txnExec, introspectSchema, mongoOp, browseTable, withConn } from '../drivers.js';
+import { executeQuery, executeTransaction, resolveKind, openTxnSession, txnEnd, txnExec, txnRead, introspectSchema, mongoOp, browseTable, withConn } from '../drivers.js';
 import { writesAllowed } from '../writeGate.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 import { MAX_CELL_FILE_MB } from '../../src/utils/cellTypes.js';
@@ -323,12 +323,14 @@ router.post('/rows', async (req, res) => {
     const read = (text, values) => (snapshot
       ? txnExec(String(snapshot), text, values)
       : executeQuery(target, text, { readOnly: true, params: values }));
+    // A table with no key: pages of an unsorted read can repeat or skip rows, so one statement
+    // is read once through, a page at a time.
+    if (snapshot && req.body.whole && !params.length) {
+      const part = await txnRead(String(snapshot), `SELECT * FROM ${from}`, pageSize, page);
+      return part.success ? res.json({ success: true, rows: part.rows, page, pageSize }) : sendFailure(res, target, part);
+    }
     let sql;
-    if (snapshot && req.body.whole) {
-      // A table with no key, in one statement: pages of an unsorted read can repeat or skip rows.
-      // ponytail: the whole table is one response; read it through a cursor if that is ever too big.
-      sql = `SELECT * FROM ${from}${where} LIMIT ${Math.min(1_000_000, Math.max(1, toInt(req.body.pageSize, 1000)))}`;
-    } else if (kind === 'mssql') {
+    if (kind === 'mssql') {
       // OFFSET/FETCH requires an ORDER BY; supply a stable no-op when none given.
       const ord = order || ' ORDER BY (SELECT NULL)';
       sql = `SELECT * FROM ${from}${where}${ord} OFFSET ${bind(offset)} ROWS FETCH NEXT ${bind(pageSize)} ROWS ONLY`;
