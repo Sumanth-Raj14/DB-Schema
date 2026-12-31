@@ -326,6 +326,15 @@ export const api = {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
   }),
 
+  // Step through one PostgreSQL function or procedure, line by line.
+  routineDebugInfo: (body) => request('/debug/routine/info', { method: 'POST', body: JSON.stringify(body), allowFailure: true }),
+  routineDebugStart: (body) => request('/debug/routine/start', { method: 'POST', body: JSON.stringify(body), allowFailure: true }),
+  routineDebugStep: (id, how) => request(`/debug/routine/${id}/step`, { method: 'POST', body: JSON.stringify({ how }), allowFailure: true }),
+  routineDebugBreakpoint: (id, func, line, on) => request(`/debug/routine/${id}/breakpoint`, {
+    method: 'POST', body: JSON.stringify({ func, line, on }), allowFailure: true,
+  }),
+  routineDebugStop: (id) => request(`/debug/routine/${id}/stop`, { method: 'POST', allowFailure: true }),
+
   // Version control: local script history (no setup) and git commits.
   scriptHistory: (scriptId) => request(`/vcs/history/${scriptId}`),
   scriptVersion: (id) => request(`/vcs/version/${id}`),

@@ -3,7 +3,7 @@ import {
   ChevronRight, Server, Database as DbIcon, Box, Folder, FolderOpen,
   Table2, Eye, KeyRound, Link2, Hash, FunctionSquare, Zap, ListOrdered,
   Search, ChevronsDownUp, ChevronsUpDown, Code2, Copy, Network, Tags, Puzzle, TableProperties,
-  ShieldCheck, FileCode2, X, Star, Eraser, CopyPlus, PenLine, Trash2,
+  ShieldCheck, FileCode2, X, Star, Eraser, CopyPlus, PenLine, Trash2, Bug,
 } from 'lucide-react';
 import { buildTree, flattenTree, filterTree, allExpandableIds } from '../utils/schemaTree';
 import {
@@ -167,7 +167,7 @@ function rowTitle(node) {
  * Props: model (RelationalSchema), connectionName, onShowInDiagram(tableNode),
  * onNeedSchema(names) for schemas opened with only their names loaded, toast
  */
-export default function SchemaTree({ model, connectionName, connectionId, onNeedSchema, onShowInDiagram, onViewData, onTableOp, toast }) {
+export default function SchemaTree({ model, connectionName, connectionId, onNeedSchema, onShowInDiagram, onViewData, onTableOp, onDebugRoutine, toast }) {
   const roots = useMemo(() => {
     const built = buildTree(model, connectionName);
     augmentChecks(built);
@@ -469,6 +469,7 @@ export default function SchemaTree({ model, connectionName, connectionId, onNeed
         <ContextMenu
           menu={menu} onShowInDiagram={onShowInDiagram} onViewData={onViewData} onViewDDL={openDdl} toast={toast}
           pinned={isPinned(menu.node)} onTogglePin={connectionId != null ? togglePin : null} onTableOp={onTableOp}
+          onDebugRoutine={onDebugRoutine}
           close={() => setMenu(null)}
         />
       )}
@@ -476,7 +477,7 @@ export default function SchemaTree({ model, connectionName, connectionId, onNeed
   );
 }
 
-function ContextMenu({ menu, onShowInDiagram, onViewData, onViewDDL, toast, pinned, onTogglePin, onTableOp, close }) {
+function ContextMenu({ menu, onShowInDiagram, onViewData, onViewDDL, toast, pinned, onTogglePin, onTableOp, onDebugRoutine, close }) {
   const { node } = menu;
   const copy = (text, label) => {
     navigator.clipboard?.writeText(text).then(
@@ -511,6 +512,9 @@ function ContextMenu({ menu, onShowInDiagram, onViewData, onViewDDL, toast, pinn
     items.push({ icon: Copy, label: 'Copy definition', onClick: () => copy(node.data.definition || '', 'Definition') });
     items.push({ icon: Copy, label: 'Copy name', onClick: () => copy(node.label, 'Name') });
   } else if (node.type === 'routine') {
+    if (onDebugRoutine && /^(function|procedure)$/i.test(node.data.type)) {
+      items.push({ icon: Bug, label: 'Step through…', onClick: () => { onDebugRoutine(node.data); close(); } });
+    }
     items.push({ icon: Code2, label: 'Copy definition', onClick: () => copy(node.data.definition || '', 'Definition') });
     items.push({ icon: Copy, label: 'Copy name', onClick: () => copy(node.label, 'Name') });
   } else {

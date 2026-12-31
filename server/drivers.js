@@ -722,6 +722,29 @@ function armTxnIdle(sessionId, entry) {
 }
 
 /**
+ * One PostgreSQL connection for the routine debugger (plDebug.js), behind the same write
+ * gate as every other way to reach a user database. close() drops it even mid-statement.
+ */
+export async function openDebugClient(rawConn) {
+  if (!writesAllowed()) return readOnlyRefusal('Stepping through a function');
+  let client = null, tunnel = null;
+  try {
+    const handle = await openTxnHandle(rawConn);
+    tunnel = handle.tunnel;
+    const pg = await loadPg();
+    // A client-side query timeout from the connection's settings would cut a paused function off.
+    client = await pgConnectPrefer(pg, { ...await pgConfig(handle.conn), query_timeout: 0, statement_timeout: 0 });
+    client.on('error', () => {}); // a parked connection that dies must not take the server down
+    const failed = await runInitSql(handle.conn, (stmt) => client.query(stmt));
+    if (failed) throw new Error(failed);
+    return { success: true, client, close: () => closeTxnHandle('postgres', client, tunnel) };
+  } catch (err) {
+    await closeTxnHandle('postgres', client, tunnel);
+    return { success: false, error: err.message };
+  }
+}
+
+/**
  * `autocommit` (SQL Server only) keeps the one connection but opens no
  * transaction: a script that goes on past errors still needs its SET statements.
  */

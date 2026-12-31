@@ -7,10 +7,13 @@ import {
   startSession, step, run, setBreakpoint, addWatch, removeWatch,
   endSession, getSession, listSessions, reapIdle,
 } from '../debugSession.js';
+import {
+  describeRoutine, startRoutine, moveRoutine, setRoutineBreakpoint, stopRoutine, reapIdleRoutines,
+} from '../plDebug.js';
 
 // Script debugger: step through a script inside a transaction that is rolled
-// back unless the user explicitly commits. Not a PL/pgSQL line stepper — that
-// needs an engine-side debug protocol; see server/debugSession.js.
+// back unless the user explicitly commits (server/debugSession.js). The /routine
+// routes step inside one PostgreSQL function, line by line (server/plDebug.js).
 const router = Router();
 
 // With writes off the debug session is READ ONLY: stepping through reads works,
@@ -30,8 +33,51 @@ function connectionFor(id) {
 
 // An abandoned session holds a transaction open, which holds locks. Sweep on a
 // timer rather than only on request, because the request may never come.
-const sweeper = setInterval(() => { reapIdle().catch(() => {}); }, 60_000);
+const sweeper = setInterval(() => {
+  reapIdle().catch(() => {});
+  reapIdleRoutines().catch(() => {});
+}, 60_000);
 if (typeof sweeper.unref === 'function') sweeper.unref();
+
+const routineConnection = (body) => {
+  const conn = connectionFor(Number(body?.connectionId));
+  return conn && { ...conn, database: body.database || conn.database };
+};
+const GONE = { success: false, error: 'That connection no longer exists.' };
+
+// A function that is running when the browser goes away would hold its locks for as
+// long as it runs, so a request that is dropped before its answer ends the session.
+function dropped(res) {
+  const controller = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+  return controller.signal;
+}
+
+router.post('/routine/info', async (req, res) => {
+  const conn = routineConnection(req.body);
+  if (!conn) return res.status(404).json(GONE);
+  res.json(await describeRoutine(conn, req.body));
+});
+
+router.post('/routine/start', async (req, res) => {
+  const signal = dropped(res);
+  const conn = routineConnection(req.body);
+  if (!conn) return res.status(404).json(GONE);
+  res.json(await startRoutine(conn, req.body, signal));
+});
+
+router.post('/routine/:id/step', async (req, res) => {
+  res.json(await moveRoutine(req.params.id, req.body?.how, dropped(res)));
+});
+
+router.post('/routine/:id/breakpoint', async (req, res) => {
+  const { func, line, on } = req.body || {};
+  res.json(await setRoutineBreakpoint(req.params.id, func, line, on !== false));
+});
+
+router.post('/routine/:id/stop', async (req, res) => {
+  res.json(await stopRoutine(req.params.id));
+});
 
 router.post('/start', async (req, res) => {
   const { connectionId, sql, breakpoints, database } = req.body || {};

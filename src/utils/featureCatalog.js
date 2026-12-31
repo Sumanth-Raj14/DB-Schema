@@ -88,6 +88,7 @@ export const FEATURE_GROUPS = [
       { name: 'Rename with propagation', path: 'SQL Editor → put the cursor on a name → Rename', tab: 'sql', note: 'Skips occurrences inside comments and string literals, and keeps existing quoting.' },
       { name: 'Extract CTE', path: 'SQL Editor → select a sub-SELECT → Extract CTE', tab: 'sql' },
       { name: 'Script debugger', path: 'SQL Editor → Debug', tab: 'sql', note: 'Step through a script inside a transaction that rolls back unless you commit. Breakpoints and watches.' },
+      { name: 'Function debugger', path: 'Databases → right-click a function → Step through', tab: 'database', note: 'PostgreSQL with pldbgapi: step line by line through a PL/pgSQL function or procedure, with variables and call stack.' },
       { name: 'Local history', path: 'SQL Editor → History', tab: 'sql', note: 'Every save of a saved script keeps the previous text.' },
       { name: 'Commit a script to git', path: 'SQL Editor → Commit', tab: 'sql' },
       { name: 'Git log, show and diff of a script', path: 'SQL Editor → Git log', tab: 'sql', note: 'See the script at any commit, diff it against the editor, or put an old version back.' },

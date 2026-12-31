@@ -29,6 +29,8 @@ import DbRolesModal from './DbRolesModal';
 import RestoreModal from './RestoreModal';
 import EncryptionModal from './EncryptionModal';
 import ObjectEditorModal from './ObjectEditorModal';
+import RoutineDebugger from './RoutineDebugger';
+import { canDebugRoutines } from '../utils/routineDebug';
 import DbHealthModal from './DbHealthModal';
 import {
   shouldBeLazy, mergeDetail, isComplete, requireComplete, prioritySchemas,
@@ -89,6 +91,7 @@ export default function DatabaseBrowser() {
   const [encryptionOpen, setEncryptionOpen] = useState(false); // SQLCipher encrypt / change key / decrypt
   const [restoreOpen, setRestoreOpen] = useState(false); // load a .sql dump back — the other half of Backup
   const [objEditOpen, setObjEditOpen] = useState(false); // views/routines/triggers/sequences
+  const [debugRoutine, setDebugRoutine] = useState(null); // the function being stepped through
   const [healthOpen, setHealthOpen] = useState(false); // blocking chain + perf reports
   const [serverInfoOpen, setServerInfoOpen] = useState(false); // server catalog views
   const [searchOpen, setSearchOpen] = useState(false); // search across all tables
@@ -803,7 +806,7 @@ export default function DatabaseBrowser() {
       {schema && model && (
         <div key={schemaKey} className={styles.splitPane}>
           <div className={styles.treePane}>
-            <SchemaTree model={model} onNeedSchema={loadSchemaDetail} connectionName={activeConn.name} connectionId={activeConn.id} toast={toast} onShowInDiagram={showInDiagram} onViewData={(node) => setDataView(node.data)} onTableOp={(node, op) => setTableOp({ schema: node.data?.schema ?? null, table: node.label, op, nonce: Date.now() })} />
+            <SchemaTree model={model} onNeedSchema={loadSchemaDetail} connectionName={activeConn.name} connectionId={activeConn.id} toast={toast} onShowInDiagram={showInDiagram} onDebugRoutine={canDebugRoutines(activeConn.type) ? setDebugRoutine : undefined} onViewData={(node) => setDataView(node.data)} onTableOp={(node, op) => setTableOp({ schema: node.data?.schema ?? null, table: node.label, op, nonce: Date.now() })} />
           </div>
           <div className={styles.mainPane}>
             <div className={styles.mainContent}>
@@ -850,6 +853,14 @@ export default function DatabaseBrowser() {
         database={activeDb || activeConn?.database}
         toast={toast}
       />
+      {debugRoutine && activeConn && (
+        <RoutineDebugger
+          connection={activeConn}
+          database={activeDb || activeConn.database}
+          routine={debugRoutine}
+          onClose={() => setDebugRoutine(null)}
+        />
+      )}
       <ObjectEditorModal
         open={objEditOpen}
         onClose={() => setObjEditOpen(false)}

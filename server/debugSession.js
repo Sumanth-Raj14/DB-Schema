@@ -1,7 +1,7 @@
 /**
  * debugSession.js — step through a SQL script one statement at a time.
  *
- * What this is NOT: a PL/pgSQL line stepper. Line-level debugging of a stored
+ * What this is NOT: a PL/pgSQL line stepper (that is plDebug.js, PostgreSQL only). Line-level debugging of a stored
  * procedure needs an engine-side debug protocol — `pldbgapi` on Postgres,
  * DBMS_DEBUG_JDWP on Oracle, the (now removed) T-SQL debugger on SQL Server —
  * each of which must be installed on the server and none of which is portable.
