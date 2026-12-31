@@ -66,3 +66,42 @@ test('numbers and columns that InfluxQL cannot read', () => {
   assert.match(to('SELECT speed FROM readings WHERE speed < 1e21', {}).sql, /speed < 1000000000000000000000\.0$/);
   assert.match(to('SELECT count(*) FROM (SELECT 1 FROM readings GROUP BY machine) x', {}).error, /only fixed values/);
 });
+
+// InfluxDB 3 against 1.8 with the same data: what is written or read differently there is said.
+test('SQL to InfluxQL: what InfluxDB 3 gives nothing for carries a warning', () => {
+  const warned = (r) => r.notes.some((n) => /InfluxDB 3 gives no rows/.test(n));
+  for (const sql of ['SELECT count(*) FROM readings', 'SELECT machine, count(*) AS n FROM readings GROUP BY machine', 'SELECT DISTINCT machine FROM readings', 'SELECT machine, max(time) AS seen FROM readings GROUP BY machine']) {
+    const r = to(sql);
+    assert.ok(r.success && warned(r), sql);
+  }
+  for (const sql of ['SELECT speed FROM readings', 'SELECT machine, max(speed) AS s FROM readings GROUP BY machine']) assert.equal(warned(to(sql)), false, sql);
+  assert.ok(to('SELECT time, speed FROM readings ORDER BY speed DESC LIMIT 3').hints.some((h) => /top\(\) in the order of their time/.test(h)));
+});
+
+test('InfluxQL to SQL: what InfluxDB 3 answers otherwise is said', () => {
+  const three = (text) => from(text).hints.filter((h) => /InfluxDB 3/.test(h) && !/This is what InfluxDB 1/.test(h));
+  assert.match(three('SHOW TAG VALUES FROM readings WITH KEY = "machine"')[0], /last 24 hours/);
+  assert.match(three('SELECT * FROM readings LIMIT 5')[0], /LIMIT and OFFSET for each field/);
+  assert.match(three('SELECT speed, parts FROM readings LIMIT 5')[0], /LIMIT and OFFSET for each field/);
+  assert.match(three('SELECT elapsed(speed, 1m) FROM readings')[0], /first row of 0/);
+  assert.match(three('SELECT first(speed) FROM readings')[0], /same time/);
+  assert.deepEqual(three('SELECT speed FROM readings LIMIT 5'), []);
+});
+
+test('PromQL to InfluxQL: series are counted by their value, which every one has', () => {
+  const metric = { columns: [['time', 'timestamp', 'speed', 'required'], ['line', 'string', 'speed'], ['machine', 'string', 'speed'], ['value', 'double precision', 'speed']] };
+  const r = translateAny('count(speed)', { language: 'promql' }, INFLUX, metric);
+  assert.match(flat(r.sql), /^SELECT count\(value\) AS value FROM \(/);
+  assert.match(translateAny('group by (line) (speed)', { language: 'promql' }, INFLUX, metric).error, /a fixed value as a column/);
+});
+
+test('Redis to a time series engine is refused, with the reason', () => {
+  for (const language of ['influxql', 'promql', 'graphite', 'opentsdb']) {
+    for (const command of ['SCAN readings:*', 'HGETALL readings:5']) {
+      const r = translateAny(command, { language: 'redis' }, { language }, { columns });
+      assert.equal(r.success, false, `${command} to ${language}`);
+      assert.match(r.error, /^Not translated from Redis to \w+: Redis looks a value up by its key/);
+    }
+  }
+  assert.equal(translateAny('HGETALL readings:5', { language: 'redis' }, SQL, { columns }).success, true);
+});

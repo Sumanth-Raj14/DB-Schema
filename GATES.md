@@ -618,18 +618,34 @@ rounding a last decimal. Redis, Graphite and OpenTSDB had no such exam. Without
 the column types it is worse: 41 of the 60 queries to MongoDB, and 50 to 52 of
 the 58 from it, were right without a warning, and 2 or 3 of the 58 wrong without
 one. InfluxDB 3 is the exception to the rule, as it reads some InfluxQL in another
-way: 22 of 153 queries from it and 54 of 168 into it gave other rows or an error,
-14 and 5 of them with nothing but the note that comes with every InfluxQL query.
-It takes SQL itself, so there PostgreSQL is the language to choose.
+way. With the PostgreSQL queries: from it, 131 of 154 give the same rows, 11 are
+refused and 12 give other rows with a hint that names the difference (LIMIT is
+counted for each field, `elapsed()` starts with a 0, `SHOW TAG VALUES` covers one
+day, ties of `first()`); 10 of the differences counted before were the check's
+own, which sent those queries to InfluxDB 3 as SQL. Into it, of 168: 98 the same
+rows, 16 refused, 38 other rows with a warning and 16 with a hint only. The
+warning is for what InfluxDB 3 gives nothing for, mostly COUNT(*) by a tag and
+DISTINCT; 29 results that are right on InfluxDB 1.8 carry it too, as the
+translator does not know which server a query is for. No form was found that is
+right on both where a tag is missing from a row. It takes SQL itself, so there
+PostgreSQL is the language to choose.
 
 Between two engines without SQL, and with fewer columns known (L23), the first
 runs found nine mistakes of the translator without a warning, all put right
 since. Queries nobody had seen were not tried there, so expect the two steps,
-into SQL and out of it, to add up their errors. And not every pair is of use. No
-translation with the right rows was seen from Prometheus, Graphite or OpenTSDB to
-InfluxDB, Cassandra or Redis, from Graphite or OpenTSDB to Elasticsearch or
-Neo4j, from Redis to InfluxDB or any of the three metric databases, or from
-Graphite to OpenTSDB: nearly all of it is refused, or comes with a warning.
+into SQL and out of it, to add up their errors. And not every pair is of use. Redis into
+InfluxDB or one of the three metric databases is refused: keys on one side,
+points by time on the other. No translation with the right rows was seen from
+Prometheus, Graphite or OpenTSDB to Cassandra or Redis, from Graphite or OpenTSDB
+to Elasticsearch, Neo4j or InfluxDB, or from Graphite to OpenTSDB: nearly all of
+it is refused, or comes with a warning. These counts come by way of SQL over
+tables with several columns, which the second step cannot find again from the
+names of metrics, so they may say more of the check than of the translator. That
+was so for Prometheus to InfluxDB: PromQL's own queries, run in Prometheus and
+translated in InfluxDB 1.8 holding the same series as remote write stores them
+(a measurement for each metric), give the same rows for 75 of 144, 67 are refused
+and 2 give other rows with a warning (`TO=influxdb WAY=from COLUMNS=app` with
+`verify-translate-other.mjs prometheus`).
 
 - [x] L12: PostgreSQL, MySQL, SQL Server, SQLite and DuckDB queries give the same rows in MongoDB, are refused by name, or carry a warning
   CHECK: npx cross-env WAY=to MIN=780 QUIET=1 node scripts/verify-translate-other.mjs mongodb

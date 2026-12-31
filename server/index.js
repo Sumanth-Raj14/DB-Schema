@@ -241,7 +241,7 @@ httpServer.listen(PORT, HOST, () => {
       .then((c) => {
         collabOn = c.enabled;
         console.log(c.enabled
-          ? `Collaboration on ws://${HOST}:${PORT}${c.path}`
+          ? `Collaboration on ${TLS ? 'wss' : 'ws'}://${HOST}:${PORT}${c.path}`
           : `Collaboration unavailable: ${c.reason}`);
       })
       .catch((e) => console.error('Collaboration failed to start:', e.message));

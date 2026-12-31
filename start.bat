@@ -79,7 +79,10 @@ goto after
 
 :run_lan
 call :ensure_deps
-call npm run lan
+set "secure="
+echo HTTPS uses a certificate the app makes itself; browsers warn about it once.
+set /p secure="Use HTTPS? [y/N] "
+if /i "%secure%"=="y" (call npm run lan -- --https) else (call npm run lan)
 goto after
 
 :run_web

@@ -80,7 +80,22 @@ themselves up; you add people from the Users panel. Databases stay read-only.
 Another port: `UI_PORT=5177 npm run lan`.
 On a shared server only administrators can add or change connections, drivers, jobs and database roles,
 restore a dump, delete a stored dump, or read the audit log. Changing somebody's password or role signs them out.
-Set `TLS_CERT` and `TLS_KEY` (paths to PEM files) to serve it over HTTPS.
+The connection is plain http unless you ask for HTTPS:
+
+```bash
+npm run lan -- --https     # or answer y at start.bat → option 9
+```
+
+The app then makes its own certificate and keeps it, with its private key, in `data/tls/` (ignored by
+git). No browser knows that certificate, so **every computer that opens the app, this one included,
+first shows a warning** such as "Your connection is not private". Compare the SHA-256 fingerprint the
+browser shows for the certificate with the one printed where the app was started, then choose
+*Advanced* and continue. The address must start with `https://`. To the browser it is a different
+address from the `http://` one, so you sign in again and what the browser itself remembered there does
+not carry over. A new certificate is made when this PC's network address changes or the old one is
+about to run out (after about two years), and the warning then comes back.
+If you have a certificate the computers already trust, set `TLS_CERT` and `TLS_KEY` (paths to PEM
+files) instead; no warning then.
 If the other PC cannot connect, allow Node.js through Windows Defender Firewall for the network type this PC is on (Private or Public).
 
 Do not put the dev server (`npm run dev`) on the network instead: it has no sign-in

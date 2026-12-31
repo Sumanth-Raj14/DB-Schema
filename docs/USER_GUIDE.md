@@ -609,7 +609,11 @@ Single sign-on (OpenID Connect): set OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SE
 
 Run npm run lan, or choose option 9 in start.bat. It serves the app on this PC's network address, port 5175, with sign-in required. Create the owner account first, in a browser on this PC. Databases stay read-only.
 
-The connection is plain http unless TLS_CERT and TLS_KEY point at certificate files.
+The connection is plain http unless you ask for HTTPS: run npm run lan -- --https, or answer y when start.bat option 9 asks. The app then makes its own certificate and keeps it, with its private key, in the data/tls folder.
+
+No browser knows that certificate, so every computer that opens the app, this one included, first shows a warning such as "Your connection is not private". Compare the SHA-256 fingerprint the browser shows for the certificate with the one printed where the app was started, then choose Advanced and continue. Type https:// at the start of the address. The browser treats it as a different address from the http one, so you sign in again and what the browser itself remembered does not carry over. When this PC's network address changes, or after about two years, a new certificate is made and the warning comes back.
+
+With a certificate the computers already trust, set TLS_CERT and TLS_KEY to its files instead; then there is no warning.
 
 ## 14. The PLC / InfluxDB Model
 

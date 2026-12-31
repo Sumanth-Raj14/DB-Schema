@@ -221,6 +221,13 @@ export function fromInflux(source, given = {}, say = () => {}) {
   const isFlux = /^\s*(?:\/\/[^\n]*\n\s*)*(?:import\b|from\s*\(|\w+\s*=)/.test(source);
   if (!isFlux) say.hint?.('This is what InfluxDB 1 and 2 answer. InfluxDB 3 reads some InfluxQL in another way; it takes SQL too.');
   const s = parse(isFlux ? flux(source, given.columns ?? [], say) : source);
+  // What InfluxDB 3 answers otherwise than 1.8 does on the same data. The text does not say which server it is for.
+  if (!isFlux) {
+    if (s.keys) say.hint?.('InfluxDB 3 lists only the tag values of the last 24 hours; this query reads all of them.');
+    if ((s.limit || s.offset) && (s.fields.length > 1 || s.fields.some((f) => f.e.is === 'star'))) say.hint?.('InfluxDB 3 counts LIMIT and OFFSET for each field on its own: where a field has gaps it can give more rows than this.');
+    if (/\belapsed\s*\(/i.test(source)) say.hint?.('InfluxDB 3 adds a first row of 0 to elapsed().');
+    if (/\b(first|last)\s*\(/i.test(source)) say.hint?.('Where two points have the same time, InfluxDB 3 may take another one for first() and last().');
+  }
   return s.keys ? keys(s) : render(compile(s).q);
 
   /** SHOW TAG VALUES */

@@ -70,7 +70,7 @@ export function checkWebConfig(env, deps = {}) {
     if (users === 0) {
       // Safe to start: the owner account can only be claimed from this PC
       // (routes/auth.js accepts the first sign-up over loopback only).
-      warnings.push(`No accounts exist yet. Create the owner account on THIS PC at http://localhost:${env.PORT || 3042} — `
+      warnings.push(`No accounts exist yet. Create the owner account on THIS PC at ${env.TLS_CERT && env.TLS_KEY ? 'https' : 'http'}://localhost:${env.PORT || 3042} — `
         + 'other machines cannot sign up until it exists.');
     } else if (admins === 0) {
       warnings.push('No admin account exists, so user management will be unreachable.');
@@ -86,7 +86,7 @@ export function checkWebConfig(env, deps = {}) {
 
     if (!(env.TLS_CERT && env.TLS_KEY)) {
       warnings.push('Traffic is not encrypted (plain HTTP), so passwords and query results can be read on the network. '
-        + 'Use it on a network you trust, or set TLS_CERT and TLS_KEY to certificate files to serve HTTPS.');
+        + 'Use it on a network you trust, start it with "npm run lan -- --https", or set TLS_CERT and TLS_KEY to certificate files.');
     }
 
     if (env.ALLOW_DB_WRITES === '1') {

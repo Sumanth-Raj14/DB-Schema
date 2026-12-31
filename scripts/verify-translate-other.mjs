@@ -162,10 +162,11 @@ try {
     const it = await import(`./translateOther/${name}.mjs`), [to] = await it.start({ dir, stops, sleep, freePort, TABLES, ROWS, objects });
     // Where the engine has its own names for the columns, `fields` tells which they are, in the order of the SQL in the middle.
     const names = async (text) => Object.keys((await run(pg, translateAny(text, dialectOf(engine), dialectOf('postgresql'), { columns: given.from }).sql))[0] ?? {});
-    return { ...to, read: async (list, t, text) => (t.fields ? ((n) => list.map((r) => Object.fromEntries(t.fields.map((f, i) => [n[i] ?? f, r[f]]))))(await names(text)) : (it.rows ?? ((l) => l))(list, t.sql).map(it.flat ?? ((r) => r))) };
+    // InfluxDB sends a column time with every answer: not one more column where none was asked for.
+    return { ...to, timed: name === 'influxdb', read: async (list, t, text) => (t.fields ? ((n) => list.map((r) => Object.fromEntries(t.fields.map((f, i) => [n[i] ?? f, r[f]]))))(await names(text)) : (it.rows ?? ((l) => l))(list, t.sql).map(it.flat ?? ((r) => r))) };
   }));
   if (way !== 'to' && (!own || own.queries)) for (const to of into.length ? into : bases) {
-    results.push(...await compare(`${engine} to ${to.type}`, (own?.queries ?? [...other.queries, ...unseen.queries]).map((c) => ({ set: to.type, ...(typeof c === 'string' ? { sql: c } : c) })), async (c) => {
+    results.push(...await compare(`${engine} to ${to.type}`, (own?.queries ?? [...other.queries, ...unseen.queries.map(other.mark ?? ((q) => q))]).map((c) => ({ set: to.type, ...(typeof c === 'string' ? { sql: c } : c) })), async (c) => {
       const wants = [];
       if (!c.refuse) for (const conn of targets) if (!c.only || c.only === conn.database) { try { wants.push([conn.database, answer(await run(conn, c.sql), c.sql).map(flat)]); } catch (e) { console.log(`Does not run in ${engine}: ${c.sql}\n      ${e.message}`); failures++; return undefined; } }
       const t = translateAny(c.sql, dialectOf(engine), dialectOf(to.type), { columns: given.from });
@@ -175,7 +176,7 @@ try {
         const keep = other.sorted?.(c.sql) ?? sorted(c.sql);
         for (const [name, want] of wants) {
           // In MongoDB, a field without a value is not there at all.
-          const names = [...new Set([...want, ...got].flatMap(Object.keys))].sort(), rows = (l) => order(l.map((r) => names.map((n) => simple(r[n]))), keep);
+          const names = [...new Set([...want, ...got].flatMap(Object.keys))].filter((n) => !(to.timed && n === 'time' && !want.some((r) => 'time' in r))).sort(), rows = (l) => order(l.map((r) => names.map((n) => simple(r[n]))), keep);
           const bad = differ(name, rows(got), rows(want)); if (bad) return { t, bad: `${names} ${bad}` };
         }
         return { t, bad: '' };

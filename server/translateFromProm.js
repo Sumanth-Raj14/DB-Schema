@@ -132,7 +132,7 @@ export function fromProm(text, given = {}, say = () => {}, engine = '') {
   }
 
   const grouped = (s, value, type) => ({ ...s, labels: s.labels, group: true, value, type });
-  const OVER = { avg: 'AVG(value)', sum: 'SUM(value)', min: 'MIN(value)', max: 'MAX(value)', count: 'COUNT(*)', stddev: 'STDDEV_POP(value)', stdvar: 'VAR_POP(value)', present: '1' };
+  const OVER = { avg: 'AVG(value)', sum: 'SUM(value)', min: 'MIN(value)', max: 'MAX(value)', count: 'COUNT(value)', stddev: 'STDDEV_POP(value)', stdvar: 'VAR_POP(value)', present: '1' };
   /** Functions of one sample and the one before it. */
   function steps(name, s, ms) {
     const by = s.labels.length ? `PARTITION BY ${list(s.labels)} ` : '', lag = (c, as) => `LAG(${c}) OVER (${by}ORDER BY time) AS ${as}`, last = /^i(rate|delta)$/.test(name);
@@ -180,7 +180,7 @@ export function fromProm(text, given = {}, say = () => {}, engine = '') {
     // A total of totals is one total.
     const flat = { sum: /^(sum|count)$/, min: /^min$/, max: /^max$/, group: /./ }[e.name]?.test(inner.over ?? '') && !inner.having?.length;
     const v = flat ? inner : loose(inner), x = v.value;
-    const value = flat ? (e.name === 'group' ? '1' : inner.value) : e.name === 'count' ? 'COUNT(*)' : e.name === 'group' ? '1' : e.name === 'quantile' ? `PERCENTILE_CONT(${k}) WITHIN GROUP (ORDER BY ${x})` : `${AGG[e.name]}(${x})`;
+    const value = flat ? (e.name === 'group' ? '1' : inner.value) : e.name === 'count' ? (x === 'value' ? 'COUNT(value)' : 'COUNT(*)') : e.name === 'group' ? '1' : e.name === 'quantile' ? `PERCENTILE_CONT(${k}) WITHIN GROUP (ORDER BY ${x})` : `${AGG[e.name]}(${x})`;
     return { ...v, labels, group: true, value, over: undefined, type: e.name === 'count' || e.name === 'group' || inner.type === 'int' && !/avg|std|quantile/.test(e.name) ? 'int' : undefined };
   }
 

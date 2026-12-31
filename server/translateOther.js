@@ -29,6 +29,9 @@ export const READ = { mongodb: fromMongo, cypher: fromCypher, elasticsearch: fro
 
 const LABEL = { mongodb: 'MongoDB', cypher: 'Cypher', elasticsearch: 'Elasticsearch', influxql: 'InfluxQL', cql: 'CQL', promql: 'PromQL', graphite: 'Graphite', opentsdb: 'OpenTSDB', redis: 'Redis' };
 
+// Redis holds keys and their values, these hold points by time: no Redis command has a counterpart in them.
+const BY_TIME = new Set(['influxql', 'promql', 'graphite', 'opentsdb']);
+
 /**
  * @param {string} text
  * @param {{dialect?: string, language?: string}} from what dialectOf() says of the engine
@@ -51,6 +54,7 @@ export function translateAny(text, from, to, given = {}) {
   };
   const [source, target] = [from, to].map((x) => LABEL[x.language] ?? 'SQL');
   try {
+    if (from.language === 'redis' && BY_TIME.has(to.language)) throw new No(`Redis looks a value up by its key, and ${target} has only points by time, so no query does the same`);
     const sql = from.dialect ? (from.dialect === 'postgresql' ? text : keep(translate(text, from.dialect, 'postgresql', given))) : READ[from.language](text, given, say, from.type);
     if (to.dialect) return answer({ success: true, sql: to.dialect === 'postgresql' ? sql : keep(translate(sql, 'postgresql', to.dialect, given), source) });
     const { text: out, fields } = WRITE[to.language](plain(sql, given, say), say, to.type);

@@ -5,8 +5,9 @@ import { cases, flux, queries as given } from './influxdbQueries.mjs';
 
 // Flux only runs on InfluxDB 2.
 const two = process.env.PLC_TS_INFLUX2, only = two && new URL(two).pathname.slice(1);
-// InfluxDB 3 takes SQL too, and has to be told which one a text is that could be both.
-const influxql = process.env.PLC_TS_INFLUX3 ? given.map((c) => { const q = typeof c === 'string' ? { sql: c } : c; return { ...q, sql: influxLanguage(q.sql, 3) === 'sql' ? `/* InfluxQL */ ${q.sql}` : q.sql }; }) : given;
+// InfluxDB 3 takes SQL too, and has to be told which one a text is that could be both. The exam's queries as well.
+export const mark = (c) => { if (!process.env.PLC_TS_INFLUX3) return c; const q = typeof c === 'string' ? { sql: c } : c; return { ...q, sql: influxLanguage(q.sql, 3) === 'sql' ? `/* InfluxQL */ ${q.sql}` : q.sql }; };
+const influxql = given.map(mark);
 export const queries = [...influxql, ...(two ? flux.map((c) => (typeof c === 'string' ? { sql: c, only } : c)) : [])];
 export { cases };
 
@@ -48,23 +49,24 @@ export const always = /^This is what InfluxDB 1 and 2 answer|^InfluxDB gives a c
 export const sorted = (text) => /ORDER\s+BY/i.test(text) && !/GROUP\s+BY\s+(?!time)|GROUP\s+BY[^)]*\)\s*,/i.test(text);
 
 const tag = (v) => v.replace(/[ ,=]/g, '\\$&');
-const line = (table, row) => {
-  const cells = Object.entries(TABLES[table]).map(([c, type], i) => [c, type, row[i]]).filter(([, , v]) => v !== null), isTag = ([c, type]) => /char/.test(type) && !FIELDS[table]?.includes(c);
+const line = (tables, table, row) => {
+  const cells = Object.entries(tables[table]).map(([c, type], i) => [c, type, row[i]]).filter(([, , v]) => v !== null), isTag = ([c, type]) => /char/.test(type) && !FIELDS[table]?.includes(c);
   const fields = cells.slice(1).filter((c) => !isTag(c)).map(([c, type, v]) => `${c}=${type === 'int' ? `${v}i` : typeof v === 'string' ? JSON.stringify(v) : v}`);
   return `${[table, ...cells.filter(isTag).map(([c, , v]) => `${c}=${tag(v)}`)].join(',')} ${fields.join(',')} ${Date.parse(`${row[0].replace(' ', 'T')}Z`)}000000`;
 };
 
-export async function start({ stops, sleep }) {
+/** Another check's tables too, for its queries with TO=influxdb: a measurement for each, as remote write of Prometheus makes them. */
+export async function start({ stops, sleep, TABLES: tables = TABLES, ROWS: rows = ROWS }) {
   const urls = ['INFLUX1', 'INFLUX2', 'INFLUX3'].map((n) => process.env[`PLC_TS_${n}`]).filter(Boolean).map((u) => new URL(u));
   if (!urls.length) throw new Error('Set PLC_TS_INFLUX1, PLC_TS_INFLUX2 or PLC_TS_INFLUX3 to the address of a throwaway InfluxDB.');
   return Promise.all(urls.map(async (url) => {
     const conn = { type: 'influxdb', host: url.hostname, port: Number(url.port), database: url.pathname.slice(1), username: decodeURIComponent(url.username), password: decodeURIComponent(url.password) };
     const run = async (text) => { const r = await executeQuery(conn, text, { readOnly: false }); if (!r.success) throw new Error(r.error); return r.rows; };
-    for (const t in ROWS) {
+    for (const t in rows) {
       if ((await run('SHOW MEASUREMENTS')).some((m) => m.name === t)) throw new Error(`${url.host} already has a measurement "${t}", which this check would drop.`);
       stops.push(() => run(`DROP MEASUREMENT ${t}`));
-      await run(`INSERT ${ROWS[t].map((r) => line(t, r)).join('\n')}`);
-      for (let i = 0; i < 40 && (await run(`SELECT * FROM ${t}`)).length !== ROWS[t].length; i++) await sleep(250);
+      await run(`INSERT ${rows[t].map((r) => line(tables, t, r)).join('\n')}`);
+      for (let i = 0; i < 40 && (await run(`SELECT * FROM ${t}`)).length !== rows[t].length; i++) await sleep(250);
     }
     return conn;
   }));

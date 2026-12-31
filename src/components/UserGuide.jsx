@@ -1312,7 +1312,13 @@ export default function UserGuide() {
               Run <code>npm run lan</code>, or choose option 9 in <code>start.bat</code>. It serves the app on this PC&apos;s network address, port 5175, with sign-in required. Create the owner account first, in a browser on this PC. Databases stay read-only.
             </p>
             <p className={styles.guideText}>
-              The connection is plain http unless <code>TLS_CERT</code> and <code>TLS_KEY</code> point at certificate files.
+              The connection is plain http unless you ask for HTTPS: run <code>npm run lan -- --https</code>, or answer y when <code>start.bat</code> option 9 asks. The app then makes its own certificate and keeps it, with its private key, in the <code>data/tls</code> folder.
+            </p>
+            <p className={styles.guideText}>
+              No browser knows that certificate, so every computer that opens the app, this one included, first shows a warning such as &quot;Your connection is not private&quot;. Compare the SHA-256 fingerprint the browser shows for the certificate with the one printed where the app was started, then choose Advanced and continue. Type <code>https://</code> at the start of the address. The browser treats it as a different address from the http one, so you sign in again and what the browser itself remembered does not carry over. When this PC&apos;s network address changes, or after about two years, a new certificate is made and the warning comes back.
+            </p>
+            <p className={styles.guideText}>
+              With a certificate the computers already trust, set <code>TLS_CERT</code> and <code>TLS_KEY</code> to its files instead; then there is no warning.
             </p>
           </div>
         </div>

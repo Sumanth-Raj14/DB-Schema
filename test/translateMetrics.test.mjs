@@ -47,7 +47,7 @@ test('a label that is not there', () => {
 
 test('PromQL: precedence, grouping and what counts as one query', () => {
   assert.equal(from('promql', '1 + 2 * 3 ^ 2').sql, 'SELECT 19 AS value');
-  assert.match(from('promql', 'sum by (line) (sum_over_time(speed[1h])) / sum by (line) (count_over_time(speed[1h]))').sql, /^SELECT line, SUM\(value\) \/ NULLIF\(COUNT\(\*\), 0\) AS value FROM speed WHERE time > now\(\) - INTERVAL '1 hour' GROUP BY line$/);
+  assert.match(from('promql', 'sum by (line) (sum_over_time(speed[1h])) / sum by (line) (count_over_time(speed[1h]))').sql, /^SELECT line, SUM\(value\) \/ NULLIF\(COUNT\(value\), 0\) AS value FROM speed WHERE time > now\(\) - INTERVAL '1 hour' GROUP BY line$/);
   assert.match(from('promql', '(speed - 32) * 5 / 9').sql, /\(value - 32\) \* 5 \/ 9 AS value/);
   assert.match(from('promql', 'rate(speed[5m])').sql, /CASE WHEN value < before THEN value ELSE value - before END/, 'a counter that starts again');
   assert.match(from('promql', 'speed * on (line) group_left () target').sql, /JOIN .* ON a\.line IS NOT DISTINCT FROM b\.line/);
