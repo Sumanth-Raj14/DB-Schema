@@ -46,7 +46,8 @@ const user = (name, role) => {
 };
 const saveScript = (sql) => Number(getDb().prepare('INSERT INTO saved_scripts (name, sql) VALUES (?,?)').run(`s${Math.random()}`, sql).lastInsertRowid);
 
-async function until(check, what, ms = 8000) {
+// Generous: with the machine busy a reply has taken 11 seconds, and nothing here measures speed.
+async function until(check, what, ms = 30_000) {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(20)) if (check()) return;
   assert.fail(`timed out waiting for ${what}`);
 }
@@ -212,12 +213,12 @@ test('a large paste and emoji arrive whole; too much text and a missing script a
   await until(() => a.joined && b.joined, 'both to join');
   const paste = 'SELECT 1; -- 🚀\n'.repeat(2500); // 40,000 characters in one go
   a.type(paste);
-  await until(() => b.text === `-- 😀 start\n${paste}`, 'the paste', 20000);
+  await until(() => b.text === `-- 😀 start\n${paste}`, 'the paste');
   b.type('!', b.text.indexOf('start'));
   b.type('', 3, 2); // the whole emoji
   await until(() => a.text.startsWith('--  !start\n') && a.text === b.text, 'the edits');
   b.type('y'.repeat(20000));
-  await until(() => b.ended, 'the refusal', 20000);
+  await until(() => b.ended, 'the refusal');
   assert.equal(b.ended, 'tooBig');
   assert.ok(b.text.endsWith('y'.repeat(20000))); // still here
   done(a);
