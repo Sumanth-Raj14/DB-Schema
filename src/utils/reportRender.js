@@ -268,7 +268,19 @@ function bandCost(part) {
   return n;
 }
 
-function bandPages(parts, rows, box, columns, base, timed, profile) {
+/** A sub-report's rows by the text of the field that links them. A NULL key matches nothing, as in SQL. */
+function byKey(rows, field) {
+  const out = new Map();
+  for (const r of arr(rows)) {
+    if (!isObj(r) || !Object.hasOwn(r, field) || r[field] == null) continue;
+    const key = cellText(r[field]);
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push(r);
+  }
+  return out;
+}
+
+function bandPages(parts, rows, box, columns, base, timed, profile, subRows) {
   const header = parts.find((p) => p.kind === 'header');
   const footer = parts.find((p) => p.kind === 'footer');
   const last = parts.find((p) => p.kind === 'lastPageFooter');
@@ -299,7 +311,7 @@ function bandPages(parts, rows, box, columns, base, timed, profile) {
   };
 
   let lastRow = -1;
-  const place = (part, rowIndex) => {
+  const place = (part, rowIndex, child) => {
     const h = bandHeight(part);
     if (!h || profile.truncated || partHidden(part, base.scripted, rowIndex)) return;
     const cost = bandCost(part);
@@ -318,7 +330,7 @@ function bandPages(parts, rows, box, columns, base, timed, profile) {
       if (!spend(cost)) return;
       const take = Math.min(room, h - offset);
       if (!pieces) firstPage = pages.length;
-      page.bands.push({ part, rowIndex, top: page.used, offset, height: take });
+      page.bands.push({ part, rowIndex, child, top: page.used, offset, height: take });
       if (page.firstRow == null && rowIndex != null) page.firstRow = rowIndex;
       if (rowIndex != null && rowIndex > lastRow) lastRow = rowIndex;
       page.used += take;
@@ -376,16 +388,43 @@ function bandPages(parts, rows, box, columns, base, timed, profile) {
     return true;
   };
 
+  const heads = parts.filter((p) => p.kind === 'subHeader');
+  const foots = parts.filter((p) => p.kind === 'subFooter');
+  const subs = parts.filter((p) => p.kind === 'sub').map((part, n) => (
+    { part, head: heads[n], foot: foots[n], groups: byKey(subRows?.[part.id], part.childField), matched: false }));
+  /** Each sub-report's rows for report row `i`, with its header and footer. A row with none prints neither. */
+  const under = (i) => {
+    const row = rows[i];
+    for (const s of subs) {
+      const link = s.part.masterField;
+      if (!isObj(row) || !Object.hasOwn(row, link) || row[link] == null) continue;
+      const kids = s.groups.get(cellText(row[link]));
+      if (!kids) continue;
+      s.matched = true;
+      const group = { rows: kids, totals: new Map() };
+      if (s.head) place(s.head, i, { ...group, n: 0 });
+      for (let n = 0; n < kids.length && !profile.truncated; n++) place(s.part, i, { ...group, n });
+      if (s.foot) place(s.foot, i, { ...group, n: 0 });
+    }
+  };
+
+  // Sub-reports print under the last detail band. Columns have no room for them, so they print full width.
+  const detail = parts.findLast((p) => p.kind === 'detail');
   for (const part of parts) {
-    if (part.kind === 'detail' && isObj(columns) && placeColumns(part)) continue;
-    if (part.kind === 'detail') rows.forEach((_, i) => place(part, i));
+    if (part.kind === 'detail' && isObj(columns) && !subs.length && placeColumns(part)) continue;
+    if (part.kind === 'detail') rows.forEach((_, i) => {
+      place(part, i);
+      if (part === detail && !partHidden(part, base.scripted, i)) under(i);
+    });
     else if (part.kind === 'section') place(part, null);
   }
+  if (!detail) rows.forEach((_, i) => under(i));
+  profile.emptySubs = rows.length ? subs.filter((s) => !s.matched).map((s) => s.part.name) : [];
 
   // A truncated report totals only the rows it printed: a grand total in the
   // last-page footer over rows nobody can see does not add up on paper. With no
   // detail band no row is ever printed, and its totals are the whole point.
-  const printsRows = parts.some((p) => p.kind === 'detail' && bandHeight(p));
+  const printsRows = parts.some((p) => (p.kind === 'detail' || p.kind === 'sub') && bandHeight(p));
   const shown = profile.truncated && printsRows ? rows.slice(0, lastRow + 1) : rows;
   const at = (top, b) => ({ left: box.margin + (b.left || 0), top, width: b.width ?? width, height: b.height, offset: b.offset });
   return pages.map((page, i) => {
@@ -399,6 +438,8 @@ function bandPages(parts, rows, box, columns, base, timed, profile) {
       const ri = b.rowIndex ?? b.ctxRow ?? 0;
       const ctx = { ...pageCtx, row: rows[ri] ?? {}, rowIndex: b.rowIndex, ri };
       if (b.ctxRow != null && partHidden(b.part, base.scripted, ri)) continue;
+      // A sub-report band reads its own row, and totals only the rows under its parent.
+      if (b.child) Object.assign(ctx, { row: b.child.rows[b.child.n], rows: b.child.rows, totals: b.child.totals });
       html += timed(b.part, () => bandHtml(b.part, at(box.margin + hh + b.top, b), ctx));
     }
     const foot = i === pages.length - 1 && last ? last : footer;
@@ -490,14 +531,14 @@ const CSS = `
  *   is synchronous and scripts run in a worker, so they are run first and passed in.
  * @returns {{ html: string, profile: object }}  see the "api" contract for the profile shape
  */
-export function renderReport(def, rows = [], params = {}, scripted = null) {
+export function renderReport(def, rows = [], params = {}, scripted = null, subRows = {}) {
   const t0 = performance.now();
   const d = isObj(def) ? def : {};
   const data = arr(rows);
   const parts = arr(d.parts).filter(isObj);
   const page = isObj(d.page) ? d.page : {};
   const box = pageBox(page);
-  const profile = { totalMs: 0, pages: 0, parts: [], splits: [], truncated: false, skippedTotals: 0, scriptErrors: arr(scripted?.errors) };
+  const profile = { totalMs: 0, pages: 0, parts: [], splits: [], truncated: false, skippedTotals: 0, emptySubs: [], scriptErrors: arr(scripted?.errors) };
 
   const paramValues = new Map();
   for (const p of arr(d.parameters)) if (isObj(p) && typeof p.name === 'string') paramValues.set(p.name, p.default);
@@ -516,7 +557,7 @@ export function renderReport(def, rows = [], params = {}, scripted = null) {
 
   const pages = isObj(d.labels)
     ? labelPages(parts, data, box, d.labels, base, timed, profile)
-    : bandPages(parts, data, box, d.columns, base, timed, profile);
+    : bandPages(parts, data, box, d.columns, base, timed, profile, subRows);
 
   const wm = watermarkHtml(d.watermark);
   const body = pages.map((pg, i) =>

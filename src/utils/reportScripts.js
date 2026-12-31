@@ -20,6 +20,7 @@ import { runScript, columnsOf } from './scriptRuntime.js';
 import { splitStatements } from './sqlInspect.js';
 import { readOnlyStatement } from './readOnlySql.js';
 import { cellText } from './reportBuild.js';
+import { SUB_KINDS } from './reportModel.js';
 
 /**
  * Prepended to report JavaScript so the script sees `rows` AND `params`.
@@ -275,7 +276,8 @@ export async function runReportSource(kind, code, { rows = [], params = {}, exec
 export function scriptedObjects(def) {
   const out = [];
   for (const p of Array.isArray(def?.parts) ? def.parts : []) {
-    if (!isRow(p)) continue;
+    // A sub-report band reads its own rows, which these scripts are not run over.
+    if (!isRow(p) || SUB_KINDS.includes(p.kind)) continue;
     for (const o of [p, ...(Array.isArray(p.controls) ? p.controls : [])]) {
       if (isRow(o) && typeof o.script === 'string' && o.script.trim()) out.push({ id: o.id, name: o.name || o.field || o.text || o.type || o.kind, code: o.script });
     }

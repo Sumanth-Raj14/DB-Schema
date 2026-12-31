@@ -475,6 +475,8 @@ Press Report in the data grid or on a query result. Choose the columns, give it 
 
 What you see in the preview is the finished document, so nothing changes between the screen and the printer. Use Print / Save as PDF for a PDF, or Download HTML for a single self-contained file that opens anywhere, offline, forever.
 
+Sub-reports. Press Design layout, add a Sub-report band and name its two link fields, for example the report's id and the sub-report's customer_id. Under Data source, set Rows go to to that sub-report and run a second query. Its rows print under each report row they match; a sub-report header and footer can hold captions and totals for them. A saved layout keeps the bands and links, not the queries.
+
 ### Barcodes
 
 Pick a column under Barcode and every row gets a scannable symbol — in a table it becomes its own column, on a label it sits under the text. Which symbology you choose decides what the column may contain:

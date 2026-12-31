@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "Це файл, який відкриває програма, що його використовує: сервера немає, тож немає й сеансів, які можна було б показати чи завершити.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Ця база даних — файл, який відкриває програма, що його використовує: сервера немає, тож жоден сеанс не може заблокувати інший.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB повідомляє, які операції чекають на блокування, але не яка його утримує, тому ланцюжка немає. Монітор сеансів позначає операції, що чекають.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Ця база даних — файл, а не сервер: у ній немає сеансів, транзакцій за секунду, кешу чи блокувань, які можна показати."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Ця база даних — файл, а не сервер: у ній немає сеансів, транзакцій за секунду, кешу чи блокувань, які можна показати.",
+ "Sub-report header": "Заголовок підзвіту",
+ "Sub-report": "Підзвіт",
+ "Sub-report footer": "Підвал підзвіту",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "Його рядки друкуються під кожним рядком звіту, де два поля збігаються. Рядки задаються в розділі «Джерело даних».",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "Друкується один раз над рядками підзвіту. Перший заголовок належить до першого підзвіту.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "Друкується один раз під рядками підзвіту й підсумовує лише їх. Перший підвал належить до першого підзвіту.",
+ "Report field": "Поле звіту",
+ "Matching sub-report field": "Відповідне поле підзвіту",
+ "The sub-report now uses {0} row{1} from the {2} run.": "Рядків у підзвіті із запуску {2}: {0}.",
+ "Multi-column layout is not used while the report has a sub-report.": "Доки у звіті є підзвіт, багатоколонковий макет не використовується.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Рядки підзвіту не надрукуються для: {0}. Задайте рядки в розділі «Джерело даних» і перевірте два поля зв’язку.",
+ "Rows go to": "Куди йдуть рядки",
+ "This sub-report has {0} rows.": "Рядків у цьому підзвіті: {0}.",
+ "This report has a sub-report. Print it from the report designer.": "У цьому звіті є підзвіт. Надрукуйте його з конструктора звітів."
 }

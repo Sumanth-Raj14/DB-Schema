@@ -114,6 +114,8 @@ export async function buildReport({ text, rows, source, parameters, page, connec
     } while (['table', 'view'].includes(s.source.kind) && s.rows.length && data.length < s.total && data.length < REPORT_ROWS);
     if (s.total > REPORT_ROWS && data.length >= REPORT_ROWS) throw new Error(`The report has more than ${REPORT_ROWS.toLocaleString()} rows. Filter its data first.`);
   }
+  // A form gives a report one set of rows; printing without the sub-reports would look complete.
+  if (report.parts.some((p) => p.kind === 'sub')) throw new Error('This report has a sub-report. Print it from the report designer.');
   const def = page ? { ...report, page: { ...report.page, orientation: page.orientation, ...(['A4', 'A5', 'Letter'].includes(page.pageSize) ? { size: page.pageSize } : {}) } } : report;
   const scripted = await evaluateObjectScripts(def, data, parameters);
   return { html: renderReport(def, data, parameters, scripted).html, title: report.title };

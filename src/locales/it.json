@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "È un file aperto dal programma che lo usa: non c'è un server, quindi non ci sono sessioni da elencare o terminare.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Questo database è un file aperto dal programma che lo usa: non c'è un server, quindi nessuna sessione può bloccarne un'altra.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB indica quali operazioni attendono un blocco, ma non quale lo detiene, quindi non c'è una catena da mostrare. Il monitor delle sessioni segnala quelle in attesa.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Questo database è un file, non un server: non ha sessioni, transazioni al secondo, cache o blocchi da mostrare."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Questo database è un file, non un server: non ha sessioni, transazioni al secondo, cache o blocchi da mostrare.",
+ "Sub-report header": "Intestazione del sottoreport",
+ "Sub-report": "Sottoreport",
+ "Sub-report footer": "Piè di pagina del sottoreport",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "Le sue righe vengono stampate sotto ogni riga del report in cui i due campi coincidono. Assegnare le righe in Origine dati.",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "Viene stampata una volta sopra le righe di un sottoreport. La prima intestazione va con il primo sottoreport.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "Viene stampato una volta sotto le righe di un sottoreport e totalizza solo quelle. Il primo piè di pagina va con il primo sottoreport.",
+ "Report field": "Campo del report",
+ "Matching sub-report field": "Campo corrispondente del sottoreport",
+ "The sub-report now uses {0} row{1} from the {2} run.": "Righe del sottoreport dall’esecuzione {2}: {0}.",
+ "Multi-column layout is not used while the report has a sub-report.": "Il layout a più colonne non viene usato finché il report ha un sottoreport.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Nessuna riga di sottoreport verrebbe stampata per: {0}. Assegnare le righe in Origine dati e controllare i due campi di collegamento.",
+ "Rows go to": "Le righe vanno a",
+ "This sub-report has {0} rows.": "Righe di questo sottoreport: {0}.",
+ "This report has a sub-report. Print it from the report designer.": "Questo report ha un sottoreport. Stamparlo dal designer dei report."
 }

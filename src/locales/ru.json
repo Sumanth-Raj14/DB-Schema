@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "Это файл, который открывает использующая его программа: сервера нет, поэтому нет и сеансов, которые можно было бы показать или завершить.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Эта база данных — файл, который открывает использующая его программа: сервера нет, поэтому ни один сеанс не может заблокировать другой.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB сообщает, какие операции ждут блокировку, но не какая её удерживает, поэтому цепочку показать нельзя. Монитор сеансов помечает ожидающие операции.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Эта база данных — файл, а не сервер: у неё нет сеансов, транзакций в секунду, кэша и блокировок, которые можно показать."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Эта база данных — файл, а не сервер: у неё нет сеансов, транзакций в секунду, кэша и блокировок, которые можно показать.",
+ "Sub-report header": "Заголовок подотчёта",
+ "Sub-report": "Подотчёт",
+ "Sub-report footer": "Подвал подотчёта",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "Его строки печатаются под каждой строкой отчёта, где два поля совпадают. Строки задаются в разделе «Источник данных».",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "Печатается один раз над строками подотчёта. Первый заголовок относится к первому подотчёту.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "Печатается один раз под строками подотчёта и подводит итоги только по ним. Первый подвал относится к первому подотчёту.",
+ "Report field": "Поле отчёта",
+ "Matching sub-report field": "Соответствующее поле подотчёта",
+ "The sub-report now uses {0} row{1} from the {2} run.": "Строк в подотчёте из запуска {2}: {0}.",
+ "Multi-column layout is not used while the report has a sub-report.": "Пока в отчёте есть подотчёт, многоколоночный макет не используется.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Строки подотчёта не будут напечатаны для: {0}. Задайте строки в разделе «Источник данных» и проверьте два поля связи.",
+ "Rows go to": "Куда идут строки",
+ "This sub-report has {0} rows.": "Строк в этом подотчёте: {0}.",
+ "This report has a sub-report. Print it from the report designer.": "В этом отчёте есть подотчёт. Напечатайте его из конструктора отчётов."
 }

@@ -892,3 +892,36 @@ describe('grouping levels in the quick report', () => {
     await waitFor(() => expect(preview()).toContain('grouped by line › item'))
   })
 })
+
+describe('sub-reports', () => {
+  it('takes its own rows from a data source, prints them under each matching row, and says when it has none', async () => {
+    const { onPrint } = openDesigner()
+    const source = () => within(screen.getByRole('region', { name: 'Data source' }))
+    goToDetail()
+    fireEvent.click(screen.getByRole('button', { name: 'item' }))
+    fireEvent.change(screen.getByLabelText('New part kind'), { target: { value: 'sub' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add part' }))
+    fireEvent.change(screen.getByLabelText('Report field'), { target: { value: 'item' } })
+    fireEvent.change(screen.getByLabelText('Matching sub-report field'), { target: { value: 'of' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /^Print/ }))
+    await screen.findByRole('alertdialog')
+    expect(screen.getByRole('alertdialog').textContent).toContain('No sub-report rows would print for: Sub-report.')
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+    expect(onPrint).not.toHaveBeenCalled()
+
+    const target = source().getByLabelText('Rows go to')
+    fireEvent.change(target, { target: { value: target.options[1].value } })
+    fireEvent.change(source().getByLabelText('Kind'), { target: { value: 'json' } })
+    fireEvent.change(source().getByLabelText('JSON'), { target: { value: '[{"of":"Nut","size":"M8"}]' } })
+    fireEvent.click(source().getByRole('button', { name: 'Run' }))
+    // Its columns are the fields on offer in its band, and the report keeps its own rows.
+    fireEvent.click(await screen.findByRole('button', { name: 'size' }))
+    await waitFor(() => expect(previewHtml()).toContain('>M8<'))
+    expect(previewHtml()).toContain('>Bolt<')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Print/ }))
+    await waitFor(() => expect(onPrint).toHaveBeenCalled())
+    expect(onPrint.mock.calls[0][0]).toContain('>M8<')
+  })
+})

@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "Sie ist eine Datei, die das Programm öffnet, das sie nutzt: Es gibt keinen Server, also auch keine Sitzungen zum Anzeigen oder Beenden.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Diese Datenbank ist eine Datei, die das Programm öffnet, das sie nutzt: Es gibt keinen Server, also kann keine Sitzung eine andere blockieren.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB meldet, welche Vorgänge auf eine Sperre warten, aber nicht, welcher sie hält; deshalb gibt es keine Kette zu zeigen. Die Sitzungsübersicht kennzeichnet die wartenden Vorgänge.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Diese Datenbank ist eine Datei, kein Server: Es gibt keine Sitzungen, Transaktionen pro Sekunde, Cache- oder Sperrwerte anzuzeigen."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Diese Datenbank ist eine Datei, kein Server: Es gibt keine Sitzungen, Transaktionen pro Sekunde, Cache- oder Sperrwerte anzuzeigen.",
+ "Sub-report header": "Kopf des Unterberichts",
+ "Sub-report": "Unterbericht",
+ "Sub-report footer": "Fuß des Unterberichts",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "Seine Zeilen werden unter jeder Berichtszeile gedruckt, bei der die beiden Felder übereinstimmen. Zeilen weisen Sie ihm unter Datenquelle zu.",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "Wird einmal über den Zeilen eines Unterberichts gedruckt. Der erste Kopf gehört zum ersten Unterbericht.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "Wird einmal unter den Zeilen eines Unterberichts gedruckt und summiert nur diese. Der erste Fuß gehört zum ersten Unterbericht.",
+ "Report field": "Berichtsfeld",
+ "Matching sub-report field": "Passendes Feld im Unterbericht",
+ "The sub-report now uses {0} row{1} from the {2} run.": "Zeilen des Unterberichts aus dem {2}-Lauf: {0}.",
+ "Multi-column layout is not used while the report has a sub-report.": "Das mehrspaltige Layout wird nicht verwendet, solange der Bericht einen Unterbericht hat.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Keine Unterberichtszeilen würden gedruckt für: {0}. Weisen Sie unter Datenquelle Zeilen zu und prüfen Sie die beiden Verknüpfungsfelder.",
+ "Rows go to": "Zeilen gehen an",
+ "This sub-report has {0} rows.": "Zeilen in diesem Unterbericht: {0}.",
+ "This report has a sub-report. Print it from the report designer.": "Dieser Bericht hat einen Unterbericht. Drucken Sie ihn im Berichtsdesigner."
 }

@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "To plik otwierany przez program, który go używa: nie ma serwera, więc nie ma sesji do wyświetlenia ani zakończenia.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Ta baza danych to plik otwierany przez program, który go używa: nie ma serwera, więc żadna sesja nie może blokować innej.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB podaje, które operacje czekają na blokadę, ale nie która ją trzyma, więc nie ma łańcucha do pokazania. Monitor sesji oznacza operacje oczekujące.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Ta baza danych to plik, a nie serwer: nie ma sesji, transakcji na sekundę, pamięci podręcznej ani blokad do pokazania."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Ta baza danych to plik, a nie serwer: nie ma sesji, transakcji na sekundę, pamięci podręcznej ani blokad do pokazania.",
+ "Sub-report header": "Nagłówek podraportu",
+ "Sub-report": "Podraport",
+ "Sub-report footer": "Stopka podraportu",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "Jego wiersze drukują się pod każdym wierszem raportu, w którym oba pola są zgodne. Wiersze przypisz w Źródle danych.",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "Drukuje się raz nad wierszami podraportu. Pierwszy nagłówek należy do pierwszego podraportu.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "Drukuje się raz pod wierszami podraportu i sumuje tylko je. Pierwsza stopka należy do pierwszego podraportu.",
+ "Report field": "Pole raportu",
+ "Matching sub-report field": "Odpowiadające pole podraportu",
+ "The sub-report now uses {0} row{1} from the {2} run.": "Wiersze podraportu z uruchomienia {2}: {0}.",
+ "Multi-column layout is not used while the report has a sub-report.": "Układ wielokolumnowy nie jest używany, gdy raport ma podraport.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Nie wydrukowałby się żaden wiersz podraportu dla: {0}. Przypisz wiersze w Źródle danych i sprawdź oba pola łączące.",
+ "Rows go to": "Wiersze trafiają do",
+ "This sub-report has {0} rows.": "Wiersze w tym podraporcie: {0}.",
+ "This report has a sub-report. Print it from the report designer.": "Ten raport ma podraport. Wydrukuj go w projektancie raportów."
 }

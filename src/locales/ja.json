@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "これは利用するプログラムが直接開くファイルです。サーバーがないため、一覧表示や終了の対象となるセッションはありません。",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "このデータベースは利用するプログラムが直接開くファイルです。サーバーがないため、あるセッションが別のセッションをブロックすることはありません。",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB はどの操作がロックを待っているかは示しますが、どの操作がロックを保持しているかは示さないため、表示できるチェーンはありません。待機中の操作はセッションモニターで確認できます。",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "このデータベースはサーバーではなくファイルです。表示できるセッション、毎秒トランザクション数、キャッシュ、ロックはありません。"
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "このデータベースはサーバーではなくファイルです。表示できるセッション、毎秒トランザクション数、キャッシュ、ロックはありません。",
+ "Sub-report header": "サブレポートのヘッダー",
+ "Sub-report": "サブレポート",
+ "Sub-report footer": "サブレポートのフッター",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "2つのフィールドが一致するレポート行の下に、その行が印刷されます。行はデータソースで指定します。",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "サブレポートの行の上に一度だけ印刷されます。1番目のヘッダーは1番目のサブレポートに対応します。",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "サブレポートの行の下に一度だけ印刷され、その行だけを合計します。1番目のフッターは1番目のサブレポートに対応します。",
+ "Report field": "レポートのフィールド",
+ "Matching sub-report field": "対応するサブレポートのフィールド",
+ "The sub-report now uses {0} row{1} from the {2} run.": "サブレポートは {2} の実行結果の {0} 行を使用しています。",
+ "Multi-column layout is not used while the report has a sub-report.": "レポートにサブレポートがある間は、複数列レイアウトは使われません。",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "次のサブレポートの行は印刷されません: {0}。データソースで行を指定し、2つの関連付けフィールドを確認してください。",
+ "Rows go to": "行の送り先",
+ "This sub-report has {0} rows.": "このサブレポートの行数: {0}",
+ "This report has a sub-report. Print it from the report designer.": "このレポートにはサブレポートがあります。レポートデザイナーから印刷してください。"
 }

@@ -1044,6 +1044,13 @@ export default function UserGuide() {
               printer. Use <strong>Print / Save as PDF</strong> for a PDF, or <strong>Download HTML</strong> for a single
               self-contained file that opens anywhere, offline, forever.
             </p>
+            <p className={styles.guideText}>
+              <strong>Sub-reports.</strong> Press <strong>Design layout</strong>, add a <strong>Sub-report</strong> band
+              and name its two link fields, for example the report&apos;s <code>id</code> and the sub-report&apos;s{' '}
+              <code>customer_id</code>. Under <strong>Data source</strong>, set <strong>Rows go to</strong> to that
+              sub-report and run a second query. Its rows print under each report row they match; a sub-report header and
+              footer can hold captions and totals for them. A saved layout keeps the bands and links, not the queries.
+            </p>
           </div>
 
           <div className={styles.guideBlock}>

@@ -21,7 +21,9 @@ import { AGGREGATES, PAGE_SIZES } from './reportBuild.js';
 import { SYMBOLOGIES } from './barcode.js';
 
 export const REPORT_VERSION = 1;
-export const PART_KINDS = ['header', 'detail', 'footer', 'lastPageFooter', 'section', 'columnHeader', 'columnFooter'];
+export const PART_KINDS = ['header', 'detail', 'footer', 'lastPageFooter', 'section', 'columnHeader', 'columnFooter', 'subHeader', 'sub', 'subFooter'];
+/** A sub-report: its rows print under each report row they link to; the n-th header and footer go with the n-th sub-report. */
+export const SUB_KINDS = ['subHeader', 'sub', 'subFooter'];
 const SINGLE_KINDS = ['header', 'footer', 'lastPageFooter', 'columnHeader', 'columnFooter'];
 export const CONTROL_TYPES = ['text', 'field', 'image', 'line', 'rect', 'barcode'];
 export const ALIGNS = ['left', 'center', 'right', 'justify'];
@@ -123,6 +125,8 @@ const PART = {
   script: ['', str(LIMITS.script)],
   controls: [() => [], null],
 };
+// Only a sub-report carries its link, so every other part keeps the shape it had.
+const partSchema = (kind) => (kind === 'sub' ? { ...PART, masterField: ['', str(200)], childField: ['', str(200)] } : PART);
 const COMMON = {
   id: ['', ident],
   type: [undefined, oneOf(CONTROL_TYPES)],
@@ -198,6 +202,7 @@ const PART_NAMES = {
   header: 'Page header', detail: 'Detail', footer: 'Page footer',
   lastPageFooter: 'Last page footer', section: 'Section',
   columnHeader: 'Column header', columnFooter: 'Column footer',
+  subHeader: 'Sub-report header', sub: 'Sub-report', subFooter: 'Sub-report footer',
 };
 
 export function createReport({ title } = {}) {
@@ -219,10 +224,11 @@ export function createPart(kind, name) {
     id: newId('p'),
     kind,
     name: typeof name === 'string' && name ? name.slice(0, 100) : PART_NAMES[kind],
-    height: kind === 'detail' ? 24 : 40,
+    height: kind === 'detail' || kind === 'sub' ? 24 : 40,
     keepTogether: true,
     script: '',
     controls: [],
+    ...(kind === 'sub' ? { masterField: '', childField: '' } : {}),
   };
 }
 
@@ -390,7 +396,7 @@ export function validateReport(def) {
     const over = ctls.length > LIMITS.totalControls || conds > LIMITS.totalConditions;
     (over ? [] : parts).forEach((part, i) => {
       const at = `report.parts[${i}]`;
-      if (!check(part, PART, at, err)) return;
+      if (!check(part, partSchema(part?.kind), at, err)) return;
       unique(part.id, at);
       if (SINGLE_KINDS.includes(part.kind)) {
         if (kinds.has(part.kind)) err(`${at}.kind`, `only one ${part.kind} part is allowed`);
@@ -448,7 +454,7 @@ function normalize(raw) {
   r.parameters = mapList(r.parameters, LIMITS.parameters, (p) => (isObj(p) ? pick(p, PARAM) : p));
   r.parts = mapList(r.parts, LIMITS.parts, (p) => {
     if (!isObj(p)) return p;
-    const part = withId(pick(p, PART), p, 'p');
+    const part = withId(pick(p, partSchema(p.kind)), p, 'p');
     part.controls = mapList(part.controls, LIMITS.controls, (c) => {
       if (!isObj(c)) return c;
       const ctl = withId(pick(c, controlSchema(c.type)), c, 'c');

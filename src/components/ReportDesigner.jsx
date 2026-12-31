@@ -4,7 +4,7 @@ import {
   Type, Hash, Image as ImageIcon, Minus, Square, Barcode, LayoutTemplate,
 } from 'lucide-react';
 import {
-  CONTROL_TYPES, PART_KINDS, ALIGNS, CONDITION_OPS, PARAM_TYPES, LABEL_ORDERS, BARCODE_TYPES, LIMITS,
+  CONTROL_TYPES, PART_KINDS, ALIGNS, CONDITION_OPS, PARAM_TYPES, LABEL_ORDERS, BARCODE_TYPES, LIMITS, SUB_KINDS,
   createReport, createControl, createLabels, createColumns, createWatermark, addPart, removePart, movePart, convertControl,
   addParameter, duplicateParameters, validateReport, serializeReport, parseReport,
   pageBox, isColor, isImageSrc,
@@ -57,6 +57,12 @@ const TYPE_NAMES = Object.fromEntries(PALETTE.map(([t, n]) => [t, n]));
 const KIND_NAMES = {
   header: 'Page header', detail: 'Detail', footer: 'Page footer', lastPageFooter: 'Last page footer', section: 'Section',
   columnHeader: 'Column header', columnFooter: 'Column footer',
+  subHeader: 'Sub-report header', sub: 'Sub-report', subFooter: 'Sub-report footer',
+};
+const SUB_HINTS = {
+  sub: 'Its rows print under each report row where the two fields match. Give it rows in Data source.',
+  subHeader: 'Prints once above a sub-report’s rows. The first header goes with the first sub-report.',
+  subFooter: 'Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.',
 };
 const COLUMN_KINDS = ['detail', 'columnHeader', 'columnFooter'];
 const OP_NAMES = { eq: '=', ne: '≠', lt: '<', gt: '>', lte: '≤', gte: '≥' };
@@ -199,7 +205,7 @@ const opts = (list, names = {}) => list.map((v) => [v, names[v] ?? (v || '—')]
 
 // ── panels ──────────────────────────────────────────────────────────────
 
-function ControlProps({ ctl, set, onConvert, onDelete, onImage }) {
+function ControlProps({ ctl, set, onConvert, onDelete, onImage, noScript }) {
   const setConds = (fn) => set({ conditions: fn(ctl.conditions) });
   const patchCond = (n, patch) => setConds((cs) => cs.map((k, j) => (j === n ? { ...k, ...patch } : k)));
   // Style is partial: an empty box means "keep the control's own value", so the key goes away.
@@ -259,10 +265,12 @@ function ControlProps({ ctl, set, onConvert, onDelete, onImage }) {
         )}
       </div>
 
-      <ScriptBox
-        value={ctl.script} onChange={(script) => set({ script })}
-        hint="JavaScript over row, params, index and rows. Its result is printed here; return { value, visible, foreground, background, bold } to restyle too."
-      />
+      {!noScript && (
+        <ScriptBox
+          value={ctl.script} onChange={(script) => set({ script })}
+          hint="JavaScript over row, params, index and rows. Its result is printed here; return { value, visible, foreground, background, bold } to restyle too."
+        />
+      )}
 
       <div className={styles.subHead}>Conditional styles</div>
       {ctl.conditions.length === 0 && <div className={styles.hint}>None. A condition restyles this control on the rows it matches; a later match wins.</div>}
@@ -294,6 +302,7 @@ function ControlProps({ ctl, set, onConvert, onDelete, onImage }) {
 }
 
 function PartProps({ part, set, onRemove, labelsNote }) {
+  const isSub = SUB_KINDS.includes(part.kind);
   return (
     <section className={styles.panel} aria-label="Part properties">
       <div className={styles.panelHead}>
@@ -305,10 +314,18 @@ function PartProps({ part, set, onRemove, labelsNote }) {
         <Num label="Height (px)" value={part.height} min={0} max={5000} onChange={(height) => set({ height })} />
         <Check label="Keep together" checked={part.keepTogether} onChange={(keepTogether) => set({ keepTogether })} />
       </div>
-      <ScriptBox
-        value={part.script} onChange={(script) => set({ script })}
-        hint="JavaScript over row, params, index and rows. Return false to leave this part out, for example row.qty > 0."
-      />
+      {part.kind === 'sub' && (
+        <div className={styles.grid}>
+          <Txt label="Report field" value={part.masterField} list="rd-master" onChange={(masterField) => set({ masterField })} />
+          <Txt label="Matching sub-report field" value={part.childField} list="rd-refs" onChange={(childField) => set({ childField })} />
+        </div>
+      )}
+      {isSub ? <div className={styles.hint}>{SUB_HINTS[part.kind]}</div> : (
+        <ScriptBox
+          value={part.script} onChange={(script) => set({ script })}
+          hint="JavaScript over row, params, index and rows. Return false to leave this part out, for example row.qty > 0."
+        />
+      )}
       {labelsNote && <div className={styles.hint}>{labelsNote}</div>}
       <div className={styles.hint}>Click a control to edit it; right-click it to change its type.</div>
     </section>
@@ -494,6 +511,8 @@ export default function ReportDesigner({
   const [srcCollection, setSrcCollection] = useState('');
   const [srcResult, setSrcResult] = useState(null);       // { rows, columns } of the last good run
   const [srcBusy, setSrcBusy] = useState(false);
+  const [srcTarget, setSrcTarget] = useState('');         // '' = the report's rows, else a sub-report's part id
+  const [subData, setSubData] = useState({});             // part id → { rows, columns }
   const [connections, setConnections] = useState(null);   // null until asked for
   const [scriptLog] = useState(() => createScriptLog({ limit: 50 }));
   const [runs, setRuns] = useState([]);
@@ -511,6 +530,13 @@ export default function ReportDesigner({
 
   const part = def.parts.find((p) => p.id === partId) || def.parts[0] || null;
   const ctl = part?.controls.find((c) => c.id === selId) || null;
+  // A sub-report's bands read its rows, so its columns are the fields on offer there.
+  const subParts = def.parts.filter((p) => p.kind === 'sub');
+  const inSub = SUB_KINDS.includes(part?.kind);
+  const ownSub = inSub ? subParts[def.parts.filter((p) => p.kind === part.kind).indexOf(part)] : null;
+  const fieldColumns = inSub ? subData[ownSub?.id]?.columns || [] : dataColumns;
+  const target = subParts.some((p) => p.id === srcTarget) ? srcTarget : '';
+  const subRows = useMemo(() => Object.fromEntries(Object.entries(subData).map(([id, d]) => [id, d.rows])), [subData]);
   // In labels mode the first detail part is the label; every other part is not drawn.
   const isTemplate = !!def.labels && part === def.parts.find((p) => p.kind === 'detail');
   const size = canvasSize(def, part, isTemplate);
@@ -531,8 +557,8 @@ export default function ReportDesigner({
     return () => { live = false; clearTimeout(timer); };
   }, [lazyDef, data, params, showPreview]);
   const preview = useMemo(
-    () => (showPreview ? renderReport(lazyDef, data.slice(0, PREVIEW_ROWS), params, hasScripts ? scripted : null) : null),
-    [lazyDef, data, params, showPreview, scripted, hasScripts],
+    () => (showPreview ? renderReport(lazyDef, data.slice(0, PREVIEW_ROWS), params, hasScripts ? scripted : null, subRows) : null),
+    [lazyDef, data, params, showPreview, scripted, hasScripts, subRows],
   );
 
 
@@ -738,7 +764,13 @@ export default function ReportDesigner({
     setRuns(scriptLog.entries());
     setSrcBusy(false);
     if (!r.ok) { setNotice(`The ${srcKind.toUpperCase()} run failed: ${r.error}`); return; }
-    setSrcResult({ rows: r.rows, columns: r.columns });
+    const got = { rows: r.rows, columns: r.columns };
+    if (target) {
+      setSubData((m) => ({ ...m, [target]: got }));
+      setNotice(`The sub-report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
+      return;
+    }
+    setSrcResult(got);
     setNotice(`The report now uses ${r.rows.length} row${r.rows.length === 1 ? '' : 's'} from the ${srcKind.toUpperCase()} run.`);
   };
 
@@ -812,13 +844,13 @@ export default function ReportDesigner({
   };
   const print = async () => {
     let out;
-    try { out = renderReport(def, data, params, hasScripts ? await evaluateObjectScripts(def, data, params) : null); }
+    try { out = renderReport(def, data, params, hasScripts ? await evaluateObjectScripts(def, data, params) : null, subRows); }
     catch (err) { setNotice(`Not printed: the report could not be rendered (${err?.message || err}).`); return; }
     // A render that hit the page or size cap stops part-way. Printing that
     // silently would hand someone a report that looks complete and is not, so
     // it waits for an explicit yes — asked inside the designer, because the
     // app's prompt host sits beneath this full-screen overlay.
-    if (out.profile.truncated || out.profile.skippedTotals || out.profile.scriptErrors.length) setPendingPrint(out); else sendToPrinter(out);
+    if (out.profile.truncated || out.profile.skippedTotals || out.profile.scriptErrors.length || out.profile.emptySubs.length) setPendingPrint(out); else sendToPrinter(out);
   };
 
   const onShellKey = (e) => {
@@ -833,7 +865,7 @@ export default function ReportDesigner({
   };
 
   const menuCtl = menu && part?.controls.find((c) => c.id === menu.id);
-  const labelsNote = def.labels
+  const labelsNote = def.columns && !def.labels && subParts.length ? 'Multi-column layout is not used while the report has a sub-report.' : def.labels
     ? (isTemplate ? 'Labels mode: this part is the label; its height is set by the sheet grid.'
       : 'Labels mode: only the first Detail part prints (as the label). This part is not drawn.')
     : !def.columns && COLUMN_KINDS.includes(part?.kind) && part.kind !== 'detail'
@@ -842,8 +874,11 @@ export default function ReportDesigner({
   return (
     <div className={styles.overlay}>
       <div className={styles.shell} {...dialog} ref={setShell} aria-label="Report designer" onKeyDown={onShellKey}>
+        <datalist id="rd-master">
+          {dataColumns.map((c) => <option key={c} value={c} />)}
+        </datalist>
         <datalist id="rd-refs">
-          {dataColumns.map((c) => <option key={`c:${c}`} value={c} />)}
+          {fieldColumns.map((c) => <option key={`c:${c}`} value={c} />)}
           {def.parameters.map((p) => <option key={`p:${p.name}`} value={`:${p.name}`} />)}
           <option value="@page" /><option value="@pages" />
         </datalist>
@@ -879,7 +914,8 @@ export default function ReportDesigner({
             {pendingPrint.profile.truncated && ` The render stopped at its size limit after ${pendingPrint.profile.pages} page${pendingPrint.profile.pages === 1 ? '' : 's'}, so rows past that point are missing.`}
             {pendingPrint.profile.scriptErrors.length > 0 && ` ${pendingPrint.profile.scriptErrors.length} script${pendingPrint.profile.scriptErrors.length === 1 ? '' : 's'} failed, so those items print as designed or blank.`}
             {pendingPrint.profile.skippedTotals > 0 && ` ${pendingPrint.profile.skippedTotals} total${pendingPrint.profile.skippedTotals === 1 ? ' is' : 's are'} left blank: too many different totals over this many rows.`}
-            {' Fewer rows, shorter bands or fewer totals print in full.'}
+            {pendingPrint.profile.emptySubs.length > 0 && ` No sub-report rows would print for: ${pendingPrint.profile.emptySubs.join(', ')}. Give it rows in Data source and check its two link fields.`}
+            {(pendingPrint.profile.truncated || pendingPrint.profile.skippedTotals > 0) && ' Fewer rows, shorter bands or fewer totals print in full.'}
             <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
               <button className="btn" onClick={() => sendToPrinter(pendingPrint)}>Print partial report</button>
               <button data-dialog-close className="btn" onClick={() => { setPendingPrint(null); setNotice('Not printed: the report would have printed incomplete.'); }}>Cancel</button>
@@ -903,9 +939,9 @@ export default function ReportDesigner({
             </section>
             <section className={styles.panel} aria-label="Result fields">
               <div className={styles.panelHead}>Fields</div>
-              {dataColumns.length === 0 && <div className={styles.hint}>The result has no columns.</div>}
+              {fieldColumns.length === 0 && <div className={styles.hint}>The result has no columns.</div>}
               <div className={styles.fieldList}>
-                {dataColumns.map((c) => (
+                {fieldColumns.map((c) => (
                   <button
                     key={c} className={styles.fieldItem} draggable title="Drag onto the canvas, or click to add"
                     onDragStart={(e) => { e.dataTransfer.setData(MIME.field, c); e.dataTransfer.effectAllowed = 'copy'; }}
@@ -956,6 +992,12 @@ export default function ReportDesigner({
             <section className={styles.panel} aria-label="Data source">
               <div className={styles.panelHead}>Data source</div>
               <div className={styles.grid}>
+                {subParts.length > 0 && (
+                  <Pick
+                    label="Rows go to" value={target} onChange={setSrcTarget} wide
+                    options={[['', 'The report'], ...subParts.map((p, i) => [p.id, `${i + 1}. ${p.name}`])]}
+                  />
+                )}
                 <Pick label="Kind" value={srcKind} onChange={pickSource} options={SOURCE_KINDS} wide />
                 {needsConnection && (
                   <Pick
@@ -1000,8 +1042,12 @@ export default function ReportDesigner({
               <div className={styles.hint}>{SOURCE_HINTS[srcKind]}</div>
               <button className="btn" onClick={runSource} disabled={srcBusy}><Play size={13} /> {srcBusy ? 'Running…' : 'Run'}</button>
               <div className={styles.hint}>
-                {srcResult ? `Using ${data.length} row${data.length === 1 ? '' : 's'} from the last run. ` : `Using the ${rows.length} rows the report was opened with.`}
-                {srcResult && <button className={styles.linkBtn} onClick={() => setSrcResult(null)}>Use the original rows</button>}
+                {target ? `This sub-report has ${subData[target]?.rows.length ?? 0} rows.` : (
+                  <>
+                    {srcResult ? `Using ${data.length} row${data.length === 1 ? '' : 's'} from the last run. ` : `Using the ${rows.length} rows the report was opened with.`}
+                    {srcResult && <button className={styles.linkBtn} onClick={() => setSrcResult(null)}>Use the original rows</button>}
+                  </>
+                )}
               </div>
             </section>
             <section className={styles.panel} aria-label="Script runs">
@@ -1115,7 +1161,7 @@ export default function ReportDesigner({
           <aside className={`${styles.side} ${styles.right}`}>
             {ctl ? (
               <ControlProps
-                key={ctl.id} ctl={ctl} set={setCtl}
+                key={ctl.id} ctl={ctl} set={setCtl} noScript={inSub}
                 onConvert={(t) => convert(ctl.id, t)} onDelete={() => deleteControl(ctl.id)} onImage={onImage}
               />
             ) : part ? (

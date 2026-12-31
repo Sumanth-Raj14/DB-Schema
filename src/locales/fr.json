@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "C'est un fichier ouvert par le programme qui l'utilise : il n'y a pas de serveur, donc aucune session à afficher ou à arrêter.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Cette base de données est un fichier ouvert par le programme qui l'utilise : il n'y a pas de serveur, donc aucune session ne peut en bloquer une autre.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB indique quelles opérations attendent un verrou, mais pas laquelle le détient : il n'y a donc pas de chaîne à afficher. Le moniteur de sessions signale celles qui attendent.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Cette base de données est un fichier, pas un serveur : elle n'a ni sessions, ni transactions par seconde, ni cache, ni verrous à afficher."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Cette base de données est un fichier, pas un serveur : elle n'a ni sessions, ni transactions par seconde, ni cache, ni verrous à afficher.",
+ "Sub-report header": "En-tête du sous-rapport",
+ "Sub-report": "Sous-rapport",
+ "Sub-report footer": "Pied du sous-rapport",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "Ses lignes s’impriment sous chaque ligne du rapport où les deux champs correspondent. Donnez-lui des lignes dans Source de données.",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "S’imprime une fois au-dessus des lignes d’un sous-rapport. Le premier en-tête va avec le premier sous-rapport.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "S’imprime une fois sous les lignes d’un sous-rapport et ne totalise que celles-ci. Le premier pied va avec le premier sous-rapport.",
+ "Report field": "Champ du rapport",
+ "Matching sub-report field": "Champ correspondant du sous-rapport",
+ "The sub-report now uses {0} row{1} from the {2} run.": "Lignes du sous-rapport issues de l’exécution {2} : {0}.",
+ "Multi-column layout is not used while the report has a sub-report.": "La mise en page à plusieurs colonnes n’est pas utilisée tant que le rapport contient un sous-rapport.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "Aucune ligne de sous-rapport ne serait imprimée pour : {0}. Donnez-lui des lignes dans Source de données et vérifiez ses deux champs de liaison.",
+ "Rows go to": "Les lignes vont vers",
+ "This sub-report has {0} rows.": "Lignes de ce sous-rapport : {0}.",
+ "This report has a sub-report. Print it from the report designer.": "Ce rapport contient un sous-rapport. Imprimez-le depuis le concepteur de rapports."
 }

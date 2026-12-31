@@ -4588,5 +4588,19 @@
  "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "이 데이터베이스는 사용하는 프로그램이 직접 여는 파일입니다. 서버가 없으므로 표시하거나 종료할 세션이 없습니다.",
  "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "이 데이터베이스는 사용하는 프로그램이 직접 여는 파일입니다. 서버가 없으므로 한 세션이 다른 세션을 차단할 수 없습니다.",
  "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB는 어떤 작업이 잠금을 기다리는지는 알려 주지만 어떤 작업이 잠금을 보유하는지는 알려 주지 않으므로 표시할 체인이 없습니다. 대기 중인 작업은 세션 모니터에 표시됩니다.",
- "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "이 데이터베이스는 서버가 아니라 파일입니다. 표시할 세션, 초당 트랜잭션, 캐시, 잠금이 없습니다."
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "이 데이터베이스는 서버가 아니라 파일입니다. 표시할 세션, 초당 트랜잭션, 캐시, 잠금이 없습니다.",
+ "Sub-report header": "하위 보고서 머리글",
+ "Sub-report": "하위 보고서",
+ "Sub-report footer": "하위 보고서 바닥글",
+ "Its rows print under each report row where the two fields match. Give it rows in Data source.": "두 필드가 일치하는 보고서 행 아래에 해당 행이 인쇄됩니다. 데이터 원본에서 행을 지정하세요.",
+ "Prints once above a sub-report’s rows. The first header goes with the first sub-report.": "하위 보고서 행 위에 한 번 인쇄됩니다. 첫 번째 머리글은 첫 번째 하위 보고서에 속합니다.",
+ "Prints once below a sub-report’s rows, and totals only those. The first footer goes with the first sub-report.": "하위 보고서 행 아래에 한 번 인쇄되며 해당 행만 합계합니다. 첫 번째 바닥글은 첫 번째 하위 보고서에 속합니다.",
+ "Report field": "보고서 필드",
+ "Matching sub-report field": "일치하는 하위 보고서 필드",
+ "The sub-report now uses {0} row{1} from the {2} run.": "하위 보고서가 {2} 실행 결과의 {0}개 행을 사용합니다.",
+ "Multi-column layout is not used while the report has a sub-report.": "보고서에 하위 보고서가 있으면 다단 레이아웃은 사용되지 않습니다.",
+ "No sub-report rows would print for: {0}. Give it rows in Data source and check its two link fields.": "다음 하위 보고서의 행은 인쇄되지 않습니다: {0}. 데이터 원본에서 행을 지정하고 두 연결 필드를 확인하세요.",
+ "Rows go to": "행 대상",
+ "This sub-report has {0} rows.": "이 하위 보고서의 행 수: {0}",
+ "This report has a sub-report. Print it from the report designer.": "이 보고서에는 하위 보고서가 있습니다. 보고서 디자이너에서 인쇄하세요."
 }
