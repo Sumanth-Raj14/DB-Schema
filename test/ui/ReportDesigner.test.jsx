@@ -893,6 +893,20 @@ describe('grouping levels in the quick report', () => {
   })
 })
 
+describe('a sub-report from the quick report', () => {
+  it('is added in the designer that Design layout opens', () => {
+    render(<ReportModal title="Stock" columns={['item']} rows={[{ item: 'Nut' }]} onClose={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Design layout' }))
+    goToDetail()
+    fireEvent.click(screen.getByRole('button', { name: 'item' }))
+    fireEvent.change(screen.getByLabelText('New part kind'), { target: { value: 'sub' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add part' }))
+    expect(screen.getByLabelText('Matching sub-report field')).toBeInTheDocument()
+    const source = within(screen.getByRole('region', { name: 'Data source' }))
+    expect([...source.getByLabelText('Rows go to').options].map((o) => o.textContent)).toContain('1. Sub-report')
+  })
+})
+
 describe('sub-reports', () => {
   it('takes its own rows from a data source, prints them under each matching row, and says when it has none', async () => {
     const { onPrint } = openDesigner()

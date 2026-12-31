@@ -203,8 +203,8 @@ function buildErdSvg(tables, positions, edgeGeom, pal, { colors = {}, notes = []
       <path d="${headerPath}" fill="${pal.raised}"/>
       <rect x="${n1(p.x)}" y="${n1(p.y)}" width="4" height="${n1(HEADER_H)}" fill="${accent}"/>
       <line x1="${n1(p.x)}" y1="${n1(p.y + HEADER_H)}" x2="${n1(p.x + p.w)}" y2="${n1(p.y + HEADER_H)}" stroke="${pal.border}" stroke-width="1"/>
-      <text x="${n1(p.x + 12)}" y="${n1(p.y + 22)}" font-size="12.5" font-weight="700" fill="${pal.text}">${svgEsc(tbl.name)}</text>
-      <text x="${n1(p.x + p.w - 9)}" y="${n1(p.y + 21)}" font-size="8.5" font-weight="700" fill="${accent}" text-anchor="end">${isView ? 'VIEW' : 'TABLE'}</text>
+      <text x="${n1(p.x + 12)}" y="${n1(p.y + 22)}" font-size="12.5" font-weight="700" fill="${pal.text}">${svgEsc(tbl.stub ? `${tbl.schema}.${tbl.name}` : tbl.name)}</text>
+      <text x="${n1(p.x + p.w - 9)}" y="${n1(p.y + 21)}" font-size="8.5" font-weight="700" fill="${accent}" text-anchor="end">${tbl.stub ? '' : isView ? 'VIEW' : 'TABLE'}</text>
       ${rowsSvg}
       ${moreSvg}
     </g>`;
@@ -404,12 +404,33 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
     return () => { alive = false; };
   }, [connectionId, database]);
 
-  // Real FK edges within the visible schema (both endpoints present).
-  const realEdges = useMemo(() => {
-    const all = computeRelationships(model);
+  // Real FK edges of the tables on show. A link that leaves the schema on show
+  // ends at a stub, a card with the other table's name alone, made from what is
+  // already loaded: the other schema is not fetched.
+  // ponytail: one stub per outside table, so a table that many schemas refer to
+  // draws many; group them by schema if that gets crowded.
+  const { realEdges, stubs } = useMemo(() => {
+    const here = new Set(tables.map((t) => t.schema));
     const present = new Set(shownTables.map((t) => nodeId(t.schema, t.name)));
-    return all.filter((e) => present.has(nodeId(e.fromSchema, e.fromTable)) && present.has(nodeId(e.toSchema, e.toTable)));
-  }, [model, shownTables]);
+    const blank = (schema, name) => ({ schema, name, kind: 'table', columns: [], primaryKey: [], uniques: [], indexes: [], foreignKeys: [] });
+    // A target outside the schema on show is stood in for, so it is found even
+    // when the model lacks it, and never taken for a namesake here.
+    const refs = shownTables.flatMap((t) => t.foreignKeys || []).filter((f) => f.refSchema && !here.has(f.refSchema));
+    const all = computeRelationships({ schemas: [{ tables: refs.map((f) => blank(f.refSchema, f.refTable)), views: [] }, ...model.schemas] });
+    const out = new Map();
+    const kept = all.filter((e) => {
+      const from = present.has(nodeId(e.fromSchema, e.fromTable)), to = present.has(nodeId(e.toSchema, e.toTable));
+      if (from && to) return true;
+      const [schema, name] = from ? [e.toSchema, e.toTable] : [e.fromSchema, e.fromTable];
+      if (from === to || here.has(schema)) return false; // neither is shown, or a saved view hides it
+      const real = model.schemas.find((s) => s.name === schema)?.tables.find((t) => t.name === name);
+      out.set(nodeId(schema, name), { ...blank(schema, name), primaryKey: real?.primaryKey || [], stub: true });
+      return true;
+    });
+    return { realEdges: kept, stubs: [...out.values()] };
+  }, [model, tables, shownTables]);
+  // What has a card: the tables on show and the stubs.
+  const cards = useMemo(() => (stubs.length ? [...shownTables, ...stubs] : shownTables), [shownTables, stubs]);
 
   // Virtual FK records → ER relationship edges in the SAME shape real FKs use, so
   // they lay out and route identically. Tagged `virtual` (+ vfkId) so they can be
@@ -463,11 +484,11 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   );
   const { positions, clusters } = useMemo(() => {
     if (schemaSpan > 1) {
-      const r = layoutMultiSchema(shownTables, edges, { displayMode });
+      const r = layoutMultiSchema(cards, edges, { displayMode });
       return { positions: r.positions, clusters: r.clusters };
     }
-    return { positions: layoutSchema(shownTables, edges, { displayMode }).positions, clusters: [] };
-  }, [shownTables, edges, displayMode, schemaSpan]);
+    return { positions: layoutSchema(cards, edges, { displayMode }).positions, clusters: [] };
+  }, [cards, edges, displayMode, schemaSpan]);
 
   /* ---- manual layout (drag to arrange; persisted per schema) ---- */
   const layoutKey = posKey(model, schemaName);
@@ -1106,7 +1127,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   // memoizing here avoids recomputing every orthogonal path on those frequent
   // renders. Culling + hot/dim classes are applied cheaply in the render below.
   const edgeGeom = useMemo(() => {
-    const byId = new Map(shownTables.map((t) => [nodeId(t.schema, t.name), t]));
+    const byId = new Map(cards.map((t) => [nodeId(t.schema, t.name), t]));
     const sides = new Map(); // table → the sides its lines leave from
     const route = (e, side) => {
       const fromId = nodeId(e.fromSchema, e.fromTable);
@@ -1148,7 +1169,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       if (g) out.set(e.id, g);
     }
     return edges.map((e) => out.get(e.id)).filter(Boolean);
-  }, [edges, positionsEff, shownTables, displayMode]);
+  }, [edges, positionsEff, cards, displayMode]);
 
   // While a comparison is on show, what did not change is faded, so what did is
   // easy to find. When nothing on screen changed, nothing is faded.
@@ -1170,7 +1191,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
   const exportAs = async (kind) => {
     setExportOpen(false);
     try {
-      const svg = new Blob([buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode })], { type: 'image/svg+xml;charset=utf-8' });
+      const svg = new Blob([buildErdSvg(cards, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode })], { type: 'image/svg+xml;charset=utf-8' });
       downloadErdBlob(kind === 'PNG' ? await svgToPng(svg) : svg, `${fileBase}.${kind.toLowerCase()}`);
       toast && toast(kind === 'PNG' ? 'Diagram exported as PNG' : 'Diagram exported as SVG', 'success');
     } catch (err) {
@@ -1208,7 +1229,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
      vector PDF rather than a screenshot. */
   const printDiagram = useCallback(() => {
     try {
-      const svg = buildErdSvg(shownTables, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode });
+      const svg = buildErdSvg(cards, positionsEff, edgeGeom, resolveErdPalette(), { colors: colorsShown, notes: notesEff, notation, displayMode });
       printDocument(`<!DOCTYPE html><html><head><title>${fileBase}</title><style>
         @page { size: A3 landscape; margin: 10mm; }
         html, body { margin: 0; padding: 0; background: #fff; }
@@ -1224,7 +1245,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
       console.error('print failed', err);
       toast && toast('Could not build the printable diagram', 'error');
     }
-  }, [shownTables, positionsEff, edgeGeom, colorsShown, notesEff, notation, displayMode, fileBase, toast]);
+  }, [shownTables, cards, positionsEff, edgeGeom, colorsShown, notesEff, notation, displayMode, fileBase, toast]);
 
   // Columns available for a given table name — feeds the popover's column pickers
   // straight from the tables the diagram already has.
@@ -1750,7 +1771,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
             )}
           </svg>
 
-          {shownTables.map((t) => {
+          {cards.map((t) => {
             const id = nodeId(t.schema, t.name);
             const p = positionsEff[id];
             if (!p) return null;
@@ -2003,6 +2024,19 @@ const TableCard = React.memo(function TableCard({ t, id, x, y, w, h, zoom, showD
     },
     title: 'Double-click to edit (generates migration SQL) · right-click for more',
   };
+
+  // Another schema's table, by name alone: nothing to open or change from here.
+  if (t.stub) {
+    const full = `${t.schema}.${t.name}`;
+    return (
+      <div {...nodeProps} className={`${nodeProps.className} ${styles.nodeStub}`} style={{ left: x, top: y, width: w, height: h }} title={full}
+        onDoubleClick={(e) => e.stopPropagation()} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+        <div className={styles.nodeHeader}>
+          <span className={styles.nodeTitle} style={showDetail ? undefined : { fontSize: clamp(13 / zoom, 12, h * 0.6) }}>{full}</span>
+        </div>
+      </div>
+    );
+  }
 
   // ── Zoomed-out FILLED mini-card (Level of Detail) ──
   // A colored kind accent bar + the counter-scaled table name + a compact

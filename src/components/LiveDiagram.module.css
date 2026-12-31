@@ -194,6 +194,7 @@
 .nodeDim { opacity: .35; }
 .nodeSelected { border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary), var(--shadow-lg); z-index: 6; }
 .nodeMatch { border-color: var(--accent-orange); }
+.nodeStub { border-style: dashed; box-shadow: none; }
 
 .nodeHeader {
   display: flex;
