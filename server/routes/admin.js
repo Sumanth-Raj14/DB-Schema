@@ -5,7 +5,9 @@ import { dependencySql, buildGraph, impactOf, requiresOf, describeImpact, textMe
 import { incomingReferences } from '../../src/utils/references.js';
 import { getDb } from '../db.js';
 import { pgObjectQueries, mapPgObjects } from '../introspectPg.js';
-import { ENGINES, executeQuery, introspectSchema, mssqlErrorLog, readServerInfo, resolveKind } from '../drivers.js';
+import { ENGINES, executeQuery, introspectSchema, mssqlErrorLog, onMongo, readServerInfo, resolveKind } from '../drivers.js';
+import { isOpId, mongoKill, mongoMetrics, mongoSessions } from '../mongoMonitor.js';
+import { readOnlyRefusal, writesAllowed } from '../writeGate.js';
 import { viewsOf } from '../serverInfo.js';
 import { quoteIdent } from './data.js';
 import { decryptConnSecrets } from '../crypto.js';
@@ -49,6 +51,9 @@ function pidInt(v) {
   const n = Number(v);
   return Number.isInteger(n) ? n : null;
 }
+
+// One program opens the file; there is no server that other sessions could be on.
+const FILE_KINDS = new Set(['sqlite', 'duckdb']);
 
 // Per-engine "active sessions" SQL. Every dialect is aliased to the same shape:
 // pid, user, database, state, query, duration, application.
@@ -107,8 +112,12 @@ router.post('/sessions', async (req, res) => {
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     const kind = resolveKind(conn.type);
 
-    // SQLite is single-user/file-based — no server-side sessions to enumerate.
-    if (kind === 'sqlite') return res.json({ success: true, sessions: [] });
+    // A file database has no server, so no sessions to enumerate.
+    if (FILE_KINDS.has(kind)) return res.json({ success: true, sessions: [] });
+    if (kind === 'mongodb') {
+      const r = await onMongo(conn, async (ask) => ({ sessions: await mongoSessions(ask) }));
+      return r.success ? res.json(r) : sendFailure(res, conn, r);
+    }
 
     const sql = SESSIONS_SQL[kind];
     if (!sql) return unsupported(res, `Listing active sessions is not supported for ${conn.type}.`);
@@ -133,7 +142,13 @@ router.post('/kill', async (req, res) => {
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     const kind = resolveKind(conn.type);
 
-    if (kind === 'sqlite') return unsupported(res, 'SQLite has no server sessions to kill (single-user, file-based).');
+    if (FILE_KINDS.has(kind)) return unsupported(res, 'A file database has no server sessions to end.');
+    if (kind === 'mongodb') {
+      if (!isOpId(pid)) return res.status(400).json({ success: false, error: 'pid must be an operation id' });
+      if (!writesAllowed()) return res.json(readOnlyRefusal('Ending an operation'));
+      const r = await onMongo(conn, (ask) => mongoKill(ask, pid));
+      return r.success ? res.json(r) : sendFailure(res, conn, r);
+    }
 
     const id = pidInt(pid);
     if (id === null) return res.status(400).json({ success: false, error: 'pid must be an integer' });
@@ -342,6 +357,7 @@ const VERSION_SQL = {
   postgres: 'SELECT version() AS v',
   mysql: 'SELECT VERSION() AS v',
   sqlite: 'SELECT sqlite_version() AS v',
+  duckdb: 'SELECT version() AS v',
   mssql: 'SELECT @@VERSION AS v',
 };
 
@@ -440,7 +456,19 @@ async function mssqlMetrics(conn) {
   };
 }
 
-const METRIC_COLLECTORS = { postgres: pgMetrics, mysql: mysqlMetrics, sqlite: sqliteMetrics, mssql: mssqlMetrics };
+async function duckdbMetrics(conn) {
+  const [size, tables] = await Promise.all([
+    statRow(conn, 'SELECT SUM(block_size * total_blocks) AS v FROM pragma_database_size()'),
+    statRow(conn, 'SELECT count(*) AS v FROM duckdb_tables() WHERE NOT internal'),
+  ]);
+  return {
+    sessions: null, xact: null, cacheHitPct: null, locks: null, longestQuerySec: null,
+    dbSizeBytes: toNum(size && size.v),
+    tableCount: toNum(tables && tables.v),
+  };
+}
+
+const METRIC_COLLECTORS = { postgres: pgMetrics, mysql: mysqlMetrics, sqlite: sqliteMetrics, mssql: mssqlMetrics, duckdb: duckdbMetrics };
 
 router.post('/metrics', async (req, res) => {
   try {
@@ -449,6 +477,11 @@ router.post('/metrics', async (req, res) => {
     const conn = loadConnection(connectionId);
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     const kind = resolveKind(conn.type);
+    if (kind === 'mongodb') {
+      // dbStats reads one database: the one asked for, else the connection's own.
+      const r = await onMongo(conn, async (ask) => ({ metrics: await mongoMetrics(ask, database || conn.database) }));
+      return r.success ? res.json({ ...r, engine: kind, ts: Date.now() }) : sendFailure(res, conn, r);
+    }
     const collect = METRIC_COLLECTORS[kind];
     if (!collect) {
       return res.status(200).json({ success: false, code: 'UNSUPPORTED', error: `${conn.type} metrics are not supported yet` });

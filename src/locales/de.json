@@ -2905,7 +2905,6 @@
  "SQLAlchemy": "SQLAlchemy",
  "SQLite": "SQLite",
  "SQLite does not support RIGHT/FULL JOIN — flip the join direction instead.": "SQLite unterstützt RIGHT/FULL JOIN nicht — kehren Sie stattdessen die Join-Richtung um.",
- "SQLite is single-user and file-based — there are no server-side sessions to list or terminate.": "SQLite ist dateibasiert und für einen Benutzer ausgelegt — es gibt keine serverseitigen Sitzungen zum Auflisten oder Beenden.",
  "SSH Host": "SSH-Host",
  "SSH Port": "SSH-Port",
  "SSH Private Key": "Privater SSH-Schlüssel",
@@ -3090,7 +3089,6 @@
  "Server → start with SCHEDULER=1, then the jobs API": "Server → mit SCHEDULER=1 starten, dann die Jobs-API verwenden",
  "Servers found": "Gefundene Server",
  "Session monitor": "Sitzungsmonitor",
- "Session monitoring is not supported for this engine.": "Die Sitzungsüberwachung wird für diese Engine nicht unterstützt.",
  "Session settings": "Sitzungseinstellungen",
  "Session {0} terminated": "Sitzung {0} beendet",
  "Sessions": "Sitzungen",
@@ -4585,5 +4583,10 @@
  "Import {0}": "{0} importieren",
  "What was typed here has not been saved.": "Die Eingaben hier wurden nicht gespeichert.",
  "Documentation Snapshot": "Dokumentations-Snapshot",
- "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Eine HTML-Seite zum Lesen. Sie kann nicht wieder importiert werden, lässt sich aber wie jede Datei bearbeiten"
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Eine HTML-Seite zum Lesen. Sie kann nicht wieder importiert werden, lässt sich aber wie jede Datei bearbeiten",
+ "This database has no sessions.": "Diese Datenbank hat keine Sitzungen.",
+ "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "Sie ist eine Datei, die das Programm öffnet, das sie nutzt: Es gibt keinen Server, also auch keine Sitzungen zum Anzeigen oder Beenden.",
+ "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Diese Datenbank ist eine Datei, die das Programm öffnet, das sie nutzt: Es gibt keinen Server, also kann keine Sitzung eine andere blockieren.",
+ "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB meldet, welche Vorgänge auf eine Sperre warten, aber nicht, welcher sie hält; deshalb gibt es keine Kette zu zeigen. Die Sitzungsübersicht kennzeichnet die wartenden Vorgänge.",
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Diese Datenbank ist eine Datei, kein Server: Es gibt keine Sitzungen, Transaktionen pro Sekunde, Cache- oder Sperrwerte anzuzeigen."
 }

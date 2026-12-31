@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, LayoutDashboard, Plus, RefreshCw, Timer, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { confirmProduction } from '../utils/environment';
-import { ENGINE_BY_TYPE } from '../utils/engines';
+import { ENGINE_BY_TYPE, isFileBased } from '../utils/engines';
 import { buildRelationalSchema, isSystemSchema } from '../utils/relationalModel';
 import ResultChart from './ResultChart';
 import styles from './DashboardView.module.css';
@@ -539,6 +539,7 @@ export default function DashboardView({ connection, toast }) {
                   sub={longest != null ? `longest query ${fmtSecs(longest)}` : null}
                 />
               </div>
+              {isFileBased(connection?.type) && <div className={styles.versionLine}>This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.</div>}
               {healthErr && <div className={styles.staleNote}>Last poll failed — showing previous snapshot</div>}
               {snap.version && <div className={styles.versionLine}>{snap.version}</div>}
             </>

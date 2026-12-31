@@ -1330,11 +1330,21 @@ export async function browseTable(rawConn, req) {
   return { ...result, ms: Date.now() - started };
 }
 
-/** MongoDB's own commands, for the Server info window: fixed ones, which only read. */
+/** MongoDB's own commands: fixed ones, on the admin database unless another is named. */
 async function askMongo(conn, fn) {
   const { toPlain } = await import('./drivers/mongoQuery.js');
   const client = await mongoConnect(conn);
-  try { return await fn(async (command) => toPlain(await client.db('admin').command(command))); } finally { await client.close(); }
+  try { return await fn(async (command, database = 'admin') => toPlain(await client.db(database).command(command))); } finally { await client.close(); }
+}
+
+/**
+ * For the session monitor and the dashboard: `fn(ask)` through the tunnel or proxy the
+ * connection names, and whatever goes wrong as { success: false, error }.
+ */
+export async function onMongo(rawConn, fn) {
+  try {
+    return await withConn(rawConn, (conn) => askMongo(conn, async (ask) => ({ success: true, ...(await fn(ask)) })));
+  } catch (err) { return { success: false, error: err.message }; }
 }
 
 /** One tab of the Server info window: { success, rows, fields }. What the tabs are is in serverInfo.js. */

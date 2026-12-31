@@ -5,6 +5,7 @@ import {
 import { api } from '../utils/api';
 import styles from './DbHealthModal.module.css';
 import { dialog } from '../utils/dialog';
+import { CATALOG_BY_TYPE, isFileBased } from '../utils/engines';
 
 /**
  * DbHealthModal — what is blocking, and what is slow.
@@ -33,9 +34,13 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
 
   const [killing, setKilling] = useState(null);
   const connectionId = connection?.id;
+  // Some databases cannot have a blocking chain. Saying why beats an error.
+  const fileBased = isFileBased(connection?.type);
+  const mongo = CATALOG_BY_TYPE[connection?.type]?.kind === 'mongodb';
+  const noChain = fileBased || mongo;
 
   const loadChain = useCallback(async () => {
-    if (!connectionId) return;
+    if (!connectionId || noChain) return;
     setLoading(true);
     try {
       const r = await api.blockingChain(connectionId, database);
@@ -46,7 +51,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
     } finally {
       setLoading(false);
     }
-  }, [connectionId, database]);
+  }, [connectionId, database, noChain]);
 
   useEffect(() => { if (open && tab === 'blocking') loadChain(); }, [open, tab, loadChain]);
 
@@ -138,7 +143,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
             <p className={styles.sub}>{connection?.name}{database ? ` · ${database}` : ''}</p>
           </div>
           <div className={styles.headActions}>
-            {tab === 'blocking' && (
+            {tab === 'blocking' && !noChain && (
               <label className={styles.autoToggle} title="Re-read every 3 seconds">
                 <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
                 auto
@@ -162,6 +167,8 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
 
         {tab === 'blocking' && (
           <div className={styles.body}>
+            {fileBased && <div className={styles.empty}>This database is a file opened by the program that uses it: there is no server, so no session can block another.</div>}
+            {mongo && <div className={styles.empty}>MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.</div>}
             {error && <div className={styles.error}>{error}</div>}
             {!error && chain && (
               <>

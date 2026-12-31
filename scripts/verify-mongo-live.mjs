@@ -13,6 +13,9 @@
  * Usage: node scripts/verify-mongo-live.mjs
  */
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { testConnection, executeQuery, introspectSchema } from '../server/drivers.js';
 
 // These fixtures write to a throwaway database through the drivers directly,
@@ -176,7 +179,102 @@ async function main() {
   else bad('SQL rejection message', String(nonsense.error).slice(0, 80));
 }
 
+/**
+ * The session monitor and the dashboard, through the real routes, against a real
+ * single server and a real replica set (transactions exist only on the latter).
+ */
+async function monitor() {
+  console.log('\nSession monitor and dashboard');
+  const dir = mkdtempSync(join(tmpdir(), 'verify-mongo-app-'));
+  process.env.DB_PATH = join(dir, 'app.db');
+  const { default: express } = await import('express');
+  const { getDb } = await import('../server/db.js');
+  const app = express();
+  app.use(express.json());
+  app.use('/admin', (await import('../server/routes/admin.js')).default);
+  const http = await new Promise((r) => { const h = app.listen(0, '127.0.0.1', () => r(h)); });
+  const post = async (path, body) => (await fetch(`http://127.0.0.1:${http.address().port}/admin${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })).json();
+  const { MongoClient } = await import('mongodb');
+  const { MongoMemoryReplSet } = await import('mongodb-memory-server');
+
+  for (const [label, start] of [['single server', () => MongoMemoryServer.create()], ['replica set', () => MongoMemoryReplSet.create({ replSet: { count: 1 } })]]) {
+    const server = await start();
+    const port = Number(new URL(server.getUri()).port);
+    const client = await new MongoClient(`mongodb://127.0.0.1:${port}/?directConnection=true`, { appName: 'verify-app' }).connect();
+    const db = client.db('shop');
+    const check = async (what, pass, detail) => (pass ? ok(`${label}: ${what}`) : bad(`${label}: ${what}`, JSON.stringify(detail)?.slice(0, 600)));
+    const until = async (fn) => {
+      for (let i = 0; i < 50; i++) { const got = await fn(); if (got) return got; await new Promise((r) => { setTimeout(r, 100); }); }
+      return null;
+    };
+    try {
+      await db.collection('orders').insertMany([{ n: 1 }, { n: 2 }]);
+      await db.collection('customers').insertOne({ n: 1 });
+      await db.createCollection('recent', { viewOn: 'orders', pipeline: [] });
+      const connectionId = Number(getDb().prepare('INSERT INTO connections (name, type, host, port, database) VALUES (?, ?, ?, ?, ?)')
+        .run(label, 'mongodb', '127.0.0.1', port, 'shop').lastInsertRowid);
+      const sessions = async () => (await post('/sessions', { connectionId }));
+
+      const idle = await sessions();
+      await check('an idle server lists no session, neither its own threads nor this question', idle.success && idle.sessions.length === 0, idle);
+
+      // A query that runs until somebody ends it.
+      const slow = db.collection('orders').findOne({ $where: 'sleep(20000) || true' }).then(() => 'ran', (e) => e.codeName || e.message);
+      const running = await until(async () => (await sessions()).sessions?.find((s) => /\$where/.test(s.query || '')));
+      await check('a running query is listed with its id, database, text and program',
+        !!running && running.pid != null && running.database === 'shop' && running.state === 'active' && running.application === 'verify-app', running || await sessions());
+
+      const busy = await post('/metrics', { connectionId });
+      const m = busy.metrics || {};
+      await check('the dashboard has sessions, size, collections, cache, longest query and version',
+        busy.success && m.sessions.total > 0 && m.dbSizeBytes > 0 && m.tableCount === 2 && /^MongoDB \d/.test(m.version) && m.longestQuerySec >= 0 && m.cacheHitPct != null, busy);
+      await check(label === 'replica set' ? 'commits and rollbacks are counted' : 'no transaction counter on a server that cannot run transactions',
+        label === 'replica set' ? m.xact && m.xact.commits != null : m.xact === null, m.xact);
+
+      process.env.ALLOW_DB_WRITES = '0';
+      const refused = await post('/kill', { connectionId, pid: running?.pid });
+      process.env.ALLOW_DB_WRITES = '1';
+      await check('read-only mode refuses to end it, and it keeps running',
+        refused.success === false && /read-only/i.test(refused.error) && !!(await sessions()).sessions.find((s) => s.pid === running?.pid), refused);
+      const killed = await post('/kill', { connectionId, pid: running?.pid });
+      const how = await slow;
+      await check('ending it interrupts the query', killed.success === true && /Interrupted/i.test(how), { killed, how });
+
+      // A write that is really waiting for a lock: the server holds them all.
+      await client.db('admin').command({ fsync: 1, lock: true });
+      let write;
+      try {
+        write = db.collection('orders').insertOne({ n: 3 }).then(() => 'ran', (e) => e.message);
+        const waiting = await until(async () => (await sessions()).sessions?.find((s) => s.state === 'waiting for lock'));
+        await check('an operation waiting for a lock is marked as waiting', !!waiting && waiting.database === 'shop', waiting || await sessions());
+      } finally { await client.db('admin').command({ fsyncUnlock: 1 }); }
+      await check('and it completes once the lock is gone', (await write) === 'ran', await write);
+
+      if (label === 'replica set') {
+        const session = client.startSession();
+        try {
+          session.startTransaction();
+          await db.collection('orders').insertOne({ n: 4 }, { session });
+          const open = (await sessions()).sessions.find((s) => s.state === 'idle in transaction');
+          await check('a transaction left open is listed, without an id to end', !!open && open.pid === null, open || await sessions());
+          await session.abortTransaction();
+        } finally { await session.endSession(); }
+      }
+    } finally {
+      await client.close();
+      await server.stop();
+    }
+  }
+  http.closeAllConnections();
+  http.close();
+  getDb().close();
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
 main()
+  .then(monitor)
   .catch((e) => { failures++; console.log('\nFATAL: ' + (e?.message || 'the test server did not start')); })
   .finally(async () => {
     try { if (mongod) await mongod.stop(); } catch { /* already down */ }

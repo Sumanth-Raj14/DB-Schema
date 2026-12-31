@@ -2905,7 +2905,6 @@
  "SQLAlchemy": "SQLAlchemy",
  "SQLite": "SQLite",
  "SQLite does not support RIGHT/FULL JOIN — flip the join direction instead.": "SQLite не підтримує RIGHT/FULL JOIN — натомість змініть напрямок JOIN.",
- "SQLite is single-user and file-based — there are no server-side sessions to list or terminate.": "SQLite — файлова база для одного користувача, тому немає серверних сеансів, які можна показати або завершити.",
  "SSH Host": "Хост SSH",
  "SSH Port": "Порт SSH",
  "SSH Private Key": "Приватний ключ SSH",
@@ -3090,7 +3089,6 @@
  "Server → start with SCHEDULER=1, then the jobs API": "Сервер → запустіть із SCHEDULER=1, а потім використовуйте API завдань",
  "Servers found": "Знайдені сервери",
  "Session monitor": "Монітор сеансів",
- "Session monitoring is not supported for this engine.": "Моніторинг сеансів не підтримується для цього рушія.",
  "Session settings": "Параметри сеансу",
  "Session {0} terminated": "Сеанс {0} завершено",
  "Sessions": "Сеанси",
@@ -4585,5 +4583,10 @@
  "Import {0}": "Імпорт {0}",
  "What was typed here has not been saved.": "Введене тут не збережено.",
  "Documentation Snapshot": "Знімок для документації",
- "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- HTML-сторінка для читання. Імпортувати її назад не можна, але, як будь-який файл, її можна редагувати"
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- HTML-сторінка для читання. Імпортувати її назад не можна, але, як будь-який файл, її можна редагувати",
+ "This database has no sessions.": "У цій базі даних немає сеансів.",
+ "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "Це файл, який відкриває програма, що його використовує: сервера немає, тож немає й сеансів, які можна було б показати чи завершити.",
+ "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Ця база даних — файл, який відкриває програма, що його використовує: сервера немає, тож жоден сеанс не може заблокувати інший.",
+ "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB повідомляє, які операції чекають на блокування, але не яка його утримує, тому ланцюжка немає. Монітор сеансів позначає операції, що чекають.",
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Ця база даних — файл, а не сервер: у ній немає сеансів, транзакцій за секунду, кешу чи блокувань, які можна показати."
 }

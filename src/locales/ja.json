@@ -2905,7 +2905,6 @@
  "SQLAlchemy": "SQLAlchemy",
  "SQLite": "SQLite",
  "SQLite does not support RIGHT/FULL JOIN — flip the join direction instead.": "SQLite は RIGHT/FULL JOIN をサポートしていません — 代わりに結合の向きを逆にしてください。",
- "SQLite is single-user and file-based — there are no server-side sessions to list or terminate.": "SQLite は単一ユーザーのファイルベースです — 一覧表示や終了の対象となるサーバー側セッションはありません。",
  "SSH Host": "SSH ホスト",
  "SSH Port": "SSH ポート",
  "SSH Private Key": "SSH 秘密鍵",
@@ -3090,7 +3089,6 @@
  "Server → start with SCHEDULER=1, then the jobs API": "サーバー → SCHEDULER=1 を指定して起動し、ジョブ API を使用",
  "Servers found": "見つかったサーバー",
  "Session monitor": "セッションモニター",
- "Session monitoring is not supported for this engine.": "このエンジンではセッションの監視はサポートされていません。",
  "Session settings": "セッション設定",
  "Session {0} terminated": "セッション {0} を終了しました",
  "Sessions": "セッション",
@@ -4585,5 +4583,10 @@
  "Import {0}": "{0} のインポート",
  "What was typed here has not been saved.": "ここに入力した内容は保存されていません。",
  "Documentation Snapshot": "ドキュメント用スナップショット",
- "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- 閲覧用の HTML ページ。再インポートはできませんが、他のファイルと同様に編集はできます"
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- 閲覧用の HTML ページ。再インポートはできませんが、他のファイルと同様に編集はできます",
+ "This database has no sessions.": "このデータベースにはセッションがありません。",
+ "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "これは利用するプログラムが直接開くファイルです。サーバーがないため、一覧表示や終了の対象となるセッションはありません。",
+ "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "このデータベースは利用するプログラムが直接開くファイルです。サーバーがないため、あるセッションが別のセッションをブロックすることはありません。",
+ "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB はどの操作がロックを待っているかは示しますが、どの操作がロックを保持しているかは示さないため、表示できるチェーンはありません。待機中の操作はセッションモニターで確認できます。",
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "このデータベースはサーバーではなくファイルです。表示できるセッション、毎秒トランザクション数、キャッシュ、ロックはありません。"
 }

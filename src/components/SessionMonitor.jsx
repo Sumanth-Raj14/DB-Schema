@@ -3,11 +3,9 @@ import { X, RefreshCw, Loader2, Activity, Ban, Check, DatabaseZap } from 'lucide
 import { api } from '../utils/api';
 import styles from './SessionMonitor.module.css';
 import { dialog } from '../utils/dialog';
+import { isFileBased } from '../utils/engines';
 
 const AUTO_REFRESH_MS = 3000;
-
-/** Engines with no server-side session concept (single-user / file-based). */
-const isUnsupported = (engine) => /sqlite/i.test(String(engine || ''));
 
 /** Format a duration in seconds (may be fractional) as a compact human string. */
 function fmtDuration(sec) {
@@ -40,7 +38,7 @@ function stateClass(state) {
  *
  * Props:
  *   connectionId  {string|number}  App-DB connection id to inspect.
- *   engine        {string}         Engine type (e.g. 'postgresql'); SQLite → unsupported empty state.
+ *   engine        {string}         Engine type (e.g. 'postgresql'); a file database → says it has no sessions.
  *   onClose       {() => void}     Close the panel (also bound to Esc + backdrop click).
  *   toast         {(msg, kind?) => void}  Optional toast reporter ('success'|'error'|'warn').
  *
@@ -48,7 +46,7 @@ function stateClass(state) {
  *       api.killSession(connectionId, pid) → { success }.
  */
 export default function SessionMonitor({ connectionId, engine, onClose, toast }) {
-  const unsupported = isUnsupported(engine);
+  const unsupported = isFileBased(engine); // no server, so no sessions
 
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -167,9 +165,9 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
           {unsupported ? (
             <div className={styles.center}>
               <DatabaseZap size={26} className={styles.muted} />
-              <div>Session monitoring is not supported for this engine.</div>
+              <div>This database has no sessions.</div>
               <div className={styles.centerSub}>
-                SQLite is single-user and file-based — there are no server-side sessions to list or terminate.
+                It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.
               </div>
             </div>
           ) : loading && !loaded ? (
@@ -222,7 +220,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
                           )}
                         </td>
                         <td className={styles.actions}>
-                          {confirmKill === pid ? (
+                          {confirmKill === pid && pid != null ? (
                             <span className={styles.confirm}>
                               <button
                                 className={`btn btn-danger ${styles.confirmYes}`}

@@ -2905,7 +2905,6 @@
  "SQLAlchemy": "SQLAlchemy",
  "SQLite": "SQLite",
  "SQLite does not support RIGHT/FULL JOIN — flip the join direction instead.": "SQLite nie obsługuje RIGHT/FULL JOIN — zamiast tego odwróć kierunek złączenia.",
- "SQLite is single-user and file-based — there are no server-side sessions to list or terminate.": "SQLite jest bazą plikową dla jednego użytkownika — nie ma sesji po stronie serwera do wyświetlenia ani zakończenia.",
  "SSH Host": "Host SSH",
  "SSH Port": "Port SSH",
  "SSH Private Key": "Klucz prywatny SSH",
@@ -3090,7 +3089,6 @@
  "Server → start with SCHEDULER=1, then the jobs API": "Serwer → uruchom z SCHEDULER=1, a następnie użyj API zadań",
  "Servers found": "Znalezione serwery",
  "Session monitor": "Monitor sesji",
- "Session monitoring is not supported for this engine.": "Monitorowanie sesji nie jest obsługiwane dla tego silnika.",
  "Session settings": "Ustawienia sesji",
  "Session {0} terminated": "Zakończono sesję {0}",
  "Sessions": "Sesje",
@@ -4585,5 +4583,10 @@
  "Import {0}": "Import {0}",
  "What was typed here has not been saved.": "To, co tu wpisano, nie zostało zapisane.",
  "Documentation Snapshot": "Migawka dokumentacyjna",
- "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Strona HTML do czytania. Nie można jej ponownie zaimportować, ale jak każdy plik można ją edytować"
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Strona HTML do czytania. Nie można jej ponownie zaimportować, ale jak każdy plik można ją edytować",
+ "This database has no sessions.": "Ta baza danych nie ma sesji.",
+ "It is a file opened by the program that uses it: there is no server, so there are no sessions to list or end.": "To plik otwierany przez program, który go używa: nie ma serwera, więc nie ma sesji do wyświetlenia ani zakończenia.",
+ "This database is a file opened by the program that uses it: there is no server, so no session can block another.": "Ta baza danych to plik otwierany przez program, który go używa: nie ma serwera, więc żadna sesja nie może blokować innej.",
+ "MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.": "MongoDB podaje, które operacje czekają na blokadę, ale nie która ją trzyma, więc nie ma łańcucha do pokazania. Monitor sesji oznacza operacje oczekujące.",
+ "This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.": "Ta baza danych to plik, a nie serwer: nie ma sesji, transakcji na sekundę, pamięci podręcznej ani blokad do pokazania."
 }
