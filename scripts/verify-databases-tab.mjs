@@ -94,6 +94,10 @@ async function main() {
     await press('Databases');
     await see(/Connect /);
     await connect('plant');
+    // It opens on the list; the diagram is one press away and stays chosen.
+    await see(/public_0/);
+    assert.equal((await tables()).length, 0, 'the diagram was drawn before it was asked for');
+    await page.click('[title="ER diagram of the live database"]');
     await see(/public_0 3 cols/);
     assert.ok((await tables()).some((t) => /^public_\d+ .*3c/.test(t)), (await tables()).slice(0, 3).join(' | '));
   });

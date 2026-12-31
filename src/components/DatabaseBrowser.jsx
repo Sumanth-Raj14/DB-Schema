@@ -69,7 +69,7 @@ export default function DatabaseBrowser() {
   const [expandedTable, setExpandedTable] = useState(null);
   const [showManager, setShowManager] = useState(false);
   const [connections, setConnections] = useState([]);
-  const [view, setView] = useState(() => places.get('view') || 'diagram'); // 'diagram' | 'list'
+  const [view, setView] = useState(() => places.get('view') || 'list'); // 'list' | 'diagram' | 'dashboard'
   useEffect(() => { places.set('view', view); }, [view]);
   const [rightPane, setRightPane] = useState(null); // null | 'ai' | 'advisor'
   const [focusRequest, setFocusRequest] = useState(null);
@@ -828,7 +828,7 @@ export default function DatabaseBrowser() {
           <div className={styles.mainPane}>
             <div className={styles.mainContent}>
               {view === 'diagram' && <LiveDiagram onNeedSchema={loadSchemaDetail} onOpenData={openTableData} compareOverlay={compareOverlay} onClearCompare={() => setCompareOverlay(null)} model={model} focusRequest={focusRequest} toast={toast} connectionId={activeConn.id} />}
-              {view === 'list' && <ListView schema={listSchema} expandedTable={expandedTable} setExpandedTable={setExpandedTable} styles={styles} />}
+              {view === 'list' && <ListView onNeedSchema={loadSchemaDetail} schema={listSchema} expandedTable={expandedTable} setExpandedTable={setExpandedTable} styles={styles} />}
               {view === 'dashboard' && <DashboardView connection={{ ...activeConn, database: activeDb || activeConn.database }} toast={toast} />}
             </div>
             {rightPane === 'ai' && (
@@ -1009,7 +1009,7 @@ export default function DatabaseBrowser() {
 }
 
 /** Compact table-card list (the non-diagram view of a connected database). */
-function ListView({ schema, expandedTable, setExpandedTable, styles }) {
+function ListView({ schema, expandedTable, setExpandedTable, styles, onNeedSchema }) {
   // Table names are only unique within a schema — a database like kipp_data_a
   // has `audit_log` in several schemas — so identify rows by schema.name.
   const multiSchema = new Set((schema.tables || []).map((t) => t.schema)).size > 1;
@@ -1024,7 +1024,11 @@ function ListView({ schema, expandedTable, setExpandedTable, styles }) {
         <div key={tid} className={styles.tableCard}>
           <div
             className={styles.tableHeader}
-            onClick={() => setExpandedTable(expandedTable === tid ? null : tid)}
+            onClick={() => {
+              setExpandedTable(expandedTable === tid ? null : tid);
+              // A big database is read by name first; opening a table reads its schema.
+              if (!table.columns) onNeedSchema?.([table.schema]);
+            }}
           >
             <div className={styles.tableInfo}>
               <Table size={16} color="var(--tint-orange-text)" />
@@ -1033,7 +1037,7 @@ function ListView({ schema, expandedTable, setExpandedTable, styles }) {
                 {table.name}
               </span>
               <span className={styles.tableType}>{table.type === 'VIEW' ? 'VIEW' : 'TABLE'}</span>
-              <span className={styles.colCount}>{table.columns.length} columns</span>
+              {table.columns && <span className={styles.colCount}>{table.columns.length} columns</span>}
             </div>
             <div className={styles.tableBadges}>
               {table.primaryKey?.length > 0 && (
@@ -1049,8 +1053,8 @@ function ListView({ schema, expandedTable, setExpandedTable, styles }) {
           </div>
 
           {expandedTable === tid && (
-            <div className={table.columns.length > 15 ? styles.columnsCompact : styles.columnsGrid}>
-              {table.columns.map(col => (
+            <div className={table.columns?.length > 15 ? styles.columnsCompact : styles.columnsGrid}>
+              {table.columns?.map(col => (
                 <div key={col.name} className={styles.columnRow}>
                   <span className={styles.colName}>
                     {col.isPk && <KeyRound size={10} color="var(--tint-orange-text)" className={styles.colIcon} />}

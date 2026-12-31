@@ -67,6 +67,18 @@ describe('the Databases tab mounts', () => {
     await vi.waitFor(() => expect(api.listVirtualFks).toHaveBeenCalledWith(7, ''))
   })
 
+  it('opens on the list, and a table whose columns are not read yet does not break it', async () => {
+    api.introspectSchema.mockResolvedValueOnce({
+      success: true, database: 'main', level: 'full',
+      tables: [{ name: 'later', schema: 'main', type: 'table', primaryKey: [], foreignKeys: [], columns: null }],
+    })
+    ctx.activeConnection = { id: 8, name: 'shop', type: 'sqlite', filepath: '/tmp/big.db' }
+    render(<DatabaseBrowser />)
+    expect((await screen.findAllByText('later')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/encountered an unexpected error/)).toBeNull()
+    expect(document.querySelector('.react-flow')).toBeNull()
+  })
+
   it.each([['compare', 'Schema compare'], ['exportSql', null]])('a %s asked for from another tab opens once the schema is there', async (name, dialog) => {
     ctx.activeConnection = { id: 7, name: 'shop', type: 'sqlite', filepath: '/tmp/shop.db' }
     ctx.browserAction = { name, at: 1 }
