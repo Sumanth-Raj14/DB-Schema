@@ -22,12 +22,11 @@ Items below were open in v2.x and are now closed.
   procedures, functions, triggers in the tree.
 - ✅ **Postgres enums + extensions** — discovered via `pg_enum`/`pg_extension` and surfaced in the tree.
 - ✅ **FK ON DELETE/UPDATE rules** — composite FKs with cascade rules now modeled and displayed.
-- ✅ **Composite FKs** — multi-column foreign keys supported end-to-end (discovery → model → ERD →
-  RelationshipModal).
+- ✅ **Composite FKs** — multi-column foreign keys supported end-to-end (discovery → model → ERD).
 - ✅ **In-diagram editing** — double-click a table → EditTableModal; rename table/columns, retype, toggle
   NN, add/drop columns → dialect-aware ALTER migration preview before apply.
-- ✅ **Relationship drag-to-create** — drag a column FK handle to another table → RelationshipModal
-  (supports composite FKs + ON DELETE/UPDATE).
+- ✅ **Relationship drag-to-create** — drag a column handle to another table's column → a
+  virtual (app-side) relationship.
 - ✅ **Multiple tabs** — per-connection tabs with per-connection introspection cache; instant switch;
   Refresh forces re-introspect.
 - ✅ **SSL options** — SSL/TLS toggle, verify-cert, configurable timeout wired into pg/mysql/mssql.

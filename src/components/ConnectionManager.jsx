@@ -15,6 +15,7 @@ import { forget } from '../utils/schemaCache';
 import { envOf, isProduction } from '../utils/environment';
 import { sslPathHints, loadPrefs } from '../utils/appPrefs';
 import Diagnostics from './Diagnostics';
+import FilePathField from './FilePathField';
 
 
 // Chip code comes from utils/engines (derived, never blank); the tint stays
@@ -510,10 +511,7 @@ export default function ConnectionManager() {
             </div>
             {isFileBased(form.type) ? (
               <div className={styles.formRow}>
-                <label className={styles.formField}>
-                  <span className={styles.formLabel}>File Path</span>
-                  <input className={styles.formInput} placeholder="e.g. C:/data/mydb.db" value={form.filepath} onChange={e => updateField('filepath', e.target.value)} />
-                </label>
+                <FilePathField value={form.filepath} onChange={(v) => updateField('filepath', v)} />
                 {form.type === 'sqlite' && (
                   <label className={styles.formField}>
                     <span className={styles.formLabel}>Encryption key (SQLCipher)</span>

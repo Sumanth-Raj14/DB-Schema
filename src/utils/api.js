@@ -87,6 +87,7 @@ export const api = {
 
   // Connections
   getConnections: () => request('/connections'),
+  browseFiles: (at) => request(`/connections/browse-files?at=${encodeURIComponent(at)}`, { allowFailure: true }),
   createConnection: (conn) => request('/connections', { method: 'POST', body: JSON.stringify(conn) }),
   updateConnection: (id, conn) => request(`/connections/${id}`, { method: 'PUT', body: JSON.stringify(conn) }),
   deleteConnection: (id) => request(`/connections/${id}`, { method: 'DELETE' }),

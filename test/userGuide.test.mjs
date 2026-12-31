@@ -67,3 +67,14 @@ test('the JDBC section says what a JDBC connection needs', () => {
     assert.ok(block.includes(needle), `the JDBC block never mentions ${needle}`);
   }
 });
+
+test('the guide covers what it once left out, and names buttons that exist', () => {
+  for (const needle of ['Bookmark', 'Cloud discovery', 'Redis keys', 'MongoDB tools', 'Directory sign-in', 'Step through…',
+    'Watch channels', 'Command-line console', 'Plug-ins', 'All schemas', 'Copy with headers', 'Show on map', 'Apply to database',
+    'Server info', 'npm run lan', 'Tools &rarr; Share &amp; collaborate']) {
+    assert.ok(guide.includes(needle), `the guide never mentions ${needle}`);
+  }
+  for (const gone of ['>Collaborate</span>', '>AI Help</span>', '>Docs</span> button']) {
+    assert.ok(!guide.includes(gone), `the guide still points at ${gone}`);
+  }
+});

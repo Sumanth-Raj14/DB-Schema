@@ -15,7 +15,7 @@ Beginner Friendly 176 Engines Live & Offline 38 Export Formats
 
 _Click any link to jump to that section_
 
-Quick Wizard AI Assistant Getting Started Schema Editor Diagram View Collaboration Exporting Learn SQL Live Databases Working With Data Reports & Barcodes Glossary PLC / InfluxDB
+Quick Wizard AI Assistant Getting Started Schema Editor Diagram View Collaboration Exporting Learn SQL Live Databases Working With Data Reports & Barcodes More Tools Glossary PLC / InfluxDB
 
 ## Quick start wizard
 
@@ -23,7 +23,7 @@ _Create a first schema by answering a few questions_
 
 ### For Complete Beginners
 
-If you're new to database schemas, click the Wizard button in the toolbar. It will guide you through creating your first schema with simple questions — no technical knowledge required!
+If you're new to database schemas, click the lightbulb button (Quick start wizard) in the top bar. It will guide you through creating your first schema with simple questions — no technical knowledge required!
 
 > What you'll get: Pre-built templates for common designs — users and orders, inventory, audit logs — plus industrial templates for temperature monitoring, production lines and quality control.
 
@@ -64,7 +64,7 @@ Ask for suggestions on tags, indexes, and data types for better performance.
 
 ### How to Use
 
-> Click the AI Help button in the toolbar to open the assistant. It's like chatting with a database expert!
+> Click the Assistant button in the top bar to open the assistant. It's like chatting with a database expert!
 
 ## 👥 Team Collaboration
 
@@ -74,14 +74,13 @@ _Share schemas with your team and track changes_
 
 | Feature | What It Does |
 | --- | --- |
-| Share Link | Generate a link to share your current schema |
-| Versions | Create named snapshots before making changes |
-| Export | Export full backup, minimal, or read-only versions |
-| Import schema | Import tables from any connected database, from SQL or from another format |
+| Share Link | Copy a link that carries the whole PLC model |
+| Versions | Save a snapshot of the PLC model and restore it later |
+| Export | Download the PLC model as a JSON file |
 
 ### Workflow Tip
 
-Before making big changes: create a version. If things go wrong, you can always restore from a previous version. Click Collaborate in the toolbar to access all features.
+Before making big changes: create a version. If things go wrong, you can always restore from a previous version. Choose Tools → Share & collaborate; Create New Version is on its Versions tab.
 
 ## 1. Getting Started
 
@@ -91,9 +90,9 @@ _Everything you need to know to start using this tool_
 
 Think of a schema like a blueprint for a building. Just as an architect draws up plans showing where every room, door, and window goes, a database schema describes the structure of your data — what information you store and how it all fits together. A schema is the shape of your data: tables (or measurements, in the PLC model) that each hold a set of columns. Connect to a live database and the editor loads its real tables and SQL types; work offline and you design the shape first and generate the SQL afterwards.
 
-### The 4 Main Tabs
+### The Main Tabs
 
-The top navigation bar has 4 tabs. Here's what each one does:
+The top navigation bar has six tabs. Learn holds the lessons and this guide, Databases holds live connections, and the other four are below:
 
 | Tab | Icon | What It Does | When To Use It |
 | --- | --- | --- | --- |
@@ -136,7 +135,7 @@ Click each cell to edit it. The most important columns are: FIELD KEY — The na
 4
 
 **Click "Apply Changes" or press Ctrl+S**  
-Your changes are saved. The red dot in the toolbar turns green when everything is saved.
+Your changes are saved. A red dot in the top bar means there are changes still to apply.
 
 ### Understanding Data Types
 
@@ -153,7 +152,7 @@ Think of data types as different containers for your data. Just like you wouldn'
 | UUID | A globally unique id — safe to generate anywhere | id UUID |
 | JSON / JSONB | Nested structures. Handy, but harder to query and index | settings JSONB |
 
-Working with the PLC model instead? Its register types (u16, f32, bit0-bit15…) have their own section at the end of this guide.
+> Working with the PLC model instead? Its register types (u16, f32, bit0-bit15…) have their own section at the end of this guide.
 
 ### Constraints: Rules for Your Data
 
@@ -233,7 +232,9 @@ Use the dropdown at the top of the Diagram to switch between 4 different visual 
 
 ### Creating Relationships (FK Drag)
 
-In the ERD diagram, each field has a small port handle (a tiny circle on the right edge). Drag from one field's port to another field to create a foreign key relationship. The tool auto-fills the FK column in the table editor for you!
+In the PLC model diagram, each field has a small port handle (a tiny circle on the right edge). Drag from one field's port to another field to create a foreign key relationship. The tool auto-fills the FK column in the table editor for you!
+
+On the Database ERD, drag from a column's handle to a column of another table, or use the Relationship button. This adds a virtual relationship: the app draws it and follows it in the data grid, and nothing is changed in the database.
 
 ## 4. Writing SQL
 
@@ -311,11 +312,11 @@ Those export the schema — the shape of the data. To export the rowsthemselves,
 | XML | Systems that speak XML; nulls are marked, not blanked | .xml |
 | Parquet | Analytics — DuckDB, Spark and pandas read it natively, and it stays small | .parquet |
 
-Just click Export / Import in the toolbar and pick a format!
+For the PLC model, click Export / Import in the Table Editor and pick a format.
 
 ### HTML Documentation
 
-Click the Docs button in the toolbar to generate a beautiful HTML documentation page of your entire schema. It includes a table of contents, field lists, constraints, and metadata — perfect for sharing with your team!
+For the PLC model, choose Tools → Generate docs; for a connected database, Databases → More → Export docs (HTML). You get an HTML documentation page of the whole schema. It includes a table of contents, field lists, constraints, and metadata — perfect for sharing with your team!
 
 ## 6. Learn SQL From Zero
 
@@ -373,7 +374,7 @@ Open Databases → New connection, pick an engine, fill in the details and press
 | PostgreSQL family | Postgres, CockroachDB, YugabyteDB, TimescaleDB, Redshift, Aurora | Host, port, database, user |
 | MySQL family | MySQL, MariaDB, Aurora MySQL | Host, port, database, user |
 | SQL Server | SQL Server, Azure Synapse | Host, port, database, user |
-| SQLite | A single database file on disk | A file path — no host or port |
+| SQLite | A single database file on disk | A file path, typed or picked with Browse… — no host or port |
 | DuckDB | SQLite's analytical cousin: a file, but built for large scans and aggregates | A file path, or blank for an in-memory scratch database |
 | ODBC | Anything with a driver installed — DB2, Informix, Teradata, Sybase, SAP HANA, Firebird, Access, Excel, CSV | A DSN name or a full connection string |
 | JDBC | Anything with a Java driver .jar — Db2, Informix, Teradata, Sybase, SAP HANA, Vertica, Trino, Hive, Firebird | A jdbc: URL and the driver jar file(s) |
@@ -427,6 +428,9 @@ Open a table's rows with Browse data in the Table Editor — or right-click it i
 
 | Control | What it does |
 | --- | --- |
+| Edit a cell | Double-click it |
+| Copy cells | Click, Shift+click or drag to mark a block, or click a row number to mark the row; then Ctrl+C, Copy cells or Copy with headers |
+| Foreign keys | The arrow button beside a value opens the row it points at |
 | Filter row | Type under a column heading to filter; text columns match anywhere, numbers match exactly |
 | Filters menu | Save the current filters (and sort) under a name and recall them later — per table, per connection |
 | Columns menu | Show, hide and reorder columns; save that arrangement as a named layout |
@@ -444,7 +448,7 @@ Press Design to change the form: hide fields you never fill in, rename labels to
 
 ### Big values and spatial columns
 
-Click the expand icon in a cell to open the value viewer. It recognises what it is looking at: JSON is formatted, XML is indented, images are shown, binary gets a hex dump, and a geometry column is drawn — points, lines and polygons, whether the database returned WKB hex (what PostGIS gives you by default), WKT or GeoJSON.
+Click the expand icon in a cell to open the value viewer. It recognises what it is looking at: JSON is formatted, XML is indented, images are shown, binary gets a hex dump, and a geometry column is drawn — points, lines and polygons, whether the database returned WKB hex (what PostGIS gives you by default), WKT or GeoJSON. When the coordinates can be longitude and latitude, Show on map draws the shape over an outline map held on this computer.
 
 ### The visual query builder
 
@@ -555,7 +559,59 @@ Constraint A rule that data must follow — like "this field can't be empty" (NN
 
 Still have questions? Press ? for keyboard shortcuts, or explore the Info and Commands tabs for more details.
 
-## 13. The PLC / InfluxDB Model
+## 13. More Tools
+
+_Where the rest is. Tools → Feature map lists everything and can be searched_
+
+### Finding and keeping things
+
+| Tool | Where | What it does |
+| --- | --- | --- |
+| Bookmarks | Right-click a table in the object tree → Bookmark | Pins it above the tree, for that connection |
+| Search in tables | Databases → More → Search in tables | Looks for a value in the data of every table |
+| Snippets | SQL Editor → Insert a snippet | Inserts saved pieces of SQL |
+| Scripts and git | SQL Editor → Scripts, History, Commit, Git log | Saved scripts, their earlier versions, and commits to a git folder on the server machine |
+| All schemas | The diagram's schema picker → All schemas | Every schema on one diagram, each in its own box |
+| Sync | Databases (Manage, once connected) → Sync… | Moves snippets, bookmarks and connections through a Google Drive, Dropbox or OneDrive folder |
+| Cloud discovery | Databases (Manage, once connected) → Cloud… | Lists managed databases in AWS, Google Cloud or Azure and turns one into a connection. It changes nothing in the cloud. The provider's library has to be installed first; the window names it |
+
+### Changing and inspecting
+
+| Tool | Where | What it does |
+| --- | --- | --- |
+| Compare schemas | Tools → Compare schemas | Lists the differences, writes the script to close them and can show them on the diagram |
+| Defaults and primary keys | Table Editor → a table → Schema | Edit Default or tick PK, read the SQL shown, then press Apply to database |
+| Views, routines and sequences | Databases → More → Views, routines & sequences | Edits views and routines, restarts a sequence or changes its step. Before a drop it lists the tables that point at the object |
+| Step through a function | Right-click a function → Step through… | PostgreSQL with the pldbgapi extension: line by line, with variables, call stack and breakpoints. Changes are rolled back unless you keep them |
+| MongoDB tools | Databases → More → MongoDB tools | Aggregation, validators and nested edits |
+| Redis keys and slow log | Databases → More → Redis keys & slow log | Edits keys and reads the slow log. Watch channels shows published messages and live commands; with sign-in on, only administrators see it |
+| Command-line console | Databases → More → Command-line console | psql, mysql or sqlcmd, already installed on your own computer. Needs write mode, and the console allowed for that connection. Not offered in network mode |
+
+### Looking after a server
+
+| Tool | Where | What it does |
+| --- | --- | --- |
+| Server info | Databases → More → Server info | What the server says about itself |
+| Session monitor, Blocking | Databases → More → Session monitor, or Blocking & performance | Who is connected and who is waiting for whom |
+| Users and privileges | Databases → More → User administration, or Database users & privileges | The database's own accounts and grants |
+| Backup and restore | Databases → More → Backup (SQL dump), or Stored dumps and restore | Writes a dump and loads one back |
+| Plug-ins | Tools → Plug-ins | Database engines and panels from one folder on the server machine. On a shared server they stay off until it is started with PLUGINS=1 |
+
+### Signing in
+
+With REQUIRE_AUTH=1 the server asks people to sign in. The first account is the owner; viewers can read and cannot change anything.
+
+Directory sign-in (LDAP or Active Directory): also set LDAP_URL and LDAP_BASE_DN, then tick Use directory account. LDAP_ADMIN_GROUP and LDAP_WRITER_GROUP name the groups that decide roles.
+
+Single sign-on (OpenID Connect): set OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_REDIRECT_URI (ending in /api/auth/oidc/callback), then press Sign in with single sign-on.
+
+### Using it from another PC
+
+Run npm run lan, or choose option 9 in start.bat. It serves the app on this PC's network address, port 5175, with sign-in required. Create the owner account first, in a browser on this PC. Databases stay read-only.
+
+The connection is plain http unless TLS_CERT and TLS_KEY point at certificate files.
+
+## 14. The PLC / InfluxDB Model
 
 Everything above applies to any database. This section covers the PLC register model — the workbench's industrial-automation side, used for mapping a Programmable Logic Controller's memory to InfluxDB time-series data. Switch to it with the PLC model (InfluxDB) pill in the Table Editor and Query Builder. If you only work with SQL databases, you can skip this section entirely — nothing else in the tool depends on it.
 
@@ -587,7 +643,7 @@ Think of data types as different containers for your data. Just like you wouldn'
 
 Two fields claiming the same memory register is the one error unique to this model. Overlapping rows are highlighted in red in the editor — check the REGcolumn and move one of them.
 
-Normal Bit fields (bit0–bit15) are meant to share one register — sixteen on/off switches packed into sixteen bits. Only non-bit overlaps are a problem.
+> Normal Bit fields (bit0–bit15) are meant to share one register — sixteen on/off switches packed into sixteen bits. Only non-bit overlaps are a problem.
 
 ### Line Protocol & InfluxDB
 

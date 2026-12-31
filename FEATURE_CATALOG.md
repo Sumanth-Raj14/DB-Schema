@@ -236,7 +236,7 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 - **Dependencies:** `src/utils/erdLayout.js` (force-directed layout), `src/utils/relationalModel.js`.
 - **Related modules:** `src/components/LiveDiagram.jsx` + `LiveDiagram.module.css`,
   `src/utils/erdLayout.js`.
-- **UI screens:** Database tab → LiveDiagram canvas, EditTableModal, RelationshipModal.
+- **UI screens:** Database tab → LiveDiagram canvas, EditTableModal.
 - **Backend services:** none for rendering; edit actions hit `/api/schema/migrate`.
 - **DB tables:** none (layout persisted to localStorage keyed by engine+database+schema).
 - **APIs:** layout writes: localStorage; migrations: `POST /api/schema/migrate`.
@@ -249,14 +249,15 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
   - Pan/zoom: cursor-anchored and center-anchored; fit-to-screen.
   - Minimap, FK crow's-foot cardinality, optional dashed relationships.
   - PK/FK/unique/nullable indicators, row-count badges, type toggle, table search, legend.
-  - Relationship drag-to-create: drag a column FK handle → RelationshipModal.
+  - Relationship drag-to-create: drag a column handle to another table's column → a virtual relationship
+    (app-side only; nothing is changed in the database).
   - Double-click table → EditTableModal.
 - **Validation rules:** layout coordinates sanitized on load; FK target must exist in schema.
 - **Edge cases:** FK-less nodes previously flung off-screen (fixed: gravity + sane spring constant);
   zoom previously anchored to origin (fixed: cursor/center-anchored).
 - **Security:** diagram is read-only by default; edit modals gated by write-mode.
 - **Status:** ✅ SQLite live-verified; Puppeteer-verified for drag, multi-select, edit modal,
-  relationship modal, zoom.
+  zoom.
 - **Future:** orthogonal edge routing, diagram layers, multiple saved diagrams, export to SVG/PNG.
 
 ### 10.4 Tree Explorer — ✅
@@ -398,13 +399,13 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
   the ERD; preview dialect-aware ALTER/DDL migrations; apply or export.
 - **Business value:** schema refactoring without leaving the visual editor; safe two-step apply flow.
 - **User roles:** editor and above (apply requires `ALLOW_DB_WRITES` server env).
-- **Inputs:** user edits in EditTableModal or RelationshipModal; existing `RelationalSchema`.
+- **Inputs:** user edits in EditTableModal; existing `RelationalSchema`.
 - **Outputs:** migration DDL preview; applied schema change; exported SQL.
 - **Dependencies:** `src/utils/ddlGenerate.js`, `src/utils/applyMigration.js`.
 - **Related modules:** `src/components/EditTableModal.jsx` + `.css`,
-  `src/components/RelationshipModal.jsx`, `src/components/SqlPreviewModal.jsx`,
+  `src/components/SqlPreviewModal.jsx`,
   `src/utils/ddlGenerate.js`, `src/utils/applyMigration.js`.
-- **UI screens:** LiveDiagram → double-click table → EditTableModal; drag FK handle → RelationshipModal;
+- **UI screens:** LiveDiagram → double-click table → EditTableModal;
   Apply/Export → SqlPreviewModal.
 - **Backend services:** `POST /api/schema/migrate` (split statements + execute).
 - **DB tables:** none (applies directly to connected live DB).
@@ -414,10 +415,6 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
   - Live ALTER migration preview (pg/mysql/sqlite/mssql dialect-aware via `ddlGenerate.js`).
   - Drop existing FKs (generates `DROP CONSTRAINT` DDL).
   - Never auto-applied — always preview first.
-- **Features (RelationshipModal):**
-  - Create FK relationships including composite (multi-column) FKs.
-  - ON DELETE / ON UPDATE action selection.
-  - DDL preview before apply.
 - **DDL utilities** (`ddlGenerate.js`): `diffTableToDDL`, `foreignKeyDDL`, `dropForeignKeyDDL`,
   `createTableDDL`, `schemaToSQL`, `dataQuery`, `splitStatements`.
 - **Schema SQL export** (`SqlPreviewModal.jsx`): full `CREATE TABLE` + FK `ALTER` script via
@@ -827,7 +824,7 @@ undo/redo, toasts — all ✅ (`Modals.jsx`, `SchemaContext.jsx`).
 - **Inputs:** `RelationalSchema`; persisted positions and meta; virtual FK records.
 - **Outputs:** the on-screen SVG canvas; PNG and SVG files; virtual FK records; a diagram embedded in
   generated documentation.
-- **UI:** `LiveDiagram.jsx` (+ `.module.css`), `EditTableModal.jsx`, `RelationshipModal.jsx`.
+- **UI:** `LiveDiagram.jsx` (+ `.module.css`), `EditTableModal.jsx`.
 - **Backend:** `GET/POST/DELETE /api/vfk` (`server/routes/vfk.js`); rendering needs no backend.
 - **DB tables:** `virtual_fks` (`connection_id`, `database`, `from_table`, `from_column`,
   `to_table`, `to_column`) — scoped per database so one physical server can carry a different logical

@@ -43,6 +43,7 @@ export default function UserGuide() {
           <a className={styles.guideQuickLink} href="#gs-connect"><Plug size={14} color="#22c55e" /> Live Databases</a>
           <a className={styles.guideQuickLink} href="#gs-data"><TableProperties size={14} color="#f59e0b" /> Working With Data</a>
           <a className={styles.guideQuickLink} href="#gs-reports"><Printer size={14} color="#ec4899" /> Reports &amp; Barcodes</a>
+          <a className={styles.guideQuickLink} href="#gs-more"><Compass size={14} color="#3b82f6" /> More Tools</a>
           <a className={styles.guideQuickLink} href="#gs-glossary"><BookOpen size={14} color="#ec4899" /> Glossary</a>
           <a className={styles.guideQuickLink} href="#gs-plc"><Cpu size={14} color="#22d3ee" /> PLC / InfluxDB</a>
         </div>
@@ -63,7 +64,7 @@ export default function UserGuide() {
               For Complete Beginners
             </h3>
             <p className={styles.guideText}>
-              If you&apos;re new to database schemas, click the <span style={{background:'var(--brand-orange)',padding:'2px 8px',borderRadius:4,color:'#000'}}>Wizard</span> button in the toolbar. 
+              If you&apos;re new to database schemas, click the lightbulb button (<strong>Quick start wizard</strong>) in the top bar. 
               It will guide you through creating your first schema with simple questions — no technical knowledge required!
             </p>
             <div className={styles.guideTip}>
@@ -143,7 +144,7 @@ export default function UserGuide() {
             </h3>
             <div className={styles.guideTip}>
               <Lightbulb size={16} />
-              <div>Click the <span style={{background:'var(--accent-primary)',padding:'2px 8px',borderRadius:4,color:'#000'}}>AI Help</span> button in the toolbar to open the assistant. It&apos;s like chatting with a database expert!</div>
+              <div>Click the <strong>Assistant</strong> button in the top bar to open the assistant. It&apos;s like chatting with a database expert!</div>
             </div>
           </div>
         </div>
@@ -168,10 +169,9 @@ export default function UserGuide() {
                 <tr><th>Feature</th><th>What It Does</th></tr>
               </thead>
               <tbody>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>Share Link</span></td><td>Generate a link to share your current schema</td></tr>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeOrange}`}>Versions</span></td><td>Create named snapshots before making changes</td></tr>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Export</span></td><td>Export full backup, minimal, or read-only versions</td></tr>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>Import schema</span></td><td>Import tables from any connected database, from SQL or from another format</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>Share Link</span></td><td>Copy a link that carries the whole PLC model</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeOrange}`}>Versions</span></td><td>Save a snapshot of the PLC model and restore it later</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Export</span></td><td>Download the PLC model as a JSON file</td></tr>
               </tbody>
             </table>
           </div>
@@ -183,7 +183,7 @@ export default function UserGuide() {
             </h3>
             <p className={styles.guideText}>
               <strong>Before making big changes:</strong> create a version. If things go wrong, you can always restore from a previous version. 
-              Click <span style={{background:'#06b6d4',padding:'2px 8px',borderRadius:4,color:'#fff'}}>Collaborate</span> in the toolbar to access all features.
+              Choose <strong>Tools &rarr; Share &amp; collaborate</strong>; <strong>Create New Version</strong> is on its <strong>Versions</strong> tab.
             </p>
           </div>
         </div>
@@ -214,10 +214,10 @@ export default function UserGuide() {
           <div className={styles.guideBlock}>
             <h3 className={styles.guideHeader}>
               <span className={styles.guideHeaderIcon} style={{background:'#064e3b'}}><Layers size={16} color="#6ee7b7" /></span>
-              The 4 Main Tabs
+              The Main Tabs
             </h3>
             <p className={styles.guideText}>
-              The top navigation bar has 4 tabs. Here&apos;s what each one does:
+              The top navigation bar has six tabs. <strong>Learn</strong> holds the lessons and this guide, <strong>Databases</strong> holds live connections, and the other four are below:
             </p>
             <table className={styles.guideTable}>
               <thead>
@@ -333,7 +333,7 @@ export default function UserGuide() {
               <span className={styles.guideStepNum}>4</span>
               <div className={styles.guideStepContent}>
                 <div className={styles.guideStepTitle}>Click &quot;Apply Changes&quot; or press Ctrl+S</div>
-                <div className={styles.guideStepDesc}>Your changes are saved. The red dot in the toolbar turns green when everything is saved.</div>
+                <div className={styles.guideStepDesc}>Your changes are saved. A red dot in the top bar means there are changes still to apply.</div>
               </div>
             </div>
           </div>
@@ -535,7 +535,10 @@ export default function UserGuide() {
               Creating Relationships (FK Drag)
             </h3>
             <p className={styles.guideText}>
-              In the ERD diagram, each field has a small <strong>port handle</strong> (a tiny circle on the right edge). Drag from one field&apos;s port to another field to create a <strong>foreign key relationship</strong>. The tool auto-fills the FK column in the table editor for you!
+              In the <strong>PLC model</strong> diagram, each field has a small <strong>port handle</strong> (a tiny circle on the right edge). Drag from one field&apos;s port to another field to create a <strong>foreign key relationship</strong>. The tool auto-fills the FK column in the table editor for you!
+            </p>
+            <p className={styles.guideText}>
+              On the <strong>Database ERD</strong>, drag from a column&apos;s handle to a column of another table, or use the <strong>Relationship</strong> button. This adds a <strong>virtual relationship</strong>: the app draws it and follows it in the data grid, and nothing is changed in the database.
             </p>
           </div>
         </div>
@@ -691,7 +694,7 @@ export default function UserGuide() {
               </tbody>
             </table>
             <p className={styles.guideText} style={{marginTop: 12}}>
-              Just click <span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>Export / Import</span> in the toolbar and pick a format!
+              For the PLC model, click <strong>Export / Import</strong> in the Table Editor and pick a format.
             </p>
           </div>
 
@@ -701,7 +704,7 @@ export default function UserGuide() {
               HTML Documentation
             </h3>
             <p className={styles.guideText}>
-              Click the <span className={`${styles.guideBadge} ${styles.guideBadgeGreen}`}>Docs</span> button in the toolbar to generate a beautiful HTML documentation page of your entire schema. 
+              For the PLC model, choose <strong>Tools &rarr; Generate docs</strong>; for a connected database, <strong>Databases &rarr; More &rarr; Export docs (HTML)</strong>. You get an HTML documentation page of the whole schema.
               It includes a table of contents, field lists, constraints, and metadata — perfect for sharing with your team!
             </p>
           </div>
@@ -821,7 +824,7 @@ export default function UserGuide() {
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeOrange}`}>PostgreSQL family</span></td><td>Postgres, CockroachDB, YugabyteDB, TimescaleDB, Redshift, Aurora</td><td>Host, port, database, user</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeOrange}`}>MySQL family</span></td><td>MySQL, MariaDB, Aurora MySQL</td><td>Host, port, database, user</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeRed}`}>SQL Server</span></td><td>SQL Server, Azure Synapse</td><td>Host, port, database, user</td></tr>
-                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>SQLite</span></td><td>A single database file on disk</td><td>A file path — no host or port</td></tr>
+                <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>SQLite</span></td><td>A single database file on disk</td><td>A file path, typed or picked with <strong>Browse…</strong> — no host or port</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgeBlue}`}>DuckDB</span></td><td>SQLite&apos;s analytical cousin: a file, but built for large scans and aggregates</td><td>A file path, or blank for an in-memory scratch database</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>ODBC</span></td><td>Anything with a driver installed — DB2, Informix, Teradata, Sybase, SAP HANA, Firebird, Access, Excel, CSV</td><td>A DSN name or a full connection string</td></tr>
                 <tr><td><span className={`${styles.guideBadge} ${styles.guideBadgePurple}`}>JDBC</span></td><td>Anything with a Java driver <code>.jar</code> — Db2, Informix, Teradata, Sybase, SAP HANA, Vertica, Trino, Hive, Firebird</td><td>A <code>jdbc:</code> URL and the driver jar file(s)</td></tr>
@@ -939,6 +942,9 @@ export default function UserGuide() {
             <table className={styles.guideTable}>
               <thead><tr><th>Control</th><th>What it does</th></tr></thead>
               <tbody>
+                <tr><td><strong>Edit a cell</strong></td><td>Double-click it</td></tr>
+                <tr><td><strong>Copy cells</strong></td><td>Click, Shift+click or drag to mark a block, or click a row number to mark the row; then Ctrl+C, <strong>Copy cells</strong> or <strong>Copy with headers</strong></td></tr>
+                <tr><td><strong>Foreign keys</strong></td><td>The arrow button beside a value opens the row it points at</td></tr>
                 <tr><td><strong>Filter row</strong></td><td>Type under a column heading to filter; text columns match anywhere, numbers match exactly</td></tr>
                 <tr><td><strong>Filters</strong> menu</td><td>Save the current filters (and sort) under a name and recall them later — per table, per connection</td></tr>
                 <tr><td><strong>Columns</strong> menu</td><td>Show, hide and reorder columns; save that arrangement as a named layout</td></tr>
@@ -979,7 +985,8 @@ export default function UserGuide() {
               Click the expand icon in a cell to open the value viewer. It recognises what it is looking at:
               JSON is formatted, XML is indented, images are shown, binary gets a hex dump, and a
               <strong> geometry column is drawn</strong> — points, lines and polygons, whether the database returned
-              WKB hex (what PostGIS gives you by default), WKT or GeoJSON.
+              WKB hex (what PostGIS gives you by default), WKT or GeoJSON. When the coordinates can be longitude and latitude,
+              <strong> Show on map</strong> draws the shape over an outline map held on this computer.
             </p>
           </div>
 
@@ -1220,11 +1227,102 @@ export default function UserGuide() {
       <div style={{textAlign:'center', padding:'24px 0', color:'#64748b', fontSize:12}}>
         Still have questions? Press <code>?</code> for keyboard shortcuts, or explore the Info and Commands tabs for more details.
       </div>
+      {/* ════════════════════════════════════════════════════ */}
+      {/*  13. More tools                                       */}
+      {/* ════════════════════════════════════════════════════ */}
+
+      <div className={styles.guideSection} id="gs-more">
+        <div className={styles.guideSectionTitle}><Compass size={18} color="#3b82f6" /> 13. More Tools</div>
+        <div className={styles.guideSectionSub}>Where the rest is. Tools &rarr; Feature map lists everything and can be searched</div>
+
+        <div className={styles.guideWrapper}>
+          <div className={styles.guideBlock}>
+            <h3 className={styles.guideHeader}>
+              <span className={styles.guideHeaderIcon} style={{background:'#1e3a5f'}}><Database size={16} color="#93c5fd" /></span>
+              Finding and keeping things
+            </h3>
+            <table className={styles.guideTable}>
+              <thead><tr><th>Tool</th><th>Where</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Bookmarks</strong></td><td>Right-click a table in the object tree &rarr; Bookmark</td><td>Pins it above the tree, for that connection</td></tr>
+                <tr><td><strong>Search in tables</strong></td><td>Databases &rarr; More &rarr; Search in tables</td><td>Looks for a value in the data of every table</td></tr>
+                <tr><td><strong>Snippets</strong></td><td>SQL Editor &rarr; Insert a snippet</td><td>Inserts saved pieces of SQL</td></tr>
+                <tr><td><strong>Scripts and git</strong></td><td>SQL Editor &rarr; Scripts, History, Commit, Git log</td><td>Saved scripts, their earlier versions, and commits to a git folder on the server machine</td></tr>
+                <tr><td><strong>All schemas</strong></td><td>The diagram&apos;s schema picker &rarr; All schemas</td><td>Every schema on one diagram, each in its own box</td></tr>
+                <tr><td><strong>Sync</strong></td><td>Databases (Manage, once connected) &rarr; Sync…</td><td>Moves snippets, bookmarks and connections through a Google Drive, Dropbox or OneDrive folder</td></tr>
+                <tr><td><strong>Cloud discovery</strong></td><td>Databases (Manage, once connected) &rarr; Cloud…</td><td>Lists managed databases in AWS, Google Cloud or Azure and turns one into a connection. It changes nothing in the cloud. The provider&apos;s library has to be installed first; the window names it</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.guideBlock}>
+            <h3 className={styles.guideHeader}>
+              <span className={styles.guideHeaderIcon} style={{background:'#1e3a5f'}}><Database size={16} color="#93c5fd" /></span>
+              Changing and inspecting
+            </h3>
+            <table className={styles.guideTable}>
+              <thead><tr><th>Tool</th><th>Where</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Compare schemas</strong></td><td>Tools &rarr; Compare schemas</td><td>Lists the differences, writes the script to close them and can show them on the diagram</td></tr>
+                <tr><td><strong>Defaults and primary keys</strong></td><td>Table Editor &rarr; a table &rarr; Schema</td><td>Edit <em>Default</em> or tick <em>PK</em>, read the SQL shown, then press <em>Apply to database</em></td></tr>
+                <tr><td><strong>Views, routines and sequences</strong></td><td>Databases &rarr; More &rarr; Views, routines &amp; sequences</td><td>Edits views and routines, restarts a sequence or changes its step. Before a drop it lists the tables that point at the object</td></tr>
+                <tr><td><strong>Step through a function</strong></td><td>Right-click a function &rarr; Step through…</td><td>PostgreSQL with the pldbgapi extension: line by line, with variables, call stack and breakpoints. Changes are rolled back unless you keep them</td></tr>
+                <tr><td><strong>MongoDB tools</strong></td><td>Databases &rarr; More &rarr; MongoDB tools</td><td>Aggregation, validators and nested edits</td></tr>
+                <tr><td><strong>Redis keys and slow log</strong></td><td>Databases &rarr; More &rarr; Redis keys &amp; slow log</td><td>Edits keys and reads the slow log. <em>Watch channels</em> shows published messages and live commands; with sign-in on, only administrators see it</td></tr>
+                <tr><td><strong>Command-line console</strong></td><td>Databases &rarr; More &rarr; Command-line console</td><td>psql, mysql or sqlcmd, already installed on your own computer. Needs write mode, and the console allowed for that connection. Not offered in network mode</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.guideBlock}>
+            <h3 className={styles.guideHeader}>
+              <span className={styles.guideHeaderIcon} style={{background:'#1e3a5f'}}><Database size={16} color="#93c5fd" /></span>
+              Looking after a server
+            </h3>
+            <table className={styles.guideTable}>
+              <thead><tr><th>Tool</th><th>Where</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Server info</strong></td><td>Databases &rarr; More &rarr; Server info</td><td>What the server says about itself</td></tr>
+                <tr><td><strong>Session monitor, Blocking</strong></td><td>Databases &rarr; More &rarr; Session monitor, or Blocking &amp; performance</td><td>Who is connected and who is waiting for whom</td></tr>
+                <tr><td><strong>Users and privileges</strong></td><td>Databases &rarr; More &rarr; User administration, or Database users &amp; privileges</td><td>The database&apos;s own accounts and grants</td></tr>
+                <tr><td><strong>Backup and restore</strong></td><td>Databases &rarr; More &rarr; Backup (SQL dump), or Stored dumps and restore</td><td>Writes a dump and loads one back</td></tr>
+                <tr><td><strong>Plug-ins</strong></td><td>Tools &rarr; Plug-ins</td><td>Database engines and panels from one folder on the server machine. On a shared server they stay off until it is started with <code>PLUGINS=1</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.guideBlock}>
+            <h3 className={styles.guideHeader}>
+              <span className={styles.guideHeaderIcon} style={{background:'#1e3a5f'}}><Database size={16} color="#93c5fd" /></span>
+              Signing in
+            </h3>
+            <p className={styles.guideText}>
+              With <code>REQUIRE_AUTH=1</code> the server asks people to sign in. The first account is the owner; viewers can read and cannot change anything.
+            </p>
+            <p className={styles.guideText}>
+              <strong>Directory sign-in (LDAP or Active Directory):</strong> also set <code>LDAP_URL</code> and <code>LDAP_BASE_DN</code>, then tick <strong>Use directory account</strong>. <code>LDAP_ADMIN_GROUP</code> and <code>LDAP_WRITER_GROUP</code> name the groups that decide roles.
+            </p>
+            <p className={styles.guideText}>
+              <strong>Single sign-on (OpenID Connect):</strong> set <code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code> and <code>OIDC_REDIRECT_URI</code> (ending in <code>/api/auth/oidc/callback</code>), then press <strong>Sign in with single sign-on</strong>.
+            </p>
+          </div>
+          <div className={styles.guideBlock}>
+            <h3 className={styles.guideHeader}>
+              <span className={styles.guideHeaderIcon} style={{background:'#1e3a5f'}}><Database size={16} color="#93c5fd" /></span>
+              Using it from another PC
+            </h3>
+            <p className={styles.guideText}>
+              Run <code>npm run lan</code>, or choose option 9 in <code>start.bat</code>. It serves the app on this PC&apos;s network address, port 5175, with sign-in required. Create the owner account first, in a browser on this PC. Databases stay read-only.
+            </p>
+            <p className={styles.guideText}>
+              The connection is plain http unless <code>TLS_CERT</code> and <code>TLS_KEY</code> point at certificate files.
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* ══════════════════════════════════════════════════════════ */}
       {/*  9. PLC / InfluxDB model — the industrial side, kept apart  */}
       {/* ══════════════════════════════════════════════════════════ */}
       <div className={styles.guideSection} id="gs-plc">
-        <div className={styles.guideSectionTitle}><Cpu size={18} color="#22d3ee" /> 13. The PLC / InfluxDB Model</div>
+        <div className={styles.guideSectionTitle}><Cpu size={18} color="#22d3ee" /> 14. The PLC / InfluxDB Model</div>
         <p className={styles.guideText}>
           Everything above applies to any database. This section covers the <strong>PLC register model</strong> —
           the workbench&apos;s industrial-automation side, used for mapping a Programmable Logic Controller&apos;s

@@ -249,13 +249,15 @@ sequenceDiagram
 
 ---
 
-### 5.4 In-diagram edit / relationship create → migration → apply
+### 5.4 In-diagram edit → migration → apply
+
+Dragging a column handle to another table's column does not come through here: it saves a virtual
+relationship in the app and changes nothing in the database.
 
 ```mermaid
 flowchart TB
   subgraph Trigger["Trigger"]
     DBL["double-click table card\n→ EditTableModal"] 
-    RDR["drag column FK handle\nto target table\n→ RelationshipModal"]
   end
 
   subgraph EditTable["EditTableModal"]
@@ -267,13 +269,7 @@ flowchart TB
     E5["drop existing FK"] --> DDL2["ddlGenerate.js\ndropForeignKeyDDL"]
   end
 
-  subgraph RelModal["RelationshipModal"]
-    R1["select FK columns\n(supports composite multi-column)"]
-    R2["ON DELETE / ON UPDATE action"]
-    R1 & R2 --> DDL3["ddlGenerate.js\nforeignKeyDDL\n→ ALTER TABLE ADD CONSTRAINT"]
-  end
-
-  DDL1 & DDL2 & DDL3 --> PREV["SqlPreviewModal\nDDL preview\n(read-only, never auto-applied)"]
+  DDL1 & DDL2 --> PREV["SqlPreviewModal\nDDL preview\n(read-only, never auto-applied)"]
 
   PREV --> GATE{"ALLOW_DB_WRITES\n= 1 ?"}
   GATE -->|no| COPY["copy-only\n(safe default)"]

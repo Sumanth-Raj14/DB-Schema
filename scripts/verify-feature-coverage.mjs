@@ -325,7 +325,8 @@ const RULES = {
   'Data Editor / Filter / Search for multiple values in a column': have('src/utils/gridPrefs.js', /export function saveFilter/),
   'Data Editor / Info Button: Display keyboard commands for the data editor': have('src/components/ShortcutsModal.jsx', /export default function ShortcutsModal/),
   'Data Editor / View | Create | Modify | Delete | Search | Sort Records': have('src/components/DataModal.jsx', /const commitEdit = async/),
-  'Data Editor / Related Table Editor Link Kind | Cardinality | Set | Mode': have('src/components/RelationshipModal.jsx', /export default function RelationshipModal/),
+  // Partly: a link between two tables is declared on the diagram and followed from the data grid; there is no cardinality, set or mode choice.
+  'Data Editor / Related Table Editor Link Kind | Cardinality | Set | Mode': have('src/components/LiveDiagram.jsx', /const addRelationship = useCallback/),
   'Data Editor / Text Editor (Extended)': have('src/components/CellViewer.jsx', /export default function CellViewer/),
   'Data Editor / Text Editor Search for long texts in a text field': have('src/components/CellViewer.jsx', /export default function CellViewer/),
   'Data Editor / Transactions Manager: DuckDB, MySQL, Microsoft SQL Server, PostgreSQL, SQLite': have('server/drivers.js', /openTxnSession/),

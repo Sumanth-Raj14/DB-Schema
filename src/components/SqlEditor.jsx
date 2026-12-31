@@ -2280,6 +2280,9 @@ ${memoryNote}`)) return;
                   {editability.editable ? `Editable · ${editability.table}` : 'Read-only results'}
                 </span>
               )}
+              {outputTab === 'results' && result?.rows?.length > 0 && editability.editable && (
+                <span className={styles.planKind}>Double-click a cell to edit</span>
+              )}
               {outputTab === 'explain' && explainResult && (
                 <span className={styles.planKind} data-actual={explainResult.actual ? 'yes' : 'no'}>
                   {explainResult.actual

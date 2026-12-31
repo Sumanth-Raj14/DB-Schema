@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The feature map is a promise to the user: every entry must name a real place.
 // These keep it from drifting into a list of things that used to exist.
 import { test } from 'node:test';
@@ -76,5 +77,31 @@ test('the headline capabilities of each phase are actually listed', () => {
     'query builder writes', 'parquet', 'jdbc', 'foundations track', 'operations track',
   ]) {
     assert.ok(names.includes(must), `"${must}" is built but missing from the feature map`);
+  }
+});
+
+// Each of these once named a button that was not there.
+test('the paths name controls that are on the screen', () => {
+  const at = (name) => FEATURE_GROUPS.flatMap((g) => g.items).find((i) => i.name === name)?.path;
+  const shows = (file) => readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8').replaceAll('&amp;', '&');
+  for (const [name, path, file, ...labels] of [
+    ['SQLite', 'Databases → New connection → SQLite → File Path → Browse…', 'FilePathField.jsx', '>File Path<', '>Browse…<'],
+    ['Search for a value in every table', 'Databases → More → Search in tables', 'DatabaseBrowser.jsx', '/> Search in tables'],
+    ['HTML documentation', 'Databases → More → Export docs (HTML)', 'DatabaseBrowser.jsx', '/> Export docs (HTML)'],
+    ['Query history', 'SQL Editor → the Query History panel', 'SqlEditor.jsx', '/> Query History'],
+    ['Export and import progress', 'Learn → Achievements → Export / Import', 'AchievementsPanel.jsx', '/> Export', '/> Import'],
+    ['Workspaces (group connections)', 'Databases → a connection → Edit → Workspace', 'ConnectionManager.jsx', '>Workspace<', 'title="Edit"'],
+    ['Share & collaborate', 'Tools → Share & collaborate', 'TopNav.jsx', '/> Share & collaborate'],
+    ['Inline edit, insert, delete', 'Data grid → double-click a cell / Add row', 'DataModal.jsx', 'onDoubleClick={() => startEdit', '/> Add row'],
+  ]) {
+    assert.equal(at(name), path);
+    for (const label of labels) assert.ok(shows(file).includes(label), `${file} no longer shows ${label}`);
+  }
+});
+
+test('no current document says a drag on the diagram opens a window', () => {
+  // The window was never opened by any screen; CHANGELOG and RELEASE_NOTES are history and stay.
+  for (const doc of ['FEATURE_CATALOG.md', 'MODULE_REFERENCE.md', 'SYSTEM_WORKFLOW.md', 'OPEN_ITEMS.md', 'TESTING_AND_VALIDATION.md']) {
+    assert.ok(!/RelationshipModal|verify-relationship/.test(readFileSync(new URL(`../${doc}`, import.meta.url), 'utf8')), doc);
   }
 });

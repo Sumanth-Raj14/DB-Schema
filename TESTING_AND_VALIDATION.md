@@ -121,7 +121,6 @@ live target for all UI verification runs.
 | `scripts/verify-askai.cjs` | AI Ask panel — NL prompt submitted, SQL extracted and displayed in result grid |
 | `scripts/verify-advisor.cjs` | Schema advisor — advisor panel lists at least one finding (UNINDEXED_FK / NO_PK), suggested SQL present |
 | `scripts/verify-edit.cjs` | Edit modal — double-click table opens EditTableModal, rename field accepts input, migration preview shown |
-| `scripts/verify-relationship.cjs` | Relationship create — drag FK handle to target table, RelationshipModal opens, composite-FK UI accessible |
 | `scripts/verify-data.cjs` | Data browser — right-click → "View data" opens DataModal, rows paginated, nulls shown as ∅ |
 | `scripts/verify-tabs.cjs` | Multiple tabs — open two connections, switch tabs, each tab retains its own introspection cache |
 | `scripts/verify-dropfk.cjs` | Drop FK — EditTableModal "drop existing FK" option present; DDL preview contains DROP CONSTRAINT |

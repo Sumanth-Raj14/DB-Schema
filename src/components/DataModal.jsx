@@ -1920,6 +1920,8 @@ export default function DataModal({ table, engine, connectionId, database, multi
                   : done ? ' · all rows loaded'
                     : loading ? ' · loading…' : ''}
             </span>
+            {/* A click or a drag marks cells, so editing has to be told. */}
+            {canEdit && view === 'grid' && <span className={styles.pageInfo}>Double-click a cell to edit</span>}
           </div>
           <div className={styles.footR}>
             {sortCol && <span className={styles.sortNote}>sorted by {sortList.map((s) => `${s.col} ${s.dir}`).join(', ')}</span>}

@@ -41,11 +41,11 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 
 ### `src/components/LiveDiagram.jsx` _(new in v3)_
 - **Purpose:** Renders a connected database's native RelationalSchema as an interactive ER diagram — no PLC conversion, real SQL types and real FK relationships.
-- **Responsibilities:** force-directed auto-layout via `erdLayout.layoutSchema`; draggable nodes with manual positions persisted per `(engine, database, schema)` in localStorage; multi-select (shift-click) and lasso (shift-drag background) with group drag; viewport culling (`visibleNodeIds`) for performance on large schemas; pan/zoom (cursor- and center-anchored); minimap; fit-to-screen; FK crow's-foot cardinality edges; optional dashed relationships; PK/FK/unique/nullable column indicators; row-count badges; type toggle; table search; schema-namespace selector; legend; grid-snap and lock-layout toggles; relationship drag-to-create (drag a column FK handle to another table → `RelationshipModal`); double-click a table → `EditTableModal`.
+- **Responsibilities:** force-directed auto-layout via `erdLayout.layoutSchema`; draggable nodes with manual positions persisted per `(engine, database, schema)` in localStorage; multi-select (shift-click) and lasso (shift-drag background) with group drag; viewport culling (`visibleNodeIds`) for performance on large schemas; pan/zoom (cursor- and center-anchored); minimap; fit-to-screen; FK crow's-foot cardinality edges; optional dashed relationships; PK/FK/unique/nullable column indicators; row-count badges; type toggle; table search; schema-namespace selector; legend; grid-snap and lock-layout toggles; relationship drag-to-create (drag a column FK handle to another table → a virtual, app-side relationship); double-click a table → `EditTableModal`.
 - **Props:** `model` (RelationalSchema), `schemaName` (initial namespace), `focusRequest`, `toast`, `connectionId`.
 - **Key internal logic:** `posKey(model, schema)` generates a stable localStorage key; `overrides` map stores only manually-moved node positions so auto-layout remains valid for untouched nodes; `visibleNodeIds` set gates React render so off-screen cards are skipped entirely.
-- **Dependencies:** `relationalModel.computeRelationships`, `erdLayout.{layoutSchema,edgePath,nodeId,visibleNodeIds}`, `EditTableModal`, `RelationshipModal`, `LiveDiagram.module.css`.
-- **Failure modes:** empty/null `model` → empty canvas; localStorage quota on position save → silently skipped; `EditTableModal`/`RelationshipModal` apply path requires `ALLOW_DB_WRITES=1`.
+- **Dependencies:** `relationalModel.computeRelationships`, `erdLayout.{layoutSchema,edgePath,nodeId,visibleNodeIds}`, `EditTableModal`, `LiveDiagram.module.css`.
+- **Failure modes:** empty/null `model` → empty canvas; localStorage quota on position save → silently skipped; `EditTableModal` apply path requires `ALLOW_DB_WRITES=1`.
 - **Perf:** viewport culling is the primary optimization — rendering is O(visible tables), not O(total tables).
 
 ### `src/components/SchemaTree.jsx` _(new in v3)_
@@ -81,13 +81,7 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
 - **Purpose:** In-diagram table structure editor — rename table, rename/retype columns, toggle NOT NULL, add/drop columns, and optionally drop existing foreign keys. Generates a reviewable ALTER DDL migration preview; never auto-applies.
 - **Props:** `table` (relational Table), `dialect` (engine key), `connectionId`, `onClose`, `toast`.
 - **Key internal logic:** `columns` state carries `originalName` to distinguish renames from new columns; `useMemo` on `diffTableToDDL` + `dropForeignKeyDDL` recomputes DDL on every edit; Apply requires two-click confirm; the actual apply goes through `applyMigration` (requires `ALLOW_DB_WRITES=1`).
-- **Dependencies:** `ddlGenerate.{diffTableToDDL,dropForeignKeyDDL}`, `applyMigration`, `EditTableModal.module.css` (shared by `RelationshipModal` and `SqlPreviewModal`).
-
-### `src/components/RelationshipModal.jsx` _(new in v3)_
-- **Purpose:** Confirm a new foreign key created by drag-to-connect in the ER diagram; preview `ADD CONSTRAINT` DDL; optionally apply (two-click, write-gated).
-- **Props:** `fromTable`, `toTable`, `initialFromColumn`, `dialect`, `connectionId`, `onClose`, `toast`.
-- **Key internal logic:** `pairs` array supports composite (multi-column) FK definitions; `foreignKeyDDL` recomputed on every pair/action change; comment-only DDL (e.g., SQLite) disables Apply.
-- **Dependencies:** `ddlGenerate.foreignKeyDDL`, `applyMigration`, `EditTableModal.module.css`.
+- **Dependencies:** `ddlGenerate.{diffTableToDDL,dropForeignKeyDDL}`, `applyMigration`, `EditTableModal.module.css` (shared by `SqlPreviewModal`).
 
 ### `src/components/DataModal.jsx`
 - **Purpose:** An editable data grid over a live table — browse, edit, insert, delete, import, export, chart, compare and report.
@@ -212,7 +206,7 @@ Cross-refs: [`ARCHITECTURE.md`](ARCHITECTURE.md), [`FEATURE_CATALOG.md`](FEATURE
   - `splitStatements(sql)` → `string[]` non-empty, non-comment-only statements (used by `applyMigration`).
   - `foreignKeyDDL(spec, dialect?)` → `ADD CONSTRAINT … FOREIGN KEY … REFERENCES …` statement; falls back to a comment when SQLite (no ALTER ADD FK).
 - **Dependencies:** `relationalModel.allTables`.
-- **Notes:** SQLite does not support `ALTER TABLE ADD FOREIGN KEY`; `foreignKeyDDL` emits a comment in that case and `RelationshipModal` disables Apply.
+- **Notes:** SQLite does not support `ALTER TABLE ADD FOREIGN KEY`; `foreignKeyDDL` emits a comment in that case.
 
 ### `src/utils/applyMigration.js` _(new in v3)_
 - **Purpose:** Execute a migration script against a connection, statement-by-statement, with toast feedback.
@@ -1119,7 +1113,7 @@ Per-engine modules lazily imported by `server/drivers.js` (`case 'odbc': return 
 
 ## Styles & assets
 
-- **CSS Modules** — one `<Component>.module.css` beside almost every component (54 stylesheets in `src/components/`). The pairing is 1:1 with a handful of deliberate exceptions: `EditTableModal.module.css` is shared by `RelationshipModal` and `SqlPreviewModal`; `TableEditorTabs.module.css` is shared by `TableEditorTabs`, `LiveDbTabs` and `UserGuide`; `SqlPreviewModal.jsx`, `RelationshipModal.jsx`, `CommandPalette.jsx`, `LiveDbTabs.jsx`, `UserGuide.jsx` and `editMeasurement.js` therefore own no stylesheet of their own. Vite compiles CSS Modules natively, so `styles.foo` resolves to a real class string inside the vitest component run too — no test configuration is needed for them.
+- **CSS Modules** — one `<Component>.module.css` beside almost every component (54 stylesheets in `src/components/`). The pairing is 1:1 with a handful of deliberate exceptions: `EditTableModal.module.css` is shared by `SqlPreviewModal`; `TableEditorTabs.module.css` is shared by `TableEditorTabs`, `LiveDbTabs` and `UserGuide`; `SqlPreviewModal.jsx`, `CommandPalette.jsx`, `LiveDbTabs.jsx`, `UserGuide.jsx` and `editMeasurement.js` therefore own no stylesheet of their own. Vite compiles CSS Modules natively, so `styles.foo` resolves to a real class string inside the vitest component run too — no test configuration is needed for them.
 - **`src/index.css`** — the global stylesheet: CSS custom properties for both themes (the single-accent palette), resets, and the shared `.btn` / `.input` / `.select` primitives that the modules compose with (`className={`btn ${styles.act}`}`).
 - **`src/assets/`** — static assets referenced by the app shell: `hero.png`, `react.svg`, `vite.svg`.
 
@@ -1132,7 +1126,7 @@ Per-engine modules lazily imported by `server/drivers.js` (`case 'odbc': return 
 - **`scripts/generate-docs.cjs`** — renders `docs/USER_GUIDE.html` to `docs/USER_GUIDE.pdf` (headless puppeteer, A4, backgrounds on) and to `.docx` via the `docx` package.
 - **`scripts/make-sample-db.cjs`** — generates a realistic relational SQLite database for verifying the discovery and ERD paths end to end. `node scripts/make-sample-db.cjs [outPath]`, default `data/sample-shop.db`.
 - **`scripts/seed-learn-db.mjs`** — seeds the deterministic e-commerce teaching dataset. `seedDatabase(db)` populates **any** better-sqlite3 handle — the on-disk `data/learn.db` for read-only lessons and fresh in-memory databases for the writable sandbox — with byte-identical data every call (a local seeded LCG), which is exactly what makes the sandbox grader's user-effect vs solution-effect comparison fair. Regenerate with `node scripts/seed-learn-db.mjs`.
-- **`scripts/verify-*.cjs`** — 14 puppeteer harnesses that drive the **real running app** and screenshot the result: `verify-advisor`, `verify-aimodal`, `verify-askai`, `verify-connections`, `verify-data`, `verify-drag`, `verify-dropfk`, `verify-edit`, `verify-erd`, `verify-explorer`, `verify-multiselect`, `verify-persist`, `verify-relationship`, `verify-tabs`. Each takes `URL` (default `http://localhost:5188`) and `OUT` (default a temp PNG) from the environment and drives the UI by visible text.
+- **`scripts/verify-*.cjs`** — 13 puppeteer harnesses that drive the **real running app** and screenshot the result: `verify-advisor`, `verify-aimodal`, `verify-askai`, `verify-connections`, `verify-data`, `verify-drag`, `verify-dropfk`, `verify-edit`, `verify-erd`, `verify-explorer`, `verify-multiselect`, `verify-persist`, `verify-tabs`. Each takes `URL` (default `http://localhost:5188`) and `OUT` (default a temp PNG) from the environment and drives the UI by visible text.
 - **`scripts/benchmark/`** — `generate-schema.mjs` (synthetic large-schema generator) and `bench.md` (recorded results).
 
 ---

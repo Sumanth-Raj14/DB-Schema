@@ -760,3 +760,21 @@
   border: 1px solid var(--border-color, #333);
   border-radius: 8px;
 }
+
+/* ── Picking a database file ── */
+.browserPathRow { display: flex; gap: 6px; }
+.browserBtn {
+  padding: 6px 10px; background: var(--input-bg); border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm); color: var(--text-main); font-size: 12px; cursor: pointer;
+}
+.browserBtn:hover { border-color: var(--border-light); }
+.browser { display: flex; flex-direction: column; gap: 3px; }
+.browserList {
+  display: flex; flex-direction: column; max-height: 200px; overflow: auto;
+  border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+}
+.browserEntry {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px 9px;
+  background: none; border: 0; color: var(--text-main); font-size: 12px; text-align: left; cursor: pointer;
+}
+.browserEntry:hover { background: var(--bg-raised); }

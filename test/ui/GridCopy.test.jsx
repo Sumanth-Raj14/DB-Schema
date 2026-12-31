@@ -54,6 +54,17 @@ describe('copying cells from the grid', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('total\tstatus\n10\tpaid'))
   })
 
+  it('says on screen that a cell is edited by double-click, when one can be', async () => {
+    await open()
+    expect(screen.queryByText('Double-click a cell to edit')).toBeNull()   // no primary key
+    cleanup()
+    const keyed = { ...table, primaryKey: ['customer'], columns: columns.map((c) => ({ ...c, isPk: c.name === 'customer' })) }
+    render(<DataModal table={keyed} engine="postgres" connectionId={1} onClose={() => {}} toast={vi.fn()} />)
+    expect(await screen.findByText('Double-click a cell to edit')).toBeTruthy()
+    fireEvent.doubleClick(cell('10'))
+    expect(document.querySelector('tbody input')).toBeTruthy()
+  })
+
   it('a row number marks the whole row', async () => {
     await open()
     fireEvent.mouseDown(screen.getAllByTitle('Select the whole row for copying')[1])
