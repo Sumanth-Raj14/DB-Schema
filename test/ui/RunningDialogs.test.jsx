@@ -7,6 +7,7 @@ vi.mock('../../src/utils/api', () => ({
     listDumps: vi.fn(), readDump: vi.fn(), restoreDump: vi.fn(),
     listDbRoles: vi.fn(), listDbGrants: vi.fn(), previewRoleSql: vi.fn(), createDbRole: vi.fn(),
     executeQuery: vi.fn(), objectDependencies: vi.fn(), bulkInsert: vi.fn(), applyMigration: vi.fn(),
+    getConnections: vi.fn(() => Promise.resolve({ connections: [] })),
   },
 }))
 import { api } from '../../src/utils/api'
@@ -218,6 +219,7 @@ describe('text selected inside and released outside', () => {
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.click(button('Apply'))
     fireEvent.click(button('Confirm apply'))
+    await act(async () => {})   // the connection is looked up before anything is sent
     tryToClose(view, onClose)
     // A request that throws must not leave the window stuck, or the failure unsaid.
     await call.fail(new Error('connection reset'))

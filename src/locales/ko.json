@@ -66,7 +66,6 @@
  ", skipped {0}": ", 건너뜀 {0}",
  ", so it opened the server's default one. Set the database in Databases → Manage → Edit.": "서버의 기본 데이터베이스를 열었습니다. 데이터베이스 → 관리 → 편집에서 데이터베이스를 설정하세요.",
  "- All data including measurements, rows, and config": "- 측정값, 행, 구성을 포함한 모든 데이터",
- "- Cannot be imported back (for documentation)": "- 다시 가져올 수 없음 (문서용)",
  "- Only measurements and field keys": "- 측정값과 필드 키만",
  "- TABLE": "- TABLE",
  ". Each measurement becomes a table with its time, tags and fields. For InfluxDB, QuestDB and others.": ". 각 측정값은 시간, 태그, 필드가 있는 테이블이 됩니다. InfluxDB, QuestDB 등에 사용합니다.",
@@ -2597,7 +2596,6 @@
  "Read the constraint name in the message. For a foreign key, insert the parent first or fix the key; for a check, fix the value to satisfy the rule.": "메시지의 제약 조건 이름을 확인하세요. 외래 키라면 부모를 먼저 삽입하거나 키를 수정하고, CHECK라면 규칙을 충족하도록 값을 수정하세요.",
  "Read the message — \"no such table\", \"no such column\" and \"syntax error near\" each point straight at the problem.": "메시지를 확인하세요 — \"no such table\", \"no such column\", \"syntax error near\"는 각각 문제를 바로 가리킵니다.",
  "Read the message — it names the table and column. Then fix the value rather than dropping the constraint.": "메시지를 확인하세요 — 테이블과 열 이름이 나옵니다. 그런 다음 제약 조건을 삭제하지 말고 값을 수정하세요.",
- "Read-only Snapshot": "읽기 전용 스냅샷",
  "Read-only results": "읽기 전용 결과",
  "Read-only sandbox — only SELECT / WITH queries run.": "읽기 전용 샌드박스 — SELECT / WITH 쿼리만 실행됩니다.",
  "Read-only transaction": "읽기 전용 트랜잭션",
@@ -4585,5 +4583,7 @@
  "For the PLC model: share link, saved versions, export and the activity log.": "PLC 모델용: 공유 링크, 저장된 버전, 내보내기, 활동 로그.",
  "User guide (14 sections)": "사용자 가이드(14개 섹션)",
  "Import {0}": "{0} 가져오기",
- "What was typed here has not been saved.": "여기에 입력한 내용이 저장되지 않았습니다."
+ "What was typed here has not been saved.": "여기에 입력한 내용이 저장되지 않았습니다.",
+ "Documentation Snapshot": "문서용 스냅샷",
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- 읽기용 HTML 페이지입니다. 다시 가져올 수는 없지만 다른 파일처럼 편집할 수 있습니다"
 }

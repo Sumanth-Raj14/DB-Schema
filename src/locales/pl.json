@@ -66,7 +66,6 @@
  ", skipped {0}": ", pominięto {0}",
  ", so it opened the server's default one. Set the database in Databases → Manage → Edit.": ", więc otwarto domyślną bazę serwera. Ustaw bazę danych w Bazy danych → Zarządzaj → Edytuj.",
  "- All data including measurements, rows, and config": "- Wszystkie dane, w tym pomiary, wiersze i konfiguracja",
- "- Cannot be imported back (for documentation)": "- Nie można jej ponownie zaimportować (do dokumentacji)",
  "- Only measurements and field keys": "- Tylko pomiary i klucze pól",
  "- TABLE": "- TABELA",
  ". Each measurement becomes a table with its time, tags and fields. For InfluxDB, QuestDB and others.": ". Każdy pomiar staje się tabelą z czasem, tagami i polami. Dla InfluxDB, QuestDB i innych.",
@@ -2597,7 +2596,6 @@
  "Read the constraint name in the message. For a foreign key, insert the parent first or fix the key; for a check, fix the value to satisfy the rule.": "Przeczytaj nazwę ograniczenia w komunikacie. Dla klucza obcego najpierw wstaw wiersz nadrzędny lub popraw klucz; dla CHECK popraw wartość tak, aby spełniała regułę.",
  "Read the message — \"no such table\", \"no such column\" and \"syntax error near\" each point straight at the problem.": "Przeczytaj komunikat — \"no such table\", \"no such column\" i \"syntax error near\" wskazują wprost na problem.",
  "Read the message — it names the table and column. Then fix the value rather than dropping the constraint.": "Przeczytaj komunikat — podaje tabelę i kolumnę. Potem popraw wartość, zamiast usuwać ograniczenie.",
- "Read-only Snapshot": "Migawka tylko do odczytu",
  "Read-only results": "Wyniki tylko do odczytu",
  "Read-only sandbox — only SELECT / WITH queries run.": "Piaskownica tylko do odczytu — działają wyłącznie zapytania SELECT / WITH.",
  "Read-only transaction": "Transakcja tylko do odczytu",
@@ -4585,5 +4583,7 @@
  "For the PLC model: share link, saved versions, export and the activity log.": "Dla modelu PLC: link udostępniania, zapisane wersje, eksport i dziennik aktywności.",
  "User guide (14 sections)": "Podręcznik użytkownika (14 rozdziałów)",
  "Import {0}": "Import {0}",
- "What was typed here has not been saved.": "To, co tu wpisano, nie zostało zapisane."
+ "What was typed here has not been saved.": "To, co tu wpisano, nie zostało zapisane.",
+ "Documentation Snapshot": "Migawka dokumentacyjna",
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Strona HTML do czytania. Nie można jej ponownie zaimportować, ale jak każdy plik można ją edytować"
 }

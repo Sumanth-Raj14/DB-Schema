@@ -246,3 +246,29 @@ test('a new default and primary key on existing columns, per engine', () => {
   // A caller that does not say what the key was (the diagram's editor) gets neither.
   assert.deepEqual(diffTableToDDL({ ...before, primaryKey: undefined }, edited({}, { isPk: true, default: 'x' }), 'postgresql'), []);
 });
+
+test('mssql: a change to NULL / NOT NULL alone writes ALTER COLUMN with the whole type', () => {
+  const run = (orig, edited, key = []) => diffTableToDDL(
+    { schema: 'dbo', name: 'orders', primaryKey: key, columns: [{ name: 'note', type: 'nvarchar(50)', ...orig }] },
+    { name: 'orders', columns: [{ name: 'note', originalName: 'note', type: 'nvarchar(50)', isPk: !!key.length, ...edited }] },
+    'mssql',
+  );
+  assert.deepEqual(run({ nullable: true }, { nullable: false }), ['ALTER TABLE [dbo].[orders] ALTER COLUMN [note] nvarchar(50) NOT NULL;']);
+  assert.deepEqual(run({ nullable: false }, { nullable: true }), ['ALTER TABLE [dbo].[orders] ALTER COLUMN [note] nvarchar(50) NULL;']);
+  // Leaving the key and becoming nullable: the key is dropped first, or the server refuses.
+  const out = run({ nullable: false }, { nullable: true, isPk: false }, ['note']);
+  assert.equal(out.length, 2);
+  assert.match(out[0], /DROP CONSTRAINT/);
+  assert.equal(out[1], 'ALTER TABLE [dbo].[orders] ALTER COLUMN [note] nvarchar(50) NULL;');
+});
+
+test('postgresql: the key is dropped before a column that was in it may take NULL', () => {
+  const out = diffTableToDDL(
+    { schema: 's', name: 't', primaryKey: ['note'], indexes: [{ name: 't_pkey', primary: true }], columns: [{ name: 'note', type: 'text', nullable: false }] },
+    { name: 't', columns: [{ name: 'note', originalName: 'note', type: 'text', nullable: true, isPk: false }] },
+    'postgresql',
+  );
+  const at = (re) => out.findIndex((s) => re.test(s));
+  assert.ok(at(/DROP CONSTRAINT|DROP PRIMARY KEY/i) >= 0, out.join('\n'));
+  assert.ok(at(/DROP CONSTRAINT|DROP PRIMARY KEY/i) < at(/DROP NOT NULL/), out.join('\n'));
+});

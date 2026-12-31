@@ -82,6 +82,28 @@ export function keyDefaultChanges(before, edited) {
   return { defaults, primaryKey: [...kept, ...ticked.filter((c) => !kept.includes(c))].map((c) => c.name) };
 }
 
+/**
+ * What `api.sqliteRebuild` needs for a default or key change on SQLite, which can
+ * ALTER neither, or null when there is none. `mixed`: there are other changes too,
+ * and the rebuild does its own change alone.
+ */
+export function sqliteRebuildChange(before, edited) {
+  const { defaults, primaryKey } = keyDefaultChanges(before, edited);
+  if (!defaults.length && !primaryKey) return null;
+  const was = new Map(before.columns.map((c) => [c.name, c]));
+  const nulls = edited.columns.filter((c) => was.has(c.originalName) && (c.nullable !== false) !== was.get(c.originalName).nullable);
+  const others = diffTableToDDL(before, { name: edited.name, columns: edited.columns.map((c) => ({ ...c, nullable: was.get(c.originalName)?.nullable ?? c.nullable })) }, 'sqlite');
+  return {
+    mixed: others.length > 0,
+    change: {
+      table: before.name,
+      defaults: Object.fromEntries(defaults.map((c) => [c.originalName, String(c.default ?? '').trim()])),
+      primaryKey,
+      notNull: Object.fromEntries(nulls.map((c) => [c.originalName, c.nullable === false])),
+    },
+  };
+}
+
 /** ALTER for one column's new default; `col.default` empty takes it away. */
 function defaultDDL(table, col, dialect, q) {
   const value = String(col.default ?? '').trim();
@@ -172,6 +194,7 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
   const defaults = can.default ? changed.defaults : [];
   const primaryKey = can.key ? changed.primaryKey : null;
   const restated = new Set();   // columns whose new default went into a CHANGE
+  const afterKey = [];          // columns that turn nullable as they leave the key
 
   for (const col of edited.columns) {
     if (!col.originalName) {
@@ -187,6 +210,8 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
     const renamed = col.name !== col.originalName;
     const retyped = (col.type || '') !== (orig.type || '');
     const nullChanged = (col.nullable === false) !== (orig.nullable === false);
+    // A key column cannot take NULL, so that change waits until the key is gone.
+    const nullStmts = col.nullable !== false && primaryKey && before.primaryKey.includes(col.originalName) ? afterKey : stmts;
 
     if (isMysql(dialect)) {
       // MySQL folds rename+type+null into one CHANGE statement. It states the whole
@@ -213,32 +238,30 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
     }
     if (retyped) {
       if (isSqlite(dialect)) stmts.push(`-- SQLite cannot ALTER column type for ${col.name}; recreate the table to change it.`);
-      else if (isMssql(dialect)) stmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.type}${col.nullable === false ? ' NOT NULL' : ''};`);
       // Oracle has no ALTER COLUMN … TYPE; nullability is left to the block below
       // so a MODIFY never restates a NOT NULL the column already has (ORA-01442).
       else if (isOracle(dialect)) stmts.push(`ALTER TABLE ${tref} MODIFY (${q(col.name)} ${col.type});`);
+      else if (isMssql(dialect)) { /* one statement with nullability, below */ }
       else stmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} TYPE ${col.type};`);
+    }
+    // T-SQL writes type and nullability in one ALTER COLUMN that states both:
+    // nullability left out means NULL.
+    if (isMssql(dialect) && (retyped || nullChanged)) {
+      const sql = `ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.type || orig.type} ${col.nullable === false ? 'NOT NULL' : 'NULL'};`;
+      nullStmts.push(sql);
     }
     if (nullChanged && !isMysql(dialect) && !isMssql(dialect)) {
       if (isSqlite(dialect)) stmts.push(`-- SQLite cannot change NULL/NOT NULL for ${col.name} in place.`);
       else if (isQuest(dialect)) stmts.push(`-- QuestDB cannot change NULL/NOT NULL for ${col.name} in place.`);
-      else if (isOracle(dialect)) stmts.push(`ALTER TABLE ${tref} MODIFY (${q(col.name)} ${col.nullable === false ? 'NOT NULL' : 'NULL'});`);
-      else stmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.nullable === false ? 'SET' : 'DROP'} NOT NULL;`);
+      else if (isOracle(dialect)) nullStmts.push(`ALTER TABLE ${tref} MODIFY (${q(col.name)} ${col.nullable === false ? 'NOT NULL' : 'NULL'});`);
+      else nullStmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.nullable === false ? 'SET' : 'DROP'} NOT NULL;`);
     }
   }
 
-  // SQL Server wants a key column NOT NULL first; the block above leaves its nulls alone.
-  if (isMssql(dialect) && primaryKey) {
-    for (const col of edited.columns) {
-      const orig = beforeByName.get(col.originalName);
-      if (orig && col.isPk && col.nullable === false && orig.nullable !== false && col.type === orig.type) {
-        stmts.push(`ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.type} NOT NULL;`);
-      }
-    }
-  }
   for (const col of defaults) if (!restated.has(col)) stmts.push(defaultDDL(tref, col, dialect, q));
   // Before the drops: dropping a key column would take the constraint with it.
   if (primaryKey) stmts.push(keyDDL(tref, before, primaryKey, dialect, q));
+  stmts.push(...afterKey);
 
   // Dropped columns.
   for (const c of before.columns) {

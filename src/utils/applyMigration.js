@@ -1,5 +1,14 @@
 import { api } from './api';
 import { splitStatements } from './ddlGenerate';
+import { confirmProduction } from './environment';
+
+/** A production connection asks for its name to be typed before anything is applied. */
+export async function confirmTarget(connectionId, count, toast) {
+  const r = await api.getConnections();
+  if (!r.connections) { toast?.(r.error, 'error'); return false; }
+  const conn = r.connections.find((c) => String(c.id) === String(connectionId));
+  return confirmProduction(conn, `apply ${count} DDL statement${count !== 1 ? 's' : ''}`);
+}
 
 /**
  * Apply a migration script to a connection, statement-by-statement.
@@ -11,6 +20,7 @@ import { splitStatements } from './ddlGenerate';
 export async function applyMigration(connectionId, sql, toast) {
   const stmts = splitStatements(sql);
   if (!stmts.length) { toast?.('Nothing to apply (comments only)', 'warn'); return { applied: 0, ok: false }; }
+  if (!await confirmTarget(connectionId, stmts.length, toast)) return { applied: 0, ok: false };
   const results = await api.applyMigration(connectionId, stmts);
   const failed = results.find((r) => !r.success);
   const applied = results.filter((r) => r.success).length;

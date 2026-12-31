@@ -66,7 +66,6 @@
  ", skipped {0}": ", übersprungen {0}",
  ", so it opened the server's default one. Set the database in Databases → Manage → Edit.": ", daher wurde die Standarddatenbank des Servers geöffnet. Legen Sie die Datenbank unter Datenbanken → Verwalten → Bearbeiten fest.",
  "- All data including measurements, rows, and config": "- Alle Daten einschließlich Messungen, Zeilen und Konfiguration",
- "- Cannot be imported back (for documentation)": "- Kann nicht wieder importiert werden (zur Dokumentation)",
  "- Only measurements and field keys": "- Nur Messungen und Feldschlüssel",
  "- TABLE": "- TABELLE",
  ". Each measurement becomes a table with its time, tags and fields. For InfluxDB, QuestDB and others.": ". Jede Messung wird zu einer Tabelle mit Zeit, Tags und Feldern. Für InfluxDB, QuestDB und andere.",
@@ -2597,7 +2596,6 @@
  "Read the constraint name in the message. For a foreign key, insert the parent first or fix the key; for a check, fix the value to satisfy the rule.": "Lesen Sie den Constraint-Namen in der Meldung. Fügen Sie bei einem Fremdschlüssel zuerst die übergeordnete Zeile ein oder korrigieren Sie den Schlüssel; korrigieren Sie bei einem CHECK den Wert, sodass er die Regel erfüllt.",
  "Read the message — \"no such table\", \"no such column\" and \"syntax error near\" each point straight at the problem.": "Lesen Sie die Meldung — \"no such table\", \"no such column\" und \"syntax error near\" zeigen jeweils direkt auf das Problem.",
  "Read the message — it names the table and column. Then fix the value rather than dropping the constraint.": "Lesen Sie die Meldung — sie nennt Tabelle und Spalte. Korrigieren Sie dann den Wert, statt den Constraint zu löschen.",
- "Read-only Snapshot": "Schreibgeschützter Snapshot",
  "Read-only results": "Schreibgeschützte Ergebnisse",
  "Read-only sandbox — only SELECT / WITH queries run.": "Schreibgeschützte Sandbox — nur SELECT- / WITH-Abfragen werden ausgeführt.",
  "Read-only transaction": "Schreibgeschützte Transaktion",
@@ -4585,5 +4583,7 @@
  "For the PLC model: share link, saved versions, export and the activity log.": "Für das PLC-Modell: Freigabelink, gespeicherte Versionen, Export und Aktivitätsprotokoll.",
  "User guide (14 sections)": "Benutzerhandbuch (14 Abschnitte)",
  "Import {0}": "{0} importieren",
- "What was typed here has not been saved.": "Die Eingaben hier wurden nicht gespeichert."
+ "What was typed here has not been saved.": "Die Eingaben hier wurden nicht gespeichert.",
+ "Documentation Snapshot": "Dokumentations-Snapshot",
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Eine HTML-Seite zum Lesen. Sie kann nicht wieder importiert werden, lässt sich aber wie jede Datei bearbeiten"
 }

@@ -66,7 +66,6 @@
  ", skipped {0}": ", ignorate: {0}",
  ", so it opened the server's default one. Set the database in Databases → Manage → Edit.": ", quindi ha aperto quello predefinito del server. Impostare il database in Database → Gestisci → Modifica.",
  "- All data including measurements, rows, and config": "- Tutti i dati, comprese misure, righe e configurazione",
- "- Cannot be imported back (for documentation)": "- Non può essere reimportato (a scopo di documentazione)",
  "- Only measurements and field keys": "- Solo misure e chiavi dei campi",
  "- TABLE": "- TABLE",
  ". Each measurement becomes a table with its time, tags and fields. For InfluxDB, QuestDB and others.": ". Ogni misura diventa una tabella con il suo tempo, i tag e i campi. Per InfluxDB, QuestDB e altri.",
@@ -2597,7 +2596,6 @@
  "Read the constraint name in the message. For a foreign key, insert the parent first or fix the key; for a check, fix the value to satisfy the rule.": "Leggere il nome del vincolo nel messaggio. Per una chiave esterna, inserire prima il padre o correggere la chiave; per un CHECK, correggere il valore in modo che rispetti la regola.",
  "Read the message — \"no such table\", \"no such column\" and \"syntax error near\" each point straight at the problem.": "Leggere il messaggio: \"no such table\", \"no such column\" e \"syntax error near\" indicano ciascuno direttamente il problema.",
  "Read the message — it names the table and column. Then fix the value rather than dropping the constraint.": "Leggere il messaggio: nomina la tabella e la colonna. Poi correggere il valore invece di eliminare il vincolo.",
- "Read-only Snapshot": "Snapshot di sola lettura",
  "Read-only results": "Risultati di sola lettura",
  "Read-only sandbox — only SELECT / WITH queries run.": "Sandbox di sola lettura: vengono eseguite solo query SELECT / WITH.",
  "Read-only transaction": "Transazione di sola lettura",
@@ -4585,5 +4583,7 @@
  "For the PLC model: share link, saved versions, export and the activity log.": "Per il modello PLC: link di condivisione, versioni salvate, esportazione e registro attività.",
  "User guide (14 sections)": "Guida utente (14 sezioni)",
  "Import {0}": "Importa {0}",
- "What was typed here has not been saved.": "Quello che è stato scritto qui non è stato salvato."
+ "What was typed here has not been saved.": "Quello che è stato scritto qui non è stato salvato.",
+ "Documentation Snapshot": "Istantanea di documentazione",
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- Una pagina HTML da leggere. Non può essere reimportata, ma come ogni file può essere modificata"
 }

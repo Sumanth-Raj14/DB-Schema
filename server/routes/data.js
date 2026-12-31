@@ -13,7 +13,7 @@ export { makeBinder } from '../bind.js';
 import { makeBinder, pageClause, LITERAL_LIMIT } from '../bind.js';
 import { questdbPage } from '../drivers/pgTimeseries.js';
 import { getDb } from '../db.js';
-import { executeQuery, executeTransaction, resolveKind, txnExec, introspectSchema, mongoOp, browseTable } from '../drivers.js';
+import { executeQuery, executeTransaction, resolveKind, txnExec, introspectSchema, mongoOp, browseTable, withConn } from '../drivers.js';
 import { writesAllowed } from '../writeGate.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
 import { redisTypeOp } from '../drivers/nosql.js';
@@ -891,7 +891,8 @@ router.post('/redis', async (req, res) => {
     const conn = loadConnection(connectionId);
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     if (resolveKind(conn.type) !== 'redis') return res.status(400).json({ success: false, error: 'This operation is for Redis connections.' });
-    res.json(await redisTypeOp(conn, req.body, !isWrite));
+    // withConn opens the connection's SSH tunnel or proxy, as the watch does.
+    res.json(await withConn(conn, (c) => redisTypeOp(c, req.body, !isWrite)));
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

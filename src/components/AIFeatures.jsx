@@ -3,6 +3,7 @@ import { useSchema } from '../contexts/SchemaContext';
 import { api, auth } from '../utils/api';
 import { dialog } from '../utils/dialog';
 import { SCHEMA_GEN_SYSTEM, buildSchemaGenMessages, parseSchemaResponse } from '../utils/aiSchema';
+import { generateDocs } from '../utils/exportUtils';
 import styles from './Modals.module.css';
 import {
   Bot, X, Send, Sparkles, Lightbulb, Code, Database,
@@ -380,7 +381,15 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
   };
 
   const exportSchema = (format) => {
-    const data = { measurements, rows, config };
+    // The snapshot is a page to read: the JSON import cannot take it back.
+    if (format === 'documentation') {
+      const { error } = generateDocs(measurements, rows, config);
+      toast(error || `Schema exported as ${format}`, error ? 'error' : 'success');
+      return;
+    }
+    const data = format === 'minimal'
+      ? { measurements, rows: rows.map(({ sub, key }) => ({ sub, key })) }
+      : { measurements, rows, config };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -594,14 +603,14 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
               </button>
               
               <button
-                onClick={() => exportSchema('readonly')}
+                onClick={() => exportSchema('documentation')}
                 style={{
                   background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
                   borderRadius: 8, padding: 12, color: 'var(--text-main)',
                   cursor: 'pointer', textAlign: 'left', fontSize: 12
                 }}
               >
-                <strong>Read-only Snapshot</strong> - Cannot be imported back (for documentation)
+                <strong>Documentation Snapshot</strong> - An HTML page to read. It cannot be imported back, but like any file it can be edited
               </button>
             </div>
           </div>

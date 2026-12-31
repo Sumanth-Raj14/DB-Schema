@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { X, Plus, Trash2, Copy, KeyRound, Play, Loader2, Link2 } from 'lucide-react';
-import { diffTableToDDL, dropForeignKeyDDL, createTableDDL, createIndexDDL } from '../utils/ddlGenerate';
-import { applyMigration } from '../utils/applyMigration';
+import { diffTableToDDL, dropForeignKeyDDL, createTableDDL, createIndexDDL, canAlter, sqliteRebuildChange } from '../utils/ddlGenerate';
+import { applyMigration, confirmTarget } from '../utils/applyMigration';
+import { api } from '../utils/api';
 import { backdrop } from '../utils/backdrop';
 import styles from './EditTableModal.module.css';
 import { dialog } from '../utils/dialog';
@@ -26,10 +27,11 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
 
   const before = useMemo(
     // With the schema: a bare name alters whichever table of that name the server finds first.
-    () => ({ schema: table.schema, name: table.name, columns: table.columns.map((c) => ({ ...c, nullable: c.nullable !== false })) }),
+    // The key and the indexes (PostgreSQL drops a key by name) are what make a key change possible.
+    () => ({ schema: table.schema, name: table.name, primaryKey: table.primaryKey || [], indexes: table.indexes, columns: table.columns.map((c) => ({ ...c, nullable: c.nullable !== false })) }),
     [table]
   );
-  const ddl = useMemo(() => {
+  const altered = useMemo(() => {
     const stmts = [];
     if (create) {
       // Create mode: CREATE TABLE with an inline PRIMARY KEY from the PK toggles.
@@ -55,8 +57,37 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
     return stmts;
   }, [create, before, name, columns, droppedFks, table, dialect, indexes]);
 
+  // SQLite cannot ALTER a key: the server writes the table rebuild, shown before it runs.
+  const rebuild = useMemo(
+    () => (!create && dialect === 'sqlite' ? sqliteRebuildChange(before, { name, columns }) : null),
+    [create, dialect, before, name, columns],
+  );
+  const mixed = !!rebuild && (rebuild.mixed || droppedFks.size > 0 || indexes.some((ix) => ix.columns.length));
+  const rebuildKey = rebuild && !mixed && connectionId != null ? JSON.stringify(rebuild.change) : null;
+  const [plan, setPlan] = useState(null); // { key, statements | error }
+  useEffect(() => {
+    if (!rebuildKey) return undefined;
+    let off = false;
+    api.sqliteRebuild({ connectionId, ...JSON.parse(rebuildKey) })
+      .then((r) => { if (!off) setPlan({ key: rebuildKey, statements: r.success ? r.statements : null, error: r.error }); })
+      .catch((err) => { if (!off) setPlan({ key: rebuildKey, error: err.message }); });
+    return () => { off = true; };
+  }, [rebuildKey, connectionId]);
+  const planned = plan && plan.key === rebuildKey ? plan : null;
+
+  const ddl = useMemo(() => {
+    if (!rebuild) return altered;
+    if (mixed) return ['-- On SQLite a default or primary key change rebuilds the table by itself. Apply the other changes first, or undo them.'];
+    if (planned?.statements) return planned.statements.map((s) => `${s};`);
+    return [planned?.error ? `-- ${planned.error}` : '-- Reading the table…'];
+  }, [rebuild, mixed, altered, planned]);
+  // Only comments, or a rebuild not read yet: nothing to run.
+  const canApply = rebuild ? !!planned?.statements : ddl.length > 0;
+
   const update = (i, field, value) => setColumns((cols) => cols.map((c, j) => (j === i ? { ...c, [field]: value } : c)));
-  const togglePk = (i) => setColumns((cols) => cols.map((c, j) => (j === i ? { ...c, isPk: !c.isPk } : c)));
+  // A key column cannot be empty, so ticking it also sets NN, where it can be seen.
+  const togglePk = (i) => setColumns((cols) => cols.map((c, j) => (j === i ? { ...c, isPk: !c.isPk, ...(c.isPk ? {} : { nullable: false }) } : c)));
+  const keyToggle = create || canAlter(dialect).key;
   const addColumn = () => setColumns((cols) => [...cols, { name: `column_${cols.length + 1}`, type: 'text', nullable: true }]);
   const removeColumn = (i) => setColumns((cols) => cols.filter((_, j) => j !== i));
 
@@ -75,6 +106,15 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
     if (!confirmApply) { setConfirmApply(true); return; }
     setApplying(true);
     try {
+      if (rebuild) {
+        if (!await confirmTarget(connectionId, planned.statements.length, toast)) return;
+        // One request, never split; the server refuses if the table no longer matches the preview.
+        const res = await api.sqliteRebuild({ connectionId, ...rebuild.change, apply: true, expected: planned.statements });
+        if (!res.success) { toast?.(res.error || 'Apply failed', res.code === 'READ_ONLY' ? 'warn' : 'error'); return; }
+        toast?.(`Applied ${planned.statements.length} statement${planned.statements.length !== 1 ? 's' : ''}`, 'success');
+        onClose();
+        return;
+      }
       const res = await applyMigration(connectionId, ddl.join('\n'), toast);
       if (res.ok) onClose();
     } catch (e) {
@@ -106,7 +146,7 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
           <div className={styles.cols}>
             {columns.map((c, i) => (
               <div key={i} className={styles.colRow}>
-                {create ? (
+                {keyToggle ? (
                   <button
                     type="button"
                     className={styles.pkToggle}
@@ -186,7 +226,7 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
             <div className={styles.ddlActions}>
               <button className={styles.copyBtn} onClick={copy} disabled={ddl.length === 0}><Copy size={12} /> Copy</button>
               {connectionId != null && (
-                <button className={`${styles.applyBtn} ${confirmApply ? styles.applyConfirm : ''}`} onClick={doApply} disabled={ddl.length === 0 || applying}>
+                <button className={`${styles.applyBtn} ${confirmApply ? styles.applyConfirm : ''}`} onClick={doApply} disabled={!canApply || applying}>
                   {applying ? <Loader2 size={12} className={styles.spin} /> : <Play size={12} />}
                   {applying ? 'Applying…' : confirmApply ? 'Confirm apply' : 'Apply'}
                 </button>

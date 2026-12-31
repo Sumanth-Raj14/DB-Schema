@@ -7,7 +7,7 @@ import { api } from '../utils/api';
 import { confirmProduction } from '../utils/environment';
 import { useSchema } from '../contexts/SchemaContext';
 import { buildRelationalSchema, isSystemDatabase, isSystemSchema, allTables } from '../utils/relationalModel';
-import { diffTableToDDL, createTableDDL, splitStatements, canAlter, keyDefaultChanges } from '../utils/ddlGenerate';
+import { diffTableToDDL, createTableDDL, splitStatements, canAlter, keyDefaultChanges, sqliteRebuildChange } from '../utils/ddlGenerate';
 import { ENGINE_BY_TYPE, ENGINE_LABELS, CATALOG_BY_TYPE, NOT_SQL } from '../utils/engines';
 import { isUpdatable } from '../utils/updatableView.js';
 import Diagnostics from './Diagnostics';
@@ -417,23 +417,7 @@ export default function LiveTableEditor() {
   // rebuild from the file as it is, and it is shown here before it runs.
   const rebuild = useMemo(() => {
     if (dialect !== 'sqlite' || isNewDraft || locked || !draft || !originalTable) return null;
-    const before = asBefore(originalTable);
-    const cols = draft.columns.filter((c) => !c.dropped);
-    const { defaults, primaryKey } = keyDefaultChanges(before, { columns: cols });
-    if (!defaults.length && !primaryKey) return null;
-    const was = new Map(before.columns.map((c) => [c.name, c]));
-    const nulls = cols.filter((c) => was.has(c.originalName) && (c.nullable !== false) !== was.get(c.originalName).nullable);
-    // Anything else goes through ALTER first: the rebuild does this change alone.
-    const others = diffTableToDDL(before, { name: draft.name, columns: cols.map((c) => ({ ...c, nullable: was.get(c.originalName)?.nullable ?? c.nullable })) }, dialect);
-    return {
-      mixed: others.length > 0,
-      change: {
-        table: originalTable.name,
-        defaults: Object.fromEntries(defaults.map((c) => [c.originalName, String(c.default ?? '').trim()])),
-        primaryKey,
-        notNull: Object.fromEntries(nulls.map((c) => [c.originalName, c.nullable === false])),
-      },
-    };
+    return sqliteRebuildChange(asBefore(originalTable), { name: draft.name, columns: draft.columns.filter((c) => !c.dropped) });
   }, [dialect, isNewDraft, locked, draft, originalTable]);
 
   const rebuildKey = rebuild && !rebuild.mixed ? JSON.stringify([connKey, nonce, rebuild.change]) : null;

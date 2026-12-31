@@ -66,7 +66,6 @@
  ", skipped {0}": ", пропущено: {0}",
  ", so it opened the server's default one. Set the database in Databases → Manage → Edit.": ", поэтому открыта база данных сервера по умолчанию. Укажите базу данных в разделе «Базы данных → Управление → Изменить».",
  "- All data including measurements, rows, and config": "- Все данные, включая измерения, строки и конфигурацию",
- "- Cannot be imported back (for documentation)": "- Нельзя импортировать обратно (для документации)",
  "- Only measurements and field keys": "- Только измерения и ключи полей",
  "- TABLE": "- TABLE",
  ". Each measurement becomes a table with its time, tags and fields. For InfluxDB, QuestDB and others.": ". Каждое измерение становится таблицей со временем, тегами и полями. Для InfluxDB, QuestDB и других.",
@@ -2597,7 +2596,6 @@
  "Read the constraint name in the message. For a foreign key, insert the parent first or fix the key; for a check, fix the value to satisfy the rule.": "Посмотрите имя ограничения в сообщении. Для внешнего ключа сначала вставьте родительскую строку или исправьте ключ; для CHECK исправьте значение так, чтобы оно соответствовало правилу.",
  "Read the message — \"no such table\", \"no such column\" and \"syntax error near\" each point straight at the problem.": "Прочитайте сообщение: \"no such table\", \"no such column\" и \"syntax error near\" прямо указывают на проблему.",
  "Read the message — it names the table and column. Then fix the value rather than dropping the constraint.": "Прочитайте сообщение: в нём указаны таблица и столбец. Затем исправьте значение, а не удаляйте ограничение.",
- "Read-only Snapshot": "Снимок только для чтения",
  "Read-only results": "Результаты только для чтения",
  "Read-only sandbox — only SELECT / WITH queries run.": "Песочница только для чтения — выполняются только запросы SELECT / WITH.",
  "Read-only transaction": "Транзакция только для чтения",
@@ -4585,5 +4583,7 @@
  "For the PLC model: share link, saved versions, export and the activity log.": "Для модели PLC: ссылка для общего доступа, сохранённые версии, экспорт и журнал действий.",
  "User guide (14 sections)": "Руководство пользователя (14 разделов)",
  "Import {0}": "Импорт {0}",
- "What was typed here has not been saved.": "Введённое здесь не сохранено."
+ "What was typed here has not been saved.": "Введённое здесь не сохранено.",
+ "Documentation Snapshot": "Снимок для документации",
+ "- An HTML page to read. It cannot be imported back, but like any file it can be edited": "- HTML-страница для чтения. Импортировать её обратно нельзя, но, как любой файл, её можно редактировать"
 }

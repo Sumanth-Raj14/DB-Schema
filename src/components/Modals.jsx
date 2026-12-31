@@ -1044,7 +1044,12 @@ function ImportModal({ close, setMeasurements, setRows, setConfig, SWATCHES, toa
       throw new Error('Unrecognized JSON structure');
     }
 
-    applyImport(importedMeasurements, importedRows);
+    // A minimal export holds only sub and key, and every screen expects a
+    // register and a type, so missing values get the CSV import's defaults.
+    applyImport(importedMeasurements, importedRows.map(r => ({
+      id: genRowId(), reg: '?', off: '', dtype: 'u16', itype: 'integer', w: '1W', desc: '',
+      pk: false, fk: '', nn: false, uq: false, def: '', tag: false, ai: false, chk: '', ...r,
+    })));
     toast(`Imported ${importedRows.length} fields from JSON`, 'success');
     close();
   };
