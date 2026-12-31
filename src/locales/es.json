@@ -4506,5 +4506,11 @@
  "DEFAULT of {0}": "DEFAULT de {0}",
  "DEFAULT, written as SQL. Empty removes it.": "DEFAULT, escrito como SQL. Vacío lo elimina.",
  "Primary key {0}": "Clave primaria {0}",
- "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite no puede cambiar esto directamente: la tabla se copia en una nueva, se comprueba y se intercambia, todo en una transacción."
+ "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite no puede cambiar esto directamente: la tabla se copia en una nueva, se comprueba y se intercambia, todo en una transacción.",
+ "Plug-ins": "Complementos",
+ "Plug-ins are read from one folder on the computer that runs the server. Whoever looks after that computer adds one by putting it there and restarting the server; nothing can be added from the app. A plug-in runs with the server’s own rights.": "Los complementos se leen de una sola carpeta del equipo que ejecuta el servidor. Quien administra ese equipo añade uno colocándolo allí y reiniciando el servidor; desde la aplicación no se puede añadir nada. Un complemento se ejecuta con los mismos permisos que el servidor.",
+ "Folder": "Carpeta",
+ "Database engines": "Motores de base de datos",
+ "Panels": "Paneles",
+ "Not loaded": "No cargados"
 }

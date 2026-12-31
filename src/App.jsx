@@ -9,6 +9,7 @@ import WorkspacesModal from './components/WorkspacesModal';
 import ServerLogsModal from './components/ServerLogsModal';
 import FeedbackModal from './components/FeedbackModal';
 import PgObjectsModal from './components/PgObjectsModal';
+import PluginsModal from './components/PluginsModal';
 import ScriptEditor from './components/ScriptEditor';
 import ProjectManager from './components/ProjectManager';
 import { openFormFromHash } from './utils/formHost.js';
@@ -206,6 +207,7 @@ function App() {
       {activeModal === 'serverLogs' && <ServerLogsModal close={() => setActiveModal(null)} />}
       {activeModal === 'feedback' && <FeedbackModal close={() => setActiveModal(null)} />}
       {activeModal === 'pgObjects' && <PgObjectsModal close={() => setActiveModal(null)} />}
+      {activeModal === 'plugins' && <PluginsModal close={() => setActiveModal(null)} />}
       {activeModal === 'scriptEditor' && <ScriptEditor rows={queryResults ?? rows} fromQuery={!!queryResults} onClose={() => setActiveModal(null)} />}
       {activeModal === 'projects' && <ProjectManager close={() => setActiveModal(null)} />}
       <Suspense fallback={null}><FormWindows /></Suspense>

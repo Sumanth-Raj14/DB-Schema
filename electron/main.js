@@ -111,6 +111,41 @@ function startServer() {
   });
 }
 
+// Where the helper server serves plug-in panel pages.
+const PANEL_URL = 'http://localhost:3042/api/plugins/panel/';
+
+/** The headers a response reaches the renderer with: this app's content policy on all of them. */
+export function contentPolicy(details) {
+  // A plug-in panel keeps the stricter policy the server gave it (a sandbox with no
+  // network); this one would stop the panel's own script.
+  if (details.url.startsWith(PANEL_URL)) return details.responseHeaders;
+  return {
+    ...details.responseHeaders,
+    'Content-Security-Policy': [
+      "default-src 'self';",
+      // The hash is the script sandbox's relay (FRAME_SCRIPT in
+      // src/utils/scriptRuntime.js): its srcdoc frame inherits this
+      // policy, so without it every script run times out. A test keeps
+      // the hash in step with the script.
+      // wasm-unsafe-eval lets that same frame compile Python; it does
+      // not allow JavaScript eval.
+      "script-src 'self' 'wasm-unsafe-eval' 'sha256-iSVV1FaFmlO38fLI7Cgn/EJhJIh0y1L2DB0r5T7RIU0=';",
+      "worker-src blob:;",
+      // React/animejs set inline styles; allow inline CSS only.
+      "style-src 'self' 'unsafe-inline';",
+      "img-src 'self' data: blob:;",
+      "font-src 'self' data:;",
+      // Same-origin API; loopback helper server.
+      "connect-src 'self' http://localhost:3042 http://127.0.0.1:3042;",
+      "object-src 'none';",
+      "base-uri 'self';",
+      "frame-ancestors 'none';",
+      // Plug-in panels are framed from the helper server.
+      `frame-src 'self' ${PANEL_URL};`,
+    ].join(' '),
+  };
+}
+
 // Security hardening applied to every renderer:
 //  • Content-Security-Policy (production only; dev needs Vite HMR's inline/eval/ws).
 //  • Block navigation to any origin other than the app's own.
@@ -119,31 +154,7 @@ const APP_ORIGINS = ['http://localhost:5173', 'file://'];
 function applySecurityHardening() {
   if (!isDev) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-      callback({
-        responseHeaders: {
-          ...details.responseHeaders,
-          'Content-Security-Policy': [
-            "default-src 'self';",
-            // The hash is the script sandbox's relay (FRAME_SCRIPT in
-            // src/utils/scriptRuntime.js): its srcdoc frame inherits this
-            // policy, so without it every script run times out. A test keeps
-            // the hash in step with the script.
-            // wasm-unsafe-eval lets that same frame compile Python; it does
-            // not allow JavaScript eval.
-            "script-src 'self' 'wasm-unsafe-eval' 'sha256-iSVV1FaFmlO38fLI7Cgn/EJhJIh0y1L2DB0r5T7RIU0=';",
-            "worker-src blob:;",
-            // React/animejs set inline styles; allow inline CSS only.
-            "style-src 'self' 'unsafe-inline';",
-            "img-src 'self' data: blob:;",
-            "font-src 'self' data:;",
-            // Same-origin API; loopback helper server.
-            "connect-src 'self' http://localhost:3042 http://127.0.0.1:3042;",
-            "object-src 'none';",
-            "base-uri 'self';",
-            "frame-ancestors 'none';",
-          ].join(' '),
-        },
-      });
+      callback({ responseHeaders: contentPolicy(details) });
     });
   }
 

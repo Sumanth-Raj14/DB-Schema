@@ -4506,5 +4506,11 @@
  "DEFAULT of {0}": "{0} の DEFAULT",
  "DEFAULT, written as SQL. Empty removes it.": "DEFAULT を SQL で記述します。空にすると削除されます。",
  "Primary key {0}": "主キー {0}",
- "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite はこれを直接変更できません。テーブルを新しいテーブルにコピーし、検査して入れ替えます。すべて 1 つのトランザクションで行います。"
+ "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite はこれを直接変更できません。テーブルを新しいテーブルにコピーし、検査して入れ替えます。すべて 1 つのトランザクションで行います。",
+ "Plug-ins": "プラグイン",
+ "Plug-ins are read from one folder on the computer that runs the server. Whoever looks after that computer adds one by putting it there and restarting the server; nothing can be added from the app. A plug-in runs with the server’s own rights.": "プラグインは、サーバーを実行しているコンピューターの 1 つのフォルダーから読み込まれます。そのコンピューターの管理者がそこにプラグインを置いてサーバーを再起動すると追加されます。アプリからは何も追加できません。プラグインはサーバーと同じ権限で実行されます。",
+ "Folder": "フォルダー",
+ "Database engines": "データベースエンジン",
+ "Panels": "パネル",
+ "Not loaded": "読み込まれていないもの"
 }

@@ -39,6 +39,7 @@ import { readFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { auditMutations } from './audit.js';
+import { loadPlugins, pluginSummary, servePanel } from './plugins.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -84,6 +85,11 @@ app.use(cors({
   },
 }));
 
+// A plug-in panel's page, for a sandboxed frame: the frame can send no sign-in and no
+// Origin, so it goes before the checks below. Its address holds a key only GET
+// /api/plugins gives out.
+app.get('/api/plugins/panel/:key/:id', servePanel);
+
 // With sign-in off, whatever reaches the API is trusted, so it has to come from here.
 // A page elsewhere can send a plain GET with no Origin (an image, a link), and a name
 // it controls can be pointed at 127.0.0.1: the browser shows both in these headers.
@@ -118,6 +124,9 @@ if (API_TOKEN) {
 
 // Initialize the connections database
 getDb();
+// On a shared server, someone who may write through a file database could put files on this
+// machine, so a plug-in (code run by the server) loads there only when its owner says so.
+await loadPlugins(undefined, { off: (!LOOPBACK_BIND || process.env.REQUIRE_AUTH === '1') && process.env.PLUGINS !== '1' });
 
 // Auth routes are always public (login/register/me). Everything else is gated by
 // requireAuth, which is a no-op unless REQUIRE_AUTH=1. Mutating requests are audited.
@@ -163,6 +172,8 @@ app.use('/api/sandbox', requireAuth, sandboxRouter); // writable, disposable han
 app.use('/api/practice', requireAuth, practiceRouter); // learner's own uploaded SQLite DB, read-only sandbox
 app.use('/api/txn', requireAuth, auditMutations, txnRouter); // manual-commit editing sessions (write-mode gated)
 app.use('/api/audit', requireAuth, auditRouter);
+// What the plug-in folder holds. A read only: nothing adds a plug-in over the API.
+app.get('/api/plugins', requireAuth, (req, res) => res.json({ success: true, ...pluginSummary() }));
 
 // Health check. `collab` says whether the collaboration socket really attached.
 let collabOn = false;

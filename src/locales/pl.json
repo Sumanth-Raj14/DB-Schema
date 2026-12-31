@@ -4506,5 +4506,11 @@
  "DEFAULT of {0}": "DEFAULT kolumny {0}",
  "DEFAULT, written as SQL. Empty removes it.": "DEFAULT zapisany jako SQL. Puste pole usuwa go.",
  "Primary key {0}": "Klucz główny {0}",
- "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite nie potrafi zmienić tego w miejscu: tabela jest kopiowana do nowej, sprawdzana i podmieniana, wszystko w jednej transakcji."
+ "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite nie potrafi zmienić tego w miejscu: tabela jest kopiowana do nowej, sprawdzana i podmieniana, wszystko w jednej transakcji.",
+ "Plug-ins": "Wtyczki",
+ "Plug-ins are read from one folder on the computer that runs the server. Whoever looks after that computer adds one by putting it there and restarting the server; nothing can be added from the app. A plug-in runs with the server’s own rights.": "Wtyczki są wczytywane z jednego folderu na komputerze, na którym działa serwer. Osoba opiekująca się tym komputerem dodaje wtyczkę, umieszczając ją w tym folderze i ponownie uruchamiając serwer; z poziomu aplikacji nie można niczego dodać. Wtyczka działa z takimi samymi uprawnieniami jak serwer.",
+ "Folder": "Folder",
+ "Database engines": "Silniki baz danych",
+ "Panels": "Panele",
+ "Not loaded": "Niewczytane"
 }

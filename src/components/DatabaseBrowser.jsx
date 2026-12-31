@@ -532,11 +532,11 @@ export default function DatabaseBrowser() {
       <div className={styles.topBar}>
         <div className={styles.topBarInfo}>
           <span className={`${styles.connType} ${styles[`type_${activeConn.type}`]}`}>
-            {activeConn.type.toUpperCase()}
+            {activeConn.type.replace(/^plugin:/, '').toUpperCase()}
           </span>
           <span className={styles.connName}>{activeConn.name}</span>
           <span className={styles.connDetail}>
-            {activeConn.type === 'sqlite' ? activeConn.filepath : `${activeConn.host}:${activeConn.port}/${activeDb || activeConn.database}`}
+            {activeConn.filepath || `${activeConn.host}:${activeConn.port}/${activeDb || activeConn.database}`}
           </span>
           {/* A partially loaded schema must never look like a small one. This
               says how much is really there, and offers to fetch the rest. */}

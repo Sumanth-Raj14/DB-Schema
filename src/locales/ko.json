@@ -4506,5 +4506,11 @@
  "DEFAULT of {0}": "{0}의 DEFAULT",
  "DEFAULT, written as SQL. Empty removes it.": "DEFAULT를 SQL로 작성합니다. 비우면 제거됩니다.",
  "Primary key {0}": "기본 키 {0}",
- "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite는 이를 바로 변경할 수 없습니다. 테이블을 새 테이블로 복사하고 검사한 뒤 교체하며, 모두 하나의 트랜잭션에서 처리합니다."
+ "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite는 이를 바로 변경할 수 없습니다. 테이블을 새 테이블로 복사하고 검사한 뒤 교체하며, 모두 하나의 트랜잭션에서 처리합니다.",
+ "Plug-ins": "플러그인",
+ "Plug-ins are read from one folder on the computer that runs the server. Whoever looks after that computer adds one by putting it there and restarting the server; nothing can be added from the app. A plug-in runs with the server’s own rights.": "플러그인은 서버를 실행하는 컴퓨터의 한 폴더에서 읽어 옵니다. 그 컴퓨터를 관리하는 사람이 폴더에 플러그인을 넣고 서버를 다시 시작하면 추가되며, 앱에서는 아무것도 추가할 수 없습니다. 플러그인은 서버와 같은 권한으로 실행됩니다.",
+ "Folder": "폴더",
+ "Database engines": "데이터베이스 엔진",
+ "Panels": "패널",
+ "Not loaded": "불러오지 않음"
 }

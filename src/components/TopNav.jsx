@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import anime from 'animejs';
-import { Activity, Compass, Table, GitMerge, FileCode2, Binary, FileText, Share2, Undo2, Redo2, Database, Plug, Bot, Users, Lightbulb, FileCode, GraduationCap, Sun, Moon, Wrench, ChevronDown, FlaskConical, GitCompare, FileSearch, ShieldCheck, HelpCircle, Boxes, Keyboard, FolderOpen, MessageSquare, Languages } from 'lucide-react';
+import { Activity, Compass, Table, GitMerge, FileCode2, Binary, FileText, Share2, Undo2, Redo2, Database, Plug, Bot, Users, Lightbulb, FileCode, GraduationCap, Sun, Moon, Wrench, ChevronDown, FlaskConical, GitCompare, FileSearch, ShieldCheck, HelpCircle, Boxes, Keyboard, FolderOpen, MessageSquare, Languages, Puzzle } from 'lucide-react';
 import { exportTSDB, generateDocs } from '../utils/exportUtils';
 import { useSchema } from '../contexts/SchemaContext';
 import { askConfirm } from '../utils/dialogs';
@@ -216,6 +216,9 @@ export default function TopNav() {
               </button>
               <button className={styles.menuItem} onClick={() => { setToolsOpen(false); setActiveModal('serverLogs'); }}>
                 <FileText size={14} /> Server log
+              </button>
+              <button className={styles.menuItem} onClick={() => { setToolsOpen(false); setActiveModal('plugins'); }}>
+                <Puzzle size={14} /> Plug-ins
               </button>
               <button className={styles.menuItem} onClick={() => { setToolsOpen(false); setActiveModal('pgObjects'); }}>
                 <Boxes size={14} /> PostgreSQL objects

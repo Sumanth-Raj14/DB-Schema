@@ -4506,5 +4506,11 @@
  "DEFAULT of {0}": "DEFAULT столбца {0}",
  "DEFAULT, written as SQL. Empty removes it.": "DEFAULT в виде SQL. Пустое поле удаляет его.",
  "Primary key {0}": "Первичный ключ {0}",
- "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite не может изменить это на месте: таблица копируется в новую, проверяется и подменяется, всё в одной транзакции."
+ "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite не может изменить это на месте: таблица копируется в новую, проверяется и подменяется, всё в одной транзакции.",
+ "Plug-ins": "Плагины",
+ "Plug-ins are read from one folder on the computer that runs the server. Whoever looks after that computer adds one by putting it there and restarting the server; nothing can be added from the app. A plug-in runs with the server’s own rights.": "Плагины читаются из одной папки на компьютере, где работает сервер. Тот, кто обслуживает этот компьютер, добавляет плагин, помещая его туда и перезапуская сервер; из приложения ничего добавить нельзя. Плагин работает с правами самого сервера.",
+ "Folder": "Папка",
+ "Database engines": "СУБД",
+ "Panels": "Панели",
+ "Not loaded": "Не загружены"
 }

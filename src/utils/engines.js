@@ -7,9 +7,9 @@
 // compatibility hint; `fileBased` engines use a filepath instead of host/port.
 // Extension included: the server imports this graph under plain Node ESM,
 // which does not resolve extensionless paths the way Vite does.
-import { CATALOG, CATALOG_BY_TYPE, GROUP_ORDER, SUPPORT_NOTE, NOT_SQL } from './engineCatalog.js';
+import { CATALOG, CATALOG_BY_TYPE, GROUP_ORDER, SUPPORT_NOTE, NOT_SQL, addPluginEngine } from './engineCatalog.js';
 
-export const ENGINES = CATALOG.map((e) => ({
+const toEngine = (e) => ({
   type: e.type,
   label: e.label,
   defaultPort: e.port,
@@ -23,7 +23,9 @@ export const ENGINES = CATALOG.map((e) => ({
   ...(e.jdbcUrl ? { jdbcUrl: e.jdbcUrl } : {}),
   ...(e.jdbcDriver ? { jdbcDriver: e.jdbcDriver } : {}),
   ...(e.driverId ? { driverId: e.driverId } : {}),
-}));
+});
+
+export const ENGINES = CATALOG.map(toEngine);
 
 export const ENGINE_LABELS = Object.fromEntries(ENGINES.map(e => [e.type, e.label]));
 export const ENGINE_BY_TYPE = Object.fromEntries(ENGINES.map(e => [e.type, e]));
@@ -35,6 +37,21 @@ export const ENGINE_GROUPS = GROUP_ORDER.map((label) => ({
   label,
   types: CATALOG.filter((e) => e.group === label).map((e) => e.type),
 }));
+
+/** The plug-in engines the server reports, added to every list here. */
+export function addPluginEngines(list) {
+  for (const plugin of list) {
+    const e = addPluginEngine(plugin);
+    if (!e) continue;
+    const engine = toEngine(e);
+    ENGINES.push(engine);
+    ENGINE_LABELS[e.type] = e.label;
+    ENGINE_BY_TYPE[e.type] = engine;
+    let group = ENGINE_GROUPS.find((g) => g.label === e.group);
+    if (!group) ENGINE_GROUPS.push(group = { label: e.group, types: [] });
+    group.types.push(e.type);
+  }
+}
 
 export { SUPPORT_NOTE, CATALOG_BY_TYPE, NOT_SQL };
 

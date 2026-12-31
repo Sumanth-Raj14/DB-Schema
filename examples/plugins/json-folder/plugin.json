@@ -1,0 +1,7 @@
+{
+  "id": "json-folder",
+  "kind": "engine",
+  "label": "JSON folder (example)",
+  "fileBased": true,
+  "main": "index.mjs"
+}

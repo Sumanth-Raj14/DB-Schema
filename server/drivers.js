@@ -14,7 +14,7 @@ import { sslOptions, allowsPlaintextFallback } from './sslConfig.js';
 import { writesAllowed, readOnlyRefusal, readOnlyStatement, statementCount, sessionSafe } from './writeGate.js';
 import { planRebuild, runRebuild } from './sqliteRebuild.js';
 import { callerId, ownSession } from './sessionOwner.js';
-import { CATALOG } from '../src/utils/engineCatalog.js';
+import { CATALOG, addPluginEngine } from '../src/utils/engineCatalog.js';
 import { likePattern } from './rowFilter.js';
 import { readView } from './serverInfo.js';
 
@@ -187,6 +187,15 @@ export const ENGINES = Object.fromEntries(CATALOG.map((e) => [e.type, {
   ...(e.driverId ? { driverId: e.driverId } : {}),
 }]));
 
+
+/** Engines that plug-ins bring (plugins.js). The read-only gate below covers every one. */
+const pluginDrivers = new Map();
+export function addPluginDriver(engine, driver) {
+  const e = addPluginEngine(engine);
+  if (!e) throw new Error(`The engine type "${engine.type}" is already taken.`);
+  ENGINES[e.type] = { kind: e.kind, dialect: e.dialect, label: e.label, defaultPort: e.port };
+  pluginDrivers.set(e.kind, driver);
+}
 
 export function resolveKind(type) {
   return (ENGINES[type] && ENGINES[type].kind) || type;
@@ -444,7 +453,8 @@ function runTest(conn) {
     case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.testSnowflake(conn));
     case 'bigquery':   return import('./drivers/bigquery.js').then((m) => m.testBigQuery(conn));
     case 'databricks': return import('./drivers/databricks.js').then((m) => m.testDatabricks(conn));
-    default:         return { success: false, error: `Unknown database type: ${conn.type}` };
+    default:         return pluginDrivers.get(conn.type)?.test(conn)
+      ?? { success: false, error: `Unknown database type: ${conn.type}` };
   }
 }
 
@@ -931,7 +941,7 @@ const NO_NATIVE_READ_ONLY = new Set(['duckdb', 'odbc', 'jdbc', 'snowflake', 'big
 
 function runExec(conn, sql, opts = {}) {
   const readOnly = opts.readOnly !== false; // default to read-only
-  if (readOnly && NO_NATIVE_READ_ONLY.has(resolveKind(conn.type))) {
+  if (readOnly && (NO_NATIVE_READ_ONLY.has(resolveKind(conn.type)) || pluginDrivers.has(resolveKind(conn.type)))) {
     // The engine's own lexing, so its ordinary literals are not refused for
     // another engine's quirks; ODBC and JDBC stay on the every-quirk reading.
     const check = readOnlyStatement(sql, { kind: resolveKind(conn.type) });
@@ -962,7 +972,8 @@ function runExec(conn, sql, opts = {}) {
     case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.execSnowflake(conn, sql, readOnly, params));
     case 'bigquery':   return import('./drivers/bigquery.js').then((m) => m.execBigQuery(conn, sql, readOnly, params));
     case 'databricks': return import('./drivers/databricks.js').then((m) => m.execDatabricks(conn, sql, readOnly, params));
-    default:         return { success: false, error: `Unknown database type: ${conn.type}` };
+    default:         return pluginDrivers.get(conn.type)?.exec(conn, sql, readOnly, params)
+      ?? { success: false, error: `Unknown database type: ${conn.type}` };
   }
 }
 
@@ -1371,7 +1382,8 @@ function runIntrospect(conn, opts = {}) {
     case 'snowflake':  return import('./drivers/snowflake.js').then((m) => m.introspectSnowflake(conn));
     case 'bigquery':   return import('./drivers/bigquery.js').then((m) => m.introspectBigQuery(conn));
     case 'databricks': return import('./drivers/databricks.js').then((m) => m.introspectDatabricks(conn));
-    default:         return { success: false, error: `Unknown database type: ${conn.type}` };
+    default:         return pluginDrivers.get(conn.type)?.introspect(conn)
+      ?? { success: false, error: `Unknown database type: ${conn.type}` };
   }
 }
 

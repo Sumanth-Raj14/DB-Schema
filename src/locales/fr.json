@@ -4506,5 +4506,11 @@
  "DEFAULT of {0}": "DEFAULT de {0}",
  "DEFAULT, written as SQL. Empty removes it.": "DEFAULT, écrit en SQL. Vide le supprime.",
  "Primary key {0}": "Clé primaire {0}",
- "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite ne peut pas modifier cela sur place : la table est copiée dans une nouvelle, vérifiée puis échangée, le tout en une transaction."
+ "SQLite cannot alter this in place: the table is copied into a new one, checked, and swapped in, all in one transaction.": "SQLite ne peut pas modifier cela sur place : la table est copiée dans une nouvelle, vérifiée puis échangée, le tout en une transaction.",
+ "Plug-ins": "Extensions",
+ "Plug-ins are read from one folder on the computer that runs the server. Whoever looks after that computer adds one by putting it there and restarting the server; nothing can be added from the app. A plug-in runs with the server’s own rights.": "Les extensions sont lues dans un seul dossier de l’ordinateur qui exécute le serveur. La personne qui s’occupe de cet ordinateur en ajoute une en la plaçant dans ce dossier puis en redémarrant le serveur ; rien ne peut être ajouté depuis l’application. Une extension s’exécute avec les droits du serveur.",
+ "Folder": "Dossier",
+ "Database engines": "Moteurs de base de données",
+ "Panels": "Panneaux",
+ "Not loaded": "Non chargées"
 }

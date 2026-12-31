@@ -9,14 +9,12 @@ import { useSchema } from '../contexts/SchemaContext';
 import { SSL_MODES, labelMode, describeMode, modeStrength, authenticatesServer, requiresTls } from '../utils/sslModes';
 import styles from './ConnectionManager.module.css';
 import { Database, Plus, Plug, Trash2, RefreshCw, Terminal, X, Loader, AlertTriangle, Save, Star, Pencil, Copy, Shield, CheckCircle2, Clock, FolderClosed, Network, Zap, ChevronDown, ChevronRight, Cloud, Radar } from 'lucide-react';
-import { ENGINES, ENGINE_LABELS, ENGINE_BY_TYPE, ENGINE_GROUPS, SUPPORT_NOTE, NATIVE_COUNT, chipCode, defaultPortFor, isFileBased } from '../utils/engines';
+import { ENGINES, ENGINE_LABELS, ENGINE_BY_TYPE, ENGINE_GROUPS, SUPPORT_NOTE, NATIVE_COUNT, chipCode, defaultPortFor, isFileBased, addPluginEngines } from '../utils/engines';
 import { loadFavorites, toggleFavorite, loadRecent, pushRecent, pruneMissing } from '../utils/connectionPrefs';
 import { forget } from '../utils/schemaCache';
 import { envOf, isProduction } from '../utils/environment';
 import { sslPathHints, loadPrefs } from '../utils/appPrefs';
 import Diagnostics from './Diagnostics';
-
-const DB_TYPES = ENGINES.map(e => ({ value: e.type, label: e.label }));
 
 
 // Chip code comes from utils/engines (derived, never blank); the tint stays
@@ -137,6 +135,16 @@ export default function ConnectionManager() {
   }, []);
 
   useEffect(() => { loadConnections(); }, [loadConnections]);
+
+  // Engines from the server's plug-in folder join the list; the count re-renders it.
+  const [, setPluginEngines] = useState(0);
+  useEffect(() => {
+    (async () => {
+      const { engines } = await api.getPlugins();
+      addPluginEngines(engines);
+      setPluginEngines(engines.length);
+    })().catch(() => { /* the built-in engines are all there is to show */ });
+  }, []);
 
   const updateField = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
   const setProp = (key, value) => updateField('driverProps', JSON.stringify({ ...driverProps, [key]: value || undefined }));
@@ -482,7 +490,7 @@ export default function ConnectionManager() {
             <div className={styles.formRow}>
               <label className={styles.formField}>
                 <span className={styles.formLabel}>
-                  Engine <span className={styles.engineCount}>{DB_TYPES.length} engines · {NATIVE_COUNT} need no install</span>
+                  Engine <span className={styles.engineCount}>{ENGINES.length} engines · {NATIVE_COUNT} need no install</span>
                 </span>
                 <select className={styles.formSelect} value={form.type} onChange={e => changeEngine(e.target.value)}>
                   {ENGINE_GROUPS.map(g => (

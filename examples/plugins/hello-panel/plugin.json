@@ -1,0 +1,6 @@
+{
+  "id": "hello-panel",
+  "kind": "panel",
+  "label": "IN list builder (example)",
+  "page": "index.html"
+}

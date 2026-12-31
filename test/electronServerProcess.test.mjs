@@ -30,7 +30,7 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const { launchServerProcess, wireServerProcess, serverHome } = await import('../electron/main.js');
+const { launchServerProcess, wireServerProcess, serverHome, contentPolicy } = await import('../electron/main.js');
 
 function fakeChild({ pid } = {}) {
   const child = new EventEmitter();
@@ -174,4 +174,12 @@ test('the installer holds every file the server and the main process import', as
   }
   assert.ok(seen.size > 50, 'the walk found the server');
   assert.deepEqual([...new Set(missing)], []);
+});
+
+test('every page gets the content policy, except a plug-in panel, which keeps the server’s', () => {
+  const panel = { url: 'http://localhost:3042/api/plugins/panel/k/p', responseHeaders: { 'content-security-policy': ['sandbox allow-scripts'] } };
+  assert.equal(contentPolicy(panel), panel.responseHeaders);
+  const policy = contentPolicy({ url: 'file:///app/dist/index.html', responseHeaders: {} })['Content-Security-Policy'];
+  assert.match(policy, /default-src 'self';/);
+  assert.match(policy, /frame-src 'self' http:\/\/localhost:3042\/api\/plugins\/panel\/;/);
 });

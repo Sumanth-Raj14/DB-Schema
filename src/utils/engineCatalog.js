@@ -269,12 +269,25 @@ export const NOT_SQL = new Set(['mongodb', 'redis', 'elasticsearch', 'cassandra'
 
 export const CATALOG_BY_TYPE = Object.fromEntries(CATALOG.map((e) => [e.type, e]));
 
+/**
+ * Add an engine a plug-in brings (server/plugins.js; the browser learns of them from
+ * GET /api/plugins). The catalogue is shared, so it grows in place. Null if taken.
+ */
+export function addPluginEngine({ type, label, port = 0, fileBased = false }) {
+  if (Object.hasOwn(CATALOG_BY_TYPE, type)) return null;
+  const entry = { type, label, group: 'Plug-ins', port, support: 'plugin', kind: type, dialect: 'standard', wire: 'plugin', ...(fileBased ? { fileBased: true } : {}) };
+  CATALOG.push(entry);
+  CATALOG_BY_TYPE[type] = entry;
+  return entry;
+}
+
 /** Group order for the picker — same order as the rows above. */
 export const GROUP_ORDER = [...new Set(CATALOG.map((e) => e.group))];
 
 /** One human sentence per tier, for the hint under the engine picker. */
 export const SUPPORT_NOTE = {
   native: 'Connects with the bundled driver — nothing to install.',
+  plugin: 'Comes from a plug-in on the server, which runs with the server’s own rights.',
   anydriver: 'The escape hatch: reaches any driver you already have installed.',
   driver: 'Needs Java and this database’s JDBC jar. Manage → Drivers downloads it for you.',
   byojar: 'Needs Java and this database’s JDBC jar from the vendor. The URL and driver class are filled in for you.',

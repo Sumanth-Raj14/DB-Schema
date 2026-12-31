@@ -60,6 +60,10 @@ const base64 = (bytes) => {
 const withBytes = (body) => JSON.stringify(body, (_k, v) => (v?.type === 'Buffer' && Array.isArray(v.data) ? { type: 'Buffer', base64: base64(v.data) } : v));
 
 export const api = {
+  // Plug-ins the server loaded from its folder. A panel's `path` is framed, not fetched.
+  getPlugins: () => request('/plugins'),
+  pluginPanelUrl: (path) => `${BASE}/${path}`,
+
   // Connections
   getConnections: () => request('/connections'),
   createConnection: (conn) => request('/connections', { method: 'POST', body: JSON.stringify(conn) }),
