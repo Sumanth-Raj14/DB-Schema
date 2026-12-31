@@ -53,6 +53,7 @@ let looked = 0;
 const report = (ok, what, detail = '') => { if (!ok) failures++; console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? ` — ${detail}` : ''}`); };
 const procs = [];
 const browsers = [];
+const pageErrors = [];
 try {
   for (const [file, sql] of [['shop.db', 'CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT); CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id), total REAL); INSERT INTO customers VALUES (1, \'Ada\'); INSERT INTO orders VALUES (1, 1, 10.5);'], ['copy.db', 'CREATE TABLE customers (id INTEGER PRIMARY KEY);']]) {
     const db = new Database(path.join(tmp, file)); db.exec(sql); db.close();
@@ -65,7 +66,6 @@ try {
     if (!r.ok) throw new Error(`the test connection was refused: ${await r.text()}`);
   }
 
-  const pageErrors = [];
   // Two browsers, one menu each: independent, and it halves the time.
   await Promise.all([['Tools', TOOLS, 'menuItem'], ['More', MORE, 'moreItem']].map(async ([where, button, item]) => {
   const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox'] });
@@ -248,6 +248,12 @@ try {
   report(pageErrors.length === 0, 'no uncaught errors in the page', pageErrors.slice(0, 3).join(' | '));
 } catch (e) {
   report(false, 'the run stopped early', e.message);
+  // What was there when it stopped: a one-off cannot be looked at afterwards.
+  for (const page of (await Promise.all(browsers.map((b) => b.pages().catch(() => [])))).flat()) {
+    const text = await page.evaluate(() => document.body.innerText).catch(() => '');
+    if (text) console.log('  on screen:', text.replace(/\s+/g, ' ').slice(0, 600));
+  }
+  console.log('  page errors:', pageErrors.join(' | ') || 'none');
 } finally {
   for (const b of browsers) await b.close().catch(() => {});
   for (const p of procs) p.kill();
