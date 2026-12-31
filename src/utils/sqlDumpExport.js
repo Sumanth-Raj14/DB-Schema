@@ -595,7 +595,7 @@ export async function buildSqlDump(connectionId, model, opts = {}) {
         (args) => api.fetchRows(connectionId, args),
         {
           database, schema: t.schema, table: t.name, tieBreak: t.primaryKey,
-          ...(snapshot && { snapshot, whole: !keyed, withCount: false }),
+          ...(snapshot && { snapshot, whole: !keyed, cap: maxRows, withCount: false }),
         },
         maxRows,
       );

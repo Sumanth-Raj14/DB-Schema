@@ -326,7 +326,9 @@ router.post('/rows', async (req, res) => {
     // A table with no key: pages of an unsorted read can repeat or skip rows, so one statement
     // is read once through, a page at a time.
     if (snapshot && req.body.whole && !params.length) {
-      const part = await txnRead(String(snapshot), `SELECT * FROM ${from}`, pageSize, page);
+      // No more rows than the backup will take: what is left unread has to be read or dropped.
+      const cap = toInt(req.body.cap, 0);
+      const part = await txnRead(String(snapshot), `SELECT * FROM ${from}${Number.isSafeInteger(cap) && cap > 0 ? ` LIMIT ${cap}` : ''}`, pageSize, page);
       return part.success ? res.json({ success: true, rows: part.rows, page, pageSize }) : sendFailure(res, target, part);
     }
     let sql;

@@ -38,7 +38,7 @@ describe('SQL backup from one snapshot', () => {
     expect(api.openSnapshot).toHaveBeenCalledWith(1, 'a')
     const calls = api.fetchRows.mock.calls.map((c) => c[1])
     expect(calls.every((a) => a.snapshot === 'snap-1')).toBe(true)
-    expect(calls.filter((a) => a.table === 'loose').map((a) => [a.whole, a.page])).toEqual([[true, 0], [true, 1]])
+    expect(calls.filter((a) => a.table === 'loose').map((a) => [a.whole, a.page, a.cap])).toEqual([[true, 0, 1000000], [true, 1, 1000000]])
     expect(calls.filter((a) => a.table === 'keyed').map((a) => [a.whole, a.page])).toEqual([[false, 0], [false, 1]])
     expect(d.rows).toBe(3003)
     expect(d.unordered).toEqual([])

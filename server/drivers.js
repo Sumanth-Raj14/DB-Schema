@@ -852,11 +852,11 @@ export async function txnExec(sessionId, sql, params = []) {
     const safe = entry.kind === 'mysql' || entry.kind === 'mssql' ? readOnlyStatement(sql, { kind: entry.kind }) : sessionSafe(sql);
     if (!safe.ok) return { success: false, code: 'READ_ONLY', error: safe.reason };
   }
-  await endRows(entry);   // a table left half read would keep the connection to itself
   armTxnIdle(sessionId, entry);
   entry.busy = true; // running != idle; the timer must not reap this session mid-statement
   const bind = Array.isArray(params) ? params : [];
   try {
+    await endRows(entry);   // a table left half read would keep the connection to itself
     if (entry.kind === 'postgres') {
       // Extended protocol for a read-only session: it carries exactly one
       // statement, so the text cannot end the transaction and start another.
@@ -921,6 +921,11 @@ async function endRows(entry) {
 export async function txnRead(sessionId, sql, size, page) {
   const entry = ownSession(sessions.get(sessionId));
   if (!entry?.snapshot) return noSession();
+  // A later page goes on only with its own statement: never another table's rows, and never
+  // "no more rows", which would end a table short without a word.
+  const interrupted = { success: false, error: 'The reading of this table was interrupted. Run the backup again.' };
+  if (page && entry.of !== sql) return interrupted;
+  entry.of = sql;
   if (entry.kind === 'postgres') {
     if (!page) {
       if (entry.cursor) await txnExec(sessionId, 'CLOSE plc_read');
@@ -930,17 +935,16 @@ export async function txnRead(sessionId, sql, size, page) {
     }
     return txnExec(sessionId, `FETCH ${Number(size)} FROM plc_read`);
   }
-  if (!page) await endRows(entry);
   armTxnIdle(sessionId, entry);
   entry.busy = true;
   try {
     if (!page) {
+      await endRows(entry);
       entry.rows = entry.kind === 'mysql'
         ? entry.client.connection.execute(sql).stream()[Symbol.asyncIterator]()
         : entry.client.prepare(sql).safeIntegers(true).iterate();
     }
-    // Never "no more rows": that would end a table short without a word.
-    if (!entry.rows) return { success: false, error: 'The reading of this table was interrupted. Run the backup again.' };
+    if (!entry.rows) return interrupted;
     const rows = [];
     while (rows.length < size) {
       const next = await entry.rows.next();
@@ -965,7 +969,11 @@ export async function txnEnd(sessionId, action = 'commit') {
   const commit = action !== 'rollback';
   sessions.delete(sessionId);   // delete first: a concurrent end can't double-close
   clearTimeout(entry.timer);
+  // MySQL reads to the end of a half-read table before it answers anything else. The connection
+  // is dropped instead: it only read.
+  const dropped = entry.kind === 'mysql' && !!entry.rows;
   try {
+    if (dropped) { entry.client.destroy(); return { success: true, action: commit ? 'commit' : 'rollback' }; }
     await endRows(entry);
     if (entry.kind === 'postgres') await entry.client.query(commit ? 'COMMIT' : 'ROLLBACK');
     else if (entry.kind === 'mysql') await (commit ? entry.client.commit() : entry.client.rollback());
@@ -975,7 +983,7 @@ export async function txnEnd(sessionId, action = 'commit') {
   } catch (err) {
     return { success: false, action: commit ? 'commit' : 'rollback', error: err.message };
   } finally {
-    await closeTxnHandle(entry.kind, entry.client, entry.tunnel);
+    await closeTxnHandle(entry.kind, dropped ? null : entry.client, entry.tunnel);
   }
 }
 

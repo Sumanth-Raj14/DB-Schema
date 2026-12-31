@@ -55,6 +55,8 @@ test('rows changed while a backup is read are neither doubled nor missed', async
   for (const page of [0, 1, 2]) parts.push(...(await loose(page)).rows);
   assert.deepEqual(parts.map((r) => r.n), Array.from({ length: 2500 }, (_, i) => i + 1), 'each once, as it was when the backup began');
   assert.deepEqual((await loose(3)).rows, [], 'asked past the end');
+  const some = await rows('loose', { whole: true, page: 0, pageSize: 1000, cap: 40 });
+  assert.equal(some.rows.length, 40, 'no more than the backup will take');
   await loose(0);   // left half read: ending the snapshot must still work
 
   assert.equal((await post('/snapshot-end', { sessionId: opened.sessionId })).success, true);
