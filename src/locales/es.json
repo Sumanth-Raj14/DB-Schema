@@ -4635,5 +4635,10 @@
  "The server could not be reached, so typing together did not start.": "No se pudo contactar con el servidor, así que no se inició la escritura conjunta.",
  "Close a tab first: your own text has to be kept in a new one.": "Cierre antes una pestaña: su propio texto debe guardarse en una nueva.",
  "Your text differed from the shared one, so it is kept in a new tab": "Su texto difería del compartido, así que se conserva en una pestaña nueva",
- "Typing together stopped: {0}": "La escritura conjunta se detuvo: {0}"
+ "Typing together stopped: {0}": "La escritura conjunta se detuvo: {0}",
+ "Windows sign-in: for SQL Server add Trusted_Connection=yes; the PostgreSQL ODBC driver uses it when the server asks and no password is given. It signs in as the account that runs this app, so it is refused in network mode and from other computers.": "Inicio de sesión de Windows: para SQL Server, añada Trusted_Connection=yes; el controlador ODBC de PostgreSQL lo usa cuando el servidor lo pide y no se indica contraseña. Inicia sesión con la cuenta que ejecuta esta aplicación, por eso se rechaza en el modo de red y desde otros equipos.",
+ "To sign in as the Windows account that runs this app, with no password, make it an ODBC connection.": "Para iniciar sesión sin contraseña con la cuenta de Windows que ejecuta esta aplicación, conviértala en una conexión ODBC.",
+ "Windows (SSPI) and Kerberos sign-in are not possible with this connection type. The PostgreSQL ODBC driver can do them.": "El inicio de sesión de Windows (SSPI) y Kerberos no es posible con este tipo de conexión. El controlador ODBC de PostgreSQL sí puede.",
+ "Use Windows sign-in (ODBC)": "Usar el inicio de sesión de Windows (ODBC)",
+ "Windows and Kerberos sign-in are not possible with this connection type.": "El inicio de sesión de Windows y Kerberos no es posible con este tipo de conexión."
 }

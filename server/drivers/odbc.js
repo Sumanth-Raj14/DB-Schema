@@ -11,6 +11,8 @@
 // Connection is by DSN or a full connection string, because ODBC has no single
 // host/port convention — each driver defines its own keywords.
 
+import { checkOwnAccount } from '../windowsSignIn.js';
+
 // ODBC surfaces its real diagnostics in err.odbcErrors, not err.message —
 // without this every failure reads "Error connecting to the database".
 // The bitness note is here because it is BY FAR the most common cause: a
@@ -87,8 +89,9 @@ export function odbcConnectionString(conn) {
 }
 
 async function open(conn) {
-  const lib = await lazyLoadOdbc();
   const connectionString = odbcConnectionString(conn);
+  checkOwnAccount(connectionString, hasOdbcSecret(connectionString));
+  const lib = await lazyLoadOdbc();
   const t = Number(conn.timeout) > 0 ? Math.max(1, Number(conn.timeout)) : 0;
 
   if (t) {

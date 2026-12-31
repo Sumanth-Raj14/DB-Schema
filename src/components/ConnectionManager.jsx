@@ -165,6 +165,14 @@ export default function ConnectionManager() {
     return next;
   });
 
+  // Of the drivers here only ODBC's can sign in as the Windows account itself: the same server, as an ODBC connection.
+  const useOdbc = () => setForm((prev) => {
+    const host = prev.host || 'localhost';
+    const connectionString = ENGINE_BY_TYPE[prev.type]?.wire === 'tds'
+      ? `Driver={SQL Server};Server=${host}${prev.port && !host.includes('\\') ? `,${prev.port}` : ''};${prev.database ? `Database=${prev.database};` : ''}Trusted_Connection=yes`
+      : `Driver={PostgreSQL ODBC Driver(UNICODE)};Server=${host};Port=${prev.port || 5432};Database=${prev.database || 'postgres'}`;
+    return { ...prev, type: 'odbc', port: defaultPortFor('odbc'), username: '', password: '', authMode: '', connectionString };
+  });
   const resetForm = () => { setForm(INITIAL_FORM); setShowForm(false); setEditingId(null); };
 
   const openCreate = () => { setForm(INITIAL_FORM); setEditingId(null); setShowForm(true); };
@@ -462,6 +470,9 @@ export default function ConnectionManager() {
                     Any installed ODBC driver works. The driver&apos;s bitness must match the
                     server process (64-bit) — a 32-bit driver cannot be loaded.
                   </span>
+                  <span className={styles.formHint}>
+                    Windows sign-in: for SQL Server add Trusted_Connection=yes; the PostgreSQL ODBC driver uses it when the server asks and no password is given. It signs in as the account that runs this app, so it is refused in network mode and from other computers.
+                  </span>
                 </label>
               </div>
             )}
@@ -578,6 +589,17 @@ export default function ConnectionManager() {
                   </label>
                 </div>
                 {SIGN_IN_HINTS[formWire] && <p className={styles.formHint}>{SIGN_IN_HINTS[formWire]}</p>}
+                {(form.type === 'mssql' || form.type === 'postgresql') && (
+                  <p className={styles.formHint}>
+                    {form.type === 'mssql'
+                      ? 'To sign in as the Windows account that runs this app, with no password, make it an ODBC connection.'
+                      : 'Windows (SSPI) and Kerberos sign-in are not possible with this connection type. The PostgreSQL ODBC driver can do them.'}
+                    {' '}<button type="button" className="btn" onClick={useOdbc}>Use Windows sign-in (ODBC)</button>
+                  </p>
+                )}
+                {form.type !== 'postgresql' && ['postgres', 'mysql', 'oracle', 'mongodb'].includes(formWire) && (
+                  <p className={styles.formHint}>Windows and Kerberos sign-in are not possible with this connection type.</p>
+                )}
                 {otherAuth && (
                   <>
                     <label className={styles.formLabel}>Authentication</label>

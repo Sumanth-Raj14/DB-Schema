@@ -4635,5 +4635,10 @@
  "The server could not be reached, so typing together did not start.": "サーバーに接続できないため、共同入力を開始できませんでした。",
  "Close a tab first: your own text has to be kept in a new one.": "先にタブを 1 つ閉じてください。自分のテキストは新しいタブに残す必要があります。",
  "Your text differed from the shared one, so it is kept in a new tab": "テキストが共有中のものと異なるため、新しいタブに残しました",
- "Typing together stopped: {0}": "共同入力を終了しました: {0}"
+ "Typing together stopped: {0}": "共同入力を終了しました: {0}",
+ "Windows sign-in: for SQL Server add Trusted_Connection=yes; the PostgreSQL ODBC driver uses it when the server asks and no password is given. It signs in as the account that runs this app, so it is refused in network mode and from other computers.": "Windows サインイン: SQL Server では Trusted_Connection=yes を追加します。PostgreSQL ODBC ドライバーは、サーバーが要求し、パスワードが指定されていない場合に使用します。このアプリを実行しているアカウントでサインインするため、ネットワークモードと他のコンピューターからは拒否されます。",
+ "To sign in as the Windows account that runs this app, with no password, make it an ODBC connection.": "このアプリを実行している Windows アカウントでパスワードなしでサインインするには、ODBC 接続にします。",
+ "Windows (SSPI) and Kerberos sign-in are not possible with this connection type. The PostgreSQL ODBC driver can do them.": "この接続の種類では Windows (SSPI) と Kerberos のサインインはできません。PostgreSQL ODBC ドライバーなら可能です。",
+ "Use Windows sign-in (ODBC)": "Windows サインインを使う (ODBC)",
+ "Windows and Kerberos sign-in are not possible with this connection type.": "この接続の種類では Windows と Kerberos のサインインはできません。"
 }

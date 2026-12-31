@@ -147,12 +147,12 @@ try {
     results.push(...await compare(`${base.type} to ${via && `${via} to `}${engine}`, all, async (c) => {
       const want = await run(base, c.sql).catch(() => null); if (!want) return undefined;
       const first = via ? translateAny(c.sql, dialectOf(base.type), dialectOf(via), { columns: given.to }) : { success: true, sql: c.sql, notes: [] }; if (!first.success) return undefined;
-      const t = translateAny(first.sql, dialectOf(via || base.type), dialectOf(engine), { columns: given.to }); t.notes.push(...first.notes); t.hints.push(...first.hints ?? []); if (via) t.sql = `${first.sql}\n=> ${t.sql}`;
+      const t = translateAny(first.sql, dialectOf(via || base.type), dialectOf(engine), { columns: given.to, ...other.server }); t.notes.push(...first.notes); t.hints.push(...first.hints ?? []); if (via) t.sql = `${first.sql}\n=> ${t.sql}`;
       let bad = '';
       if (t.success) for (const conn of targets) {
         try {
           const text = via ? t.sql.slice(first.sql.length + 4) : t.sql, list = await run(conn, text), got = t.fields ? list : answer(list, text); const names = via ? Object.keys(want[0] ?? {}) : t.fields ?? Object.keys(want[0] ?? {}); const keep = sorted(c.sql);
-          bad ||= differ(conn.database, order(got.map(other.flat && !t.fields ? other.flat : (r) => r).map((r) => (via && names.some((n) => !(n in r)) ? (t.fields?.length === names.length ? t.fields.map((f) => r[f]) : Object.keys(r).length === names.length ? Object.values(r) : names.map((n) => r[Object.keys(r).find((k) => k.endsWith(`_${n}`)) ?? n])) : names.map((n) => r[n])).map(simple)), keep), order(want.map((r) => (!via && t.fields && Object.keys(r).length === t.fields.length ? Object.values(r) : names.map((n) => r[n])).map(simple)), keep));
+          bad ||= differ(conn.database, order(got.map(other.flat && !t.fields ? other.flat : (r) => r).map((r) => ((via || other.server?.influx) && names.some((n) => !(n in r)) ? (t.fields?.length === names.length ? t.fields.map((f) => r[f]) : Object.keys(r).length === names.length ? Object.values(r) : names.map((n) => r[Object.keys(r).find((k) => k.endsWith(`_${n}`)) ?? n])) : names.map((n) => r[n])).map(simple)), keep), order(want.map((r) => (!via && t.fields && Object.keys(r).length === t.fields.length ? Object.values(r) : names.map((n) => r[n])).map(simple)), keep));
         } catch (e) { bad ||= `${conn.database}: ${e.message}`; }
       }
       return { t, bad };
@@ -169,7 +169,7 @@ try {
     results.push(...await compare(`${engine} to ${to.type}`, (own?.queries ?? [...other.queries, ...unseen.queries.map(other.mark ?? ((q) => q))]).map((c) => ({ set: to.type, ...(typeof c === 'string' ? { sql: c } : c) })), async (c) => {
       const wants = [];
       if (!c.refuse) for (const conn of targets) if (!c.only || c.only === conn.database) { try { wants.push([conn.database, answer(await run(conn, c.sql), c.sql).map(flat)]); } catch (e) { console.log(`Does not run in ${engine}: ${c.sql}\n      ${e.message}`); failures++; return undefined; } }
-      const t = translateAny(c.sql, dialectOf(engine), dialectOf(to.type), { columns: given.from });
+      const t = translateAny(c.sql, dialectOf(engine), dialectOf(to.type), { columns: given.from, ...other.server });
       if (!t.success || c.refuse) return { t, bad: t.success ? 'had to be refused' : '' };
       try {
         const list = await run(to, t.sql), got = to.read ? await to.read(list, t, c.sql) : list;

@@ -4635,5 +4635,10 @@
  "The server could not be reached, so typing together did not start.": "Der Server war nicht erreichbar, daher wurde das gemeinsame Tippen nicht gestartet.",
  "Close a tab first: your own text has to be kept in a new one.": "Schließen Sie zuerst einen Tab: Ihr eigener Text muss in einem neuen aufbewahrt werden.",
  "Your text differed from the shared one, so it is kept in a new tab": "Ihr Text wich vom gemeinsamen ab und wird daher in einem neuen Tab aufbewahrt",
- "Typing together stopped: {0}": "Gemeinsames Tippen beendet: {0}"
+ "Typing together stopped: {0}": "Gemeinsames Tippen beendet: {0}",
+ "Windows sign-in: for SQL Server add Trusted_Connection=yes; the PostgreSQL ODBC driver uses it when the server asks and no password is given. It signs in as the account that runs this app, so it is refused in network mode and from other computers.": "Windows-Anmeldung: Fügen Sie für SQL Server Trusted_Connection=yes hinzu; der PostgreSQL-ODBC-Treiber verwendet sie, wenn der Server danach fragt und kein Kennwort angegeben ist. Angemeldet wird das Konto, unter dem diese App läuft, deshalb wird sie im Netzwerkmodus und von anderen Computern aus abgelehnt.",
+ "To sign in as the Windows account that runs this app, with no password, make it an ODBC connection.": "Um sich ohne Kennwort mit dem Windows-Konto anzumelden, unter dem diese App läuft, machen Sie daraus eine ODBC-Verbindung.",
+ "Windows (SSPI) and Kerberos sign-in are not possible with this connection type. The PostgreSQL ODBC driver can do them.": "Windows- (SSPI) und Kerberos-Anmeldung sind mit diesem Verbindungstyp nicht möglich. Der PostgreSQL-ODBC-Treiber kann beides.",
+ "Use Windows sign-in (ODBC)": "Windows-Anmeldung verwenden (ODBC)",
+ "Windows and Kerberos sign-in are not possible with this connection type.": "Windows- und Kerberos-Anmeldung sind mit diesem Verbindungstyp nicht möglich."
 }

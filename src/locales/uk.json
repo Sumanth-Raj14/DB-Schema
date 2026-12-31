@@ -4635,5 +4635,10 @@
  "The server could not be reached, so typing together did not start.": "Не вдалося зв'язатися з сервером, тому спільне введення не почалося.",
  "Close a tab first: your own text has to be kept in a new one.": "Спочатку закрийте вкладку: ваш власний текст треба зберегти в новій.",
  "Your text differed from the shared one, so it is kept in a new tab": "Ваш текст відрізнявся від спільного, тому його збережено в новій вкладці",
- "Typing together stopped: {0}": "Спільне введення припинено: {0}"
+ "Typing together stopped: {0}": "Спільне введення припинено: {0}",
+ "Windows sign-in: for SQL Server add Trusted_Connection=yes; the PostgreSQL ODBC driver uses it when the server asks and no password is given. It signs in as the account that runs this app, so it is refused in network mode and from other computers.": "Вхід Windows: для SQL Server додайте Trusted_Connection=yes; ODBC-драйвер PostgreSQL використовує його, коли сервер цього вимагає і пароль не вказано. Вхід виконується під обліковим записом, від імені якого працює ця програма, тому в мережевому режимі та з інших комп'ютерів його відхиляють.",
+ "To sign in as the Windows account that runs this app, with no password, make it an ODBC connection.": "Щоб увійти без пароля під обліковим записом Windows, від імені якого працює ця програма, зробіть це підключенням ODBC.",
+ "Windows (SSPI) and Kerberos sign-in are not possible with this connection type. The PostgreSQL ODBC driver can do them.": "Вхід Windows (SSPI) і Kerberos неможливий із цим типом підключення. Це вміє ODBC-драйвер PostgreSQL.",
+ "Use Windows sign-in (ODBC)": "Використати вхід Windows (ODBC)",
+ "Windows and Kerberos sign-in are not possible with this connection type.": "Вхід Windows і Kerberos неможливий із цим типом підключення."
 }

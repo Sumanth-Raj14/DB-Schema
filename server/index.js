@@ -40,6 +40,8 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { auditMutations } from './audit.js';
 import { loadPlugins, pluginSummary, servePanel } from './plugins.js';
+import { forRequest } from './windowsSignIn.js';
+import { isLocalRequest } from './cliConsole.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -135,6 +137,9 @@ await loadPlugins(undefined, { off: (!LOOPBACK_BIND || process.env.REQUIRE_AUTH 
 // Auth routes are always public (login/register/me). Everything else is gated by
 // requireAuth, which is a no-op unless REQUIRE_AUTH=1. Mutating requests are audited.
 app.use('/api/auth', auditMutations, authRouter);
+
+// A driver that can sign in as the app's own account asks whether this request came from here.
+app.use('/api', (req, _res, next) => forRequest(isLocalRequest(req), next));
 
 // API routes (session-gated when REQUIRE_AUTH=1; mutations recorded in the audit log)
 app.use('/api/connections', requireAuth, auditMutations, connectionsRouter);

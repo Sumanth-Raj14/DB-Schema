@@ -131,6 +131,11 @@ export function classifyConnectionError(error, conn = {}) {
     ]);
   }
 
+  // ── Windows / Kerberos sign-in ──────────────────────────────────────────────
+  if (/windows \(sspi\) or kerberos sign-in|as the windows account that runs the app/.test(m)) {
+    return D('WINDOWS_SIGN_IN', 'Windows or Kerberos sign-in', ['See the message above for what this connection can do.']);
+  }
+
   // ── Authentication ──────────────────────────────────────────────────────────
   if (/password authentication failed|access denied for user|login failed for user|authentication failed|er_access_denied|ora-01017|28p01|28000|18456/.test(m)) {
     return D('AUTH_FAILED', 'Authentication failed', [

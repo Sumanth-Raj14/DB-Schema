@@ -4635,5 +4635,10 @@
  "The server could not be reached, so typing together did not start.": "서버에 연결할 수 없어 함께 입력이 시작되지 않았습니다.",
  "Close a tab first: your own text has to be kept in a new one.": "먼저 탭을 하나 닫으세요. 작성한 텍스트를 새 탭에 보관해야 합니다.",
  "Your text differed from the shared one, so it is kept in a new tab": "작성한 텍스트가 공유 텍스트와 달라 새 탭에 보관했습니다",
- "Typing together stopped: {0}": "함께 입력이 중지되었습니다: {0}"
+ "Typing together stopped: {0}": "함께 입력이 중지되었습니다: {0}",
+ "Windows sign-in: for SQL Server add Trusted_Connection=yes; the PostgreSQL ODBC driver uses it when the server asks and no password is given. It signs in as the account that runs this app, so it is refused in network mode and from other computers.": "Windows 로그인: SQL Server는 Trusted_Connection=yes를 추가하세요. PostgreSQL ODBC 드라이버는 서버가 요청하고 비밀번호가 없을 때 사용합니다. 이 앱을 실행하는 계정으로 로그인하므로 네트워크 모드와 다른 컴퓨터에서는 거부됩니다.",
+ "To sign in as the Windows account that runs this app, with no password, make it an ODBC connection.": "이 앱을 실행하는 Windows 계정으로 비밀번호 없이 로그인하려면 ODBC 연결로 만드세요.",
+ "Windows (SSPI) and Kerberos sign-in are not possible with this connection type. The PostgreSQL ODBC driver can do them.": "이 연결 유형으로는 Windows(SSPI) 및 Kerberos 로그인을 할 수 없습니다. PostgreSQL ODBC 드라이버는 가능합니다.",
+ "Use Windows sign-in (ODBC)": "Windows 로그인 사용(ODBC)",
+ "Windows and Kerberos sign-in are not possible with this connection type.": "이 연결 유형으로는 Windows 및 Kerberos 로그인을 할 수 없습니다."
 }

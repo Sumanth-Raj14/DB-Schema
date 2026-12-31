@@ -10,6 +10,8 @@ export const mark = (c) => { if (!process.env.PLC_TS_INFLUX3) return c; const q 
 const influxql = given.map(mark);
 export const queries = [...influxql, ...(two ? flux.map((c) => (typeof c === 'string' ? { sql: c, only } : c)) : [])];
 export { cases };
+/** An InfluxDB 3 alone is written for as such, as the app does for a connected one. Beside 1 or 2, one text has to do for all. */
+export const server = process.env.PLC_TS_INFLUX3 && !process.env.PLC_TS_INFLUX1 && !process.env.PLC_TS_INFLUX2 ? { influx: 3 } : {};
 
 export const TABLES = {
   readings: { time: 'timestamp', machine: 'varchar(20)', line: 'varchar(10)', speed: 'double precision', temp: 'double precision', parts: 'int', ok: 'boolean' },

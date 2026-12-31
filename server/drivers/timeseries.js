@@ -254,6 +254,9 @@ export const testInflux = (conn) => attempt(async (io) => {
   return { success: true };
 });
 
+/** 1, 2 or 3, asked of the server: InfluxDB 3 takes SQL, and the translator writes for it accordingly. */
+export const influxMajor = (conn) => attempt(async (io) => ({ success: true, major: (await influxServer(conn, io, true)).major }));
+
 export const listInfluxDatabases = (conn) => attempt(async (io) => ({ success: true, databases: await influxDatabases(await influxServer(conn, io)) }));
 
 export const execInflux = (conn, text, readOnly = true, cancelToken, registerCancel) => attempt(async (io) => {

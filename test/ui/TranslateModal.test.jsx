@@ -3,8 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import TranslateModal from '../../src/components/TranslateModal';
 import { api } from '../../src/utils/api';
+import { useSchema } from '../../src/contexts/SchemaContext';
 import { AI_PROVIDER_LS, aiKeyLS } from '../../src/utils/aiProvider';
 import sqlEditorSrc from '../../src/components/SqlEditor.jsx?raw';
+
+vi.mock('../../src/contexts/SchemaContext', () => ({ useSchema: vi.fn() }));
 
 const TABLES = [{ name: 'orders', columns: [{ name: 'qty', type: 'int' }] }, { name: 'other', columns: [{ name: 'x', type: 'text' }] }];
 const open = (props) => render(<TranslateModal sql="SELECT qty FROM orders" engine="postgresql" tables={TABLES} onClose={() => {}} onOpen={() => {}} {...props} />);
@@ -83,6 +86,16 @@ describe('TranslateModal', () => {
     await screen.findByText('SELECT 7');
     expect(ai.mock.calls[0][0].system).toMatch(/Source: QuestDB SQL/);
     expect(screen.queryByText('Translate with AI')).toBeNull();
+  });
+
+  it('names the connected InfluxDB, so the server writes for its version', async () => {
+    useSchema.mockReturnValue({ activeConnection: { id: 7, type: 'influxdb' } });
+    const call = vi.spyOn(api, 'translateQuery').mockResolvedValue({ success: true, sql: 'SELECT 1', notes: [], hints: [], level: 'same', isSql: true });
+    localStorage.setItem('translateTo', 'postgresql');
+    open({ engine: 'influxdb', tables: [] });
+    await screen.findByTestId('translated');
+    expect(call.mock.calls[0][0].connectionId).toBe(7);
+    useSchema.mockReset();
   });
 
   it('is reachable from the SQL editor toolbar', () => {

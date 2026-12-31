@@ -26,6 +26,8 @@ import { fileURLToPath } from 'node:url';
 
 import { CATALOG_BY_TYPE } from '../../src/utils/engineCatalog.js';
 import { CATALOG_BY_ID, driversDir, jarName } from '../jdbcCatalog.js';
+import { checkOwnAccount } from '../windowsSignIn.js';
+import { hasOdbcSecret } from './odbc.js';
 
 const BRIDGE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'jdbc');
 
@@ -185,6 +187,7 @@ export function jdbcConfig(conn) {
       ? `No driver jar for ${preset.label}. Open Manage → Drivers and download it, or give a jar path.`
       : 'At least one driver .jar is required for a JDBC connection.');
   }
+  checkOwnAccount(url, !!conn.password || hasOdbcSecret(url));
   return {
     url,
     jars,

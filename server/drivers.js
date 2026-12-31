@@ -5,6 +5,7 @@ import { mapPostgresCatalog, mapCatalog } from './introspectPg.js';
 import { inferMongoSchema } from './introspectMongo.js';
 import { resolveConnEnv } from './connEnv.js';
 import { sshEnabled, openTunnel } from './sshTunnel.js';
+import './pgNoWindows.js';
 import { proxyEnabled, openProxyTunnel } from './proxyTunnel.js';
 import { acquirePool, poolKey } from './pool.js';
 import { readFileSync } from 'node:fs';

@@ -9,6 +9,7 @@ import { dialectOf } from '../utils/translateDialects';
 import base from './AiExplainModal.module.css';
 import styles from './TranslateModal.module.css';
 import { dialog } from '../utils/dialog';
+import { useSchema } from '../contexts/SchemaContext';
 
 const LAST = 'translateTo';
 const GROUPS = Object.entries(Object.groupBy(CATALOG, (e) => e.group));
@@ -42,6 +43,9 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
   const [a, b] = [dialectOf(from), dialectOf(to)];
   const isSql = !!b?.dialect;
   const used = useMemo(() => (from === engine ? named(tables, text) : []), [tables, text, from, engine]);
+  // InfluxDB 3 takes SQL: the server asks the connected one which it is.
+  const connection = useSchema()?.activeConnection;
+  const connectionId = connection?.type === 'influxdb' && (from === 'influxdb' || to === 'influxdb') ? connection.id : undefined;
   const now = useRef(pair);
   useEffect(() => { now.current = pair; }, [pair]);
 
@@ -49,11 +53,11 @@ export default function TranslateModal({ sql, engine, tables, onClose, onOpen })
     if (!text) return undefined;
     let gone = false;
     const columns = used.flatMap((t) => (t.columns || []).map((c) => [String(c.name), String((t.timeSeries?.tags?.includes(c.name) ? 'tag' : c.rawType === 'objectid' ? c.rawType : c.type) ?? ''), String(t.name), ...(c.isPk || c.nullable === false ? ['required'] : [])]));
-    api.translateQuery({ sql: text, from, to, columns })
-      .then((r) => { if (!gone) setAnswer({ for: pair, sql: isSql && r.level !== 'same' && r.sql?.length > 80 ? formatSql(r.sql) : r.sql, notes: r.notes || [], hints: r.hints || [], level: r.level, error: r.success ? null : r.error }); })
+    api.translateQuery({ sql: text, from, to, columns, connectionId })
+      .then((r) => { if (!gone) setAnswer({ for: pair, sql: (isSql || r.isSql) && r.level !== 'same' && r.sql?.length > 80 ? formatSql(r.sql) : r.sql, notes: r.notes || [], hints: r.hints || [], level: r.level, error: r.success ? null : r.error }); })
       .catch((e) => { if (!gone) setAnswer({ for: pair, notes: [], error: e.message }); });
     return () => { gone = true; };
-  }, [isSql, text, from, to, pair, used]);
+  }, [isSql, text, from, to, pair, used, connectionId]);
 
 
   const { provider, apiKey, model } = loadAiConfig();

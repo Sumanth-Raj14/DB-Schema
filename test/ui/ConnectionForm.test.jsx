@@ -168,3 +168,31 @@ describe('what is offered where it works', () => {
     expect(field('SSH password or key passphrase')).not.toBeNull()
   })
 })
+
+describe('Windows sign-in', () => {
+  it('SQL Server: the same server as an ODBC connection, with no user or password', async () => {
+    await newConnection()
+    engine('mssql')
+    type('Host', 'db1')
+    type('Database', 'shop')
+    type('Username', 'sa')
+    fireEvent.click(screen.getByRole('button', { name: 'Use Windows sign-in (ODBC)' }))
+    expect(await save()).toMatchObject({ type: 'odbc', username: '', password: '', connectionString: 'Driver={SQL Server};Server=db1,1433;Database=shop;Trusted_Connection=yes' })
+  })
+
+  it('PostgreSQL: says it cannot, and offers the ODBC driver', async () => {
+    await newConnection()
+    engine('postgresql')
+    expect(screen.getByText(/not possible with this connection type. The PostgreSQL ODBC driver can do them/)).toBeTruthy()
+    type('Database', 'shop')
+    fireEvent.click(screen.getByRole('button', { name: 'Use Windows sign-in (ODBC)' }))
+    expect((await save()).connectionString).toBe('Driver={PostgreSQL ODBC Driver(UNICODE)};Server=localhost;Port=5432;Database=shop')
+  })
+
+  it('MySQL: says it cannot', async () => {
+    await newConnection()
+    engine('mysql')
+    expect(screen.getByText('Windows and Kerberos sign-in are not possible with this connection type.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Use Windows sign-in (ODBC)' })).toBeNull()
+  })
+})

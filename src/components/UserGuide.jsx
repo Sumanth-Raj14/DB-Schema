@@ -186,6 +186,16 @@ export default function UserGuide() {
               Choose <strong>Tools &rarr; Share &amp; collaborate</strong>; <strong>Create New Version</strong> is on its <strong>Versions</strong> tab.
             </p>
           </div>
+
+          <div className={styles.guideBlock}>
+            <h3 className={styles.guideHeader}>
+              <span className={styles.guideHeaderIcon} style={{background:'#164e63'}}><Users size={16} color="#67e8f9" /></span>
+              Typing together in a script
+            </h3>
+            <p className={styles.guideText}>
+              When collaboration is on (network mode has it), open a saved script in the SQL Editor and press <strong>Type together</strong>. Everyone who does the same sees one text and can type in it at once; viewers can watch but not type. Nothing is stored until someone presses Save. If your own text differs from the shared one when you join, or after the server restarts, yours is kept in a new tab. Leaving the SQL Editor stops sharing for you; your text stays in the tab.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -456,6 +466,8 @@ export default function UserGuide() {
               The Diagram tab shows each table as a <strong>box</strong> with its fields listed inside. Lines between boxes show <strong>relationships</strong> (foreign keys connecting one table to another).
               <br/><br/>
               You can drag boxes to rearrange them, zoom in/out with your mouse wheel, and pan by clicking and dragging on empty space.
+              <br/><br/>
+              A diagram of one schema shows a link to another schema&apos;s table as an orange line to a small dashed card named <code>schema.table</code>. Choose that schema in the schema list to see the table&apos;s columns.
             </p>
             <div className={styles.guideTip}>
               <Info size={14} /> The Diagram tab has <strong>two lanes</strong>, exactly like the Table Editor.
@@ -613,7 +625,7 @@ export default function UserGuide() {
               <div className={styles.guideStepContent}>
                 <div className={styles.guideStepTitle}>Moving a query to another database?</div>
                 <div className={styles.guideStepDesc}>
-                  Press <strong>Translate</strong> above the editor and pick the database you need. It answers at once for every engine in the list, also for those without SQL: MongoDB, Elasticsearch, OpenSearch, Neo4j, Cassandra, Redis, InfluxDB, Prometheus, VictoriaMetrics, Graphite and OpenTSDB, in both directions and from one to the other. What an engine cannot do, such as a join in Elasticsearch, is refused by name. From one engine without SQL to another it helps most into MongoDB, Neo4j and Elasticsearch; from a time-series engine into Redis, Cassandra or InfluxDB nearly everything is refused. Notes under the result name the parts it is not sure of, but read all of it: a translation can still be wrong. The AI assistant can try what was refused, which needs an API key. InfluxDB 3 takes SQL itself, so for that version pick PostgreSQL. Nothing is run: open the result in a new tab, read it, then run it yourself.
+                  Press <strong>Translate</strong> above the editor and pick the database you need. It answers at once for every engine in the list, also for those without SQL: MongoDB, Elasticsearch, OpenSearch, Neo4j, Cassandra, Redis, InfluxDB, Prometheus, VictoriaMetrics, Graphite and OpenTSDB, in both directions and from one to the other. What an engine cannot do, such as a join in Elasticsearch, is refused by name. From one engine without SQL to another it helps most into MongoDB, Neo4j and Elasticsearch. PromQL, Graphite and OpenTSDB queries are not translated to Redis or Cassandra, nor Graphite and OpenTSDB queries to Elasticsearch, Neo4j or InfluxDB, nor Graphite to OpenTSDB; translate to PostgreSQL to see them as SQL. Notes under the result name the parts it is not sure of, but read all of it: a translation can still be wrong. The AI assistant can try what was refused, which needs an API key. With an InfluxDB 3 connection it writes SQL for InfluxDB and reads the SQL in the editor as SQL; for InfluxDB 1 and 2 it writes InfluxQL. Nothing is run: open the result in a new tab, read it, then run it yourself.
                 </div>
               </div>
             </div>
@@ -910,12 +922,17 @@ export default function UserGuide() {
               A connection can be tagged <strong>Development</strong>, <strong>Staging</strong> or <strong>Production</strong>.
               Only a production tag changes behaviour: anything schema-changing or destructive asks you to type the
               connection name first. Dev and staging are never interrupted — a prompt everyone clicks through is a prompt
-              that has stopped working.
+              that has stopped working. That covers users and privileges, views, routines and sequences,
+              database comments, MongoDB collections and Redis keys, ending a session, copying tables into the connection
+              and committing in the script debugger.
             </p>
             <div className={styles.guideTip}>
               <Info size={14} /> Writes are refused entirely unless the server was started in write mode
               (<code>ALLOW_DB_WRITES=1</code>). If you see &ldquo;read-only mode&rdquo;, that is the switch it means.
             </div>
+            <p className={styles.guideText}>
+              <strong>Windows sign-in.</strong> To sign in with your Windows account to SQL Server or PostgreSQL, press <strong>Use Windows sign-in (ODBC)</strong> in the connection form; PostgreSQL needs the PostgreSQL ODBC driver. In network mode, ODBC and JDBC connections that could sign in as the account running the server (Windows sign-in, a data source name, a PostgreSQL driver or no password) are refused.
+            </p>
           </div>
         </div>
       </div>
@@ -986,7 +1003,7 @@ export default function UserGuide() {
               JSON is formatted, XML is indented, images are shown, binary gets a hex dump, and a
               <strong> geometry column is drawn</strong> — points, lines and polygons, whether the database returned
               WKB hex (what PostGIS gives you by default), WKT or GeoJSON. When the coordinates can be longitude and latitude,
-              <strong> Show on map</strong> draws the shape over an outline map held on this computer.
+              <strong> Show on map</strong> draws the shape over an outline map held on this computer. A file loaded into a cell can be up to 25 MB.
             </p>
           </div>
 
@@ -1034,6 +1051,8 @@ export default function UserGuide() {
               <thead><tr><th>Option</th><th>What it gives you</th></tr></thead>
               <tbody>
                 <tr><td><strong>Group by</strong></td><td>A heading and row count per group, plus a subtotal for every column you total</td></tr>
+                <tr><td><strong>Then by</strong></td><td>More group levels under the first</td></tr>
+                <tr><td><strong>Calculated field</strong></td><td>A column worked out from others; each <code>:name</code> in it gets a box for its value</td></tr>
                 <tr><td><strong>Total</strong> (per column)</td><td>Sum, average, minimum, maximum or a count of filled cells — shown per group and as a grand total</td></tr>
                 <tr><td><strong>Table / Labels</strong></td><td>Rows in a grid, or one card per row for labels, tags and badges</td></tr>
                 <tr><td><strong>Page</strong></td><td>A4, Letter or A5, portrait or landscape — applied to the printed page, not just the screen</td></tr>
@@ -1294,6 +1313,15 @@ export default function UserGuide() {
                 <tr><td><strong>Plug-ins</strong></td><td>Tools &rarr; Plug-ins</td><td>Database engines and panels from one folder on the server machine. On a shared server they stay off until it is started with <code>PLUGINS=1</code></td></tr>
               </tbody>
             </table>
+            <p className={styles.guideText}>
+              For PostgreSQL, MySQL and MariaDB, <strong>Stored dumps and restore</strong> also has a button that downloads a <code>pg_dump</code> or <code>mysqldump</code> backup. The program must be installed on the computer the server runs on (or set <code>PG_DUMP_PATH</code> or <code>MYSQLDUMP_PATH</code>); restore the file with <code>psql</code> or <code>mysql</code>.
+            </p>
+            <p className={styles.guideText}>
+              On PostgreSQL, MySQL, MariaDB and SQLite, a SQL dump backup shows the database as it was at one moment. On other engines, rows in a table without a primary key that change during the backup may be missing or doubled, and the backup says so.
+            </p>
+            <p className={styles.guideText}>
+              For Redis, the session monitor lists the connected clients with each one&apos;s last command name and the time since it, and can end a client&apos;s connection when changes are allowed. Its dashboard shows commands per second, key hit ratio and memory used; Redis has no locks, so there is no blocking chain. For Oracle, seeing other sessions needs the <code>SELECT_CATALOG_ROLE</code> role, and ending one needs the <code>ALTER SYSTEM</code> privilege.
+            </p>
           </div>
           <div className={styles.guideBlock}>
             <h3 className={styles.guideHeader}>

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getDb } from '../db.js';
-import { executeQuery, cancelQuery, resolveKind, openTxnSession, txnExec, txnEnd, explainMssql } from '../drivers.js';
+import { executeQuery, cancelQuery, resolveKind, openTxnSession, txnExec, txnEnd, explainMssql, withConn } from '../drivers.js';
 import { writesAllowed, sessionSafe } from '../writeGate.js';
 import { decryptConnSecrets } from '../crypto.js';
 import { NOT_SQL } from '../../src/utils/engineCatalog.js';
@@ -248,19 +248,29 @@ function normalizePlan(shape, result) {
 
 // POST /translate — the same query in another engine's language. Nothing is run.
 router.post('/translate', async (req, res) => {
-  const { sql, from, to, columns } = req.body ?? {};
+  const { sql, from, to, columns, connectionId } = req.body ?? {};
   if (typeof sql !== 'string' || !sql.trim()) return res.status(400).json({ success: false, error: 'sql is required' });
   if (sql.length > 100_000) return res.status(413).json({ success: false, error: 'The query is too long to translate (100,000 characters at most).' });
   const [a, b] = [from, to].map((type) => (typeof type === 'string' ? dialectOf(type) : undefined));
   if (!a || !b) return res.status(400).json({ success: false, error: 'There is no translator between these two.' });
   try {
     // Loaded on first use: it is a large WebAssembly module.
-    const [{ hasRules }, { translateAny }] = await Promise.all([import('../translate.js'), import('../translateOther.js')]);
+    const [{ hasRules }, { translateAny, forServer }] = await Promise.all([import('../translate.js'), import('../translateOther.js')]);
     const known = Array.isArray(columns) ? columns.filter((c) => Array.isArray(c) && c.length >= 2 && c.length <= 4 && c.every((x) => typeof x === 'string')).slice(0, 5000) : [];
-    const out = translateAny(sql, a, b, { columns: known });
-    const both = (test) => test(a) && test(b);
-    const level = !both((x) => x.language || (x.dialect !== 'generic' && hasRules(x.dialect))) ? 'syntax' : (a.dialect ?? a.language) === (b.dialect ?? b.language) ? 'same' : both((x) => x.ran) ? 'ran' : 'rules';
-    return res.json({ ...out, level });
+    // A connected InfluxDB is asked its version. When it does not answer, the query is translated as for any.
+    let influx;
+    if (connectionId && [a, b].some((d) => d.language === 'influxql')) {
+      const conn = getDb().prepare('SELECT * FROM connections WHERE id=?').get(connectionId);
+      if (conn?.type === 'influxdb') {
+        decryptConnSecrets(conn);
+        influx = (await withConn(conn, (c) => import('../drivers/timeseries.js').then((m) => m.influxMajor(c)))).major;
+      }
+    }
+    const out = translateAny(sql, a, b, { columns: known, influx });
+    const [x, y] = forServer(sql, a, b, influx);
+    const both = (test) => test(x) && test(y);
+    const level = !both((d) => d.language || (d.dialect !== 'generic' && hasRules(d.dialect))) ? 'syntax' : (x.dialect ?? x.language) === (y.dialect ?? y.language) ? 'same' : both((d) => d.ran) ? 'ran' : 'rules';
+    return res.json({ ...out, level, ...(y === b ? {} : { isSql: true }) });
   } catch (err) {
     return res.status(500).json({ success: false, error: `The translator could not be started: ${err.message}` });
   }
