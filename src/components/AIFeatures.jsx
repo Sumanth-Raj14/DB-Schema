@@ -169,13 +169,10 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
   };
 
   return (
-    <div className={styles.modal} style={{ maxWidth: 700, width: '90%' }} {...dialog} aria-label="AI Schema Assistant" data-busy={isLoading || undefined}>
+    <div className={[styles.modal, 'u-max-width-700px u-width-90pct'].filter(Boolean).join(' ')} {...dialog} aria-label="AI Schema Assistant" data-busy={isLoading || undefined}>
       <div className={styles.modalHeader}>
         <div className={styles.row}>
-          <div style={{
-            background: 'linear-gradient(135deg, var(--accent-primary), var(--brand-orange))',
-            borderRadius: 8, padding: 6
-          }}>
+          <div className="u-background-linear-gradient-135deg-accent-primary-brand-orange u-border-radius-8px u-padding-6px">
             <Bot size={20} color="#fff" />
           </div>
           <div>
@@ -223,7 +220,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
             <span className={styles.fine}>
               Keys are stored locally and only sent to your chosen provider via the local API.
             </span>
-            <button className="btn btn-primary" onClick={saveSettings} style={{ flexShrink: 0 }}>Save</button>
+            <button className="btn btn-primary u-flex-shrink-0" onClick={saveSettings}>Save</button>
           </div>
         </div>
       )}
@@ -237,10 +234,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
         ))}
       </div>
 
-      <div style={{
-        height: 350, overflowY: 'auto', padding: 16,
-        background: 'var(--bg-main)'
-      }}>
+      <div className="u-height-350px u-overflow-y-auto u-padding-16px u-background-bg-main">
         {messages.map((msg, i) => (
           <div key={i} style={{
             display: 'flex', gap: 12, marginBottom: 16,
@@ -254,7 +248,7 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               flexShrink: 0
             }}>
-              {msg.role === 'assistant' ? <Bot size={16} color="#fff" /> : <span style={{color:'#fff',fontSize:14}}>Y</span>}
+              {msg.role === 'assistant' ? <Bot size={16} color="#fff" /> : <span className="u-color-xfff u-font-size-14px">Y</span>}
             </div>
             <div style={{
               background: msg.role === 'user' ? 'var(--bg-surface)' : 'var(--bg-panel)',
@@ -267,15 +261,11 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
           </div>
         ))}
         {isLoading && (
-          <div style={{ display: 'flex', gap: 12 }}>
-            <div style={{
-              width: 32, height: 32, borderRadius: '50%',
-              background: 'linear-gradient(135deg, var(--accent-primary), var(--brand-orange))',
-              display: 'flex', alignItems: 'center', justifyContent: 'center'
-            }}>
+          <div className="u-display-flex u-gap-12px">
+            <div className="u-width-32px u-height-32px u-border-radius-50pct u-background-linear-gradient-135deg-accent-primary-brand-orange u-display-flex u-align-items-center u-justify-content-center">
               <Bot size={16} color="#fff" />
             </div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+            <div className="u-color-text-muted u-font-size-13px">
               <Loader2 size={14} style={{ animation: 'spin 1s linear infinite', display: 'inline' }} />
               {' '}Thinking...
             </div>
@@ -284,20 +274,13 @@ export function AIAssistantModal({ close, measurements, rows, setRows, setMeasur
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleSubmit} style={{
-        padding: 16, borderTop: '1px solid var(--border-color)',
-        display: 'flex', gap: 12
-      }}>
+      <form onSubmit={handleSubmit} className="u-padding-16px u-border-top-1px-solid-border-color u-display-flex u-gap-12px">
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask anything about your schema..."
-          style={{
-            flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-color)',
-            borderRadius: 8, padding: '10px 14px', color: 'var(--text-main)',
-            fontSize: 13, outline: 'none'
-          }}
+          className="u-flex-1 u-background-bg-main u-border-1px-solid-border-color u-border-radius-8px u-padding-10px-14px u-color-text-main u-font-size-13px u-outline-none"
         />
         <button
           type="button"
@@ -422,7 +405,7 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
   };
 
   return (
-    <div className={styles.modal} style={{ maxWidth: 500, width: '90%' }} {...dialog} aria-label="Team Collaboration">
+    <div className={[styles.modal, 'u-max-width-500px u-width-90pct'].filter(Boolean).join(' ')} {...dialog} aria-label="Team Collaboration">
       <div className={styles.modalHeader}>
         <div className={styles.row}>
           <Sparkles size={20} color="var(--brand-orange)" />
@@ -433,16 +416,15 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
 
       <div className={styles.pad16}>
         {/* Account / session bar */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: 'var(--snippet-bg)', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12 }}>
-          <span style={{ color: 'var(--text-muted)' }}>
-            {me ? <>Signed in as <strong style={{ color: 'var(--text-main)' }}>{me.username}</strong> ({me.role})</>
+        <div className="u-display-flex u-align-items-center u-justify-content-space-between u-background-snippet-bg u-border-radius-8px u-padding-8px-12px u-margin-bottom-12px u-font-size-12px">
+          <span className="u-color-text-muted">
+            {me ? <>Signed in as <strong className="u-color-text-main">{me.username}</strong> ({me.role})</>
                 : authRequired ? 'Not signed in' : 'Auth disabled (local mode)'}
           </span>
-          {me && <button onClick={signOut} style={{ background: 'none', border: '1px solid var(--border-color)', borderRadius: 6, padding: '4px 10px', color: 'var(--text-main)', cursor: 'pointer', fontSize: 11 }}>Sign out</button>}
+          {me && <button onClick={signOut} className="u-background-none u-border-1px-solid-border-color u-border-radius-6px u-padding-4px-10px u-color-text-main u-cursor-pointer u-font-size-11px">Sign out</button>}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-gap-8px u-margin-bottom-16px u-flex-wrap-wrap">
           {['share', 'versions', 'export', 'activity'].map(tab => (
             <button
               key={tab}
@@ -471,11 +453,11 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
             ) : auditEntries.length === 0 ? (
               <div className={styles.dim12}>No recorded activity yet (or owner role required).</div>
             ) : (
-              <div style={{ maxHeight: 280, overflow: 'auto', fontSize: 12 }}>
+              <div className="u-max-height-280px u-overflow-auto u-font-size-12px">
                 {auditEntries.map(e => (
-                  <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>
-                    <span style={{ color: 'var(--text-main)', fontFamily: 'monospace' }}>{e.action}{e.reason ? ` — ${e.reason}` : ''}</span>
-                    <span style={{ color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{e.actor} · {e.status} · {e.created_at}</span>
+                  <div key={e.id} className="u-display-flex u-justify-content-space-between u-gap-8px u-padding-6px-8px u-border-bottom-1px-solid-border-color">
+                    <span className="u-color-text-main u-font-family-monospace">{e.action}{e.reason ? ` — ${e.reason}` : ''}</span>
+                    <span className="u-color-text-dim u-white-space-nowrap">{e.actor} · {e.status} · {e.created_at}</span>
                   </div>
                 ))}
               </div>
@@ -489,23 +471,19 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
               Share your schema with team members
             </h4>
             
-            <div style={{
-              background: 'var(--snippet-bg)', borderRadius: 8, padding: 16,
-              marginBottom: 16
-            }}>
+            <div className="u-background-snippet-bg u-border-radius-8px u-padding-16px u-margin-bottom-16px">
               <p className={styles.muted12mb}>
                 Generate a shareable link that contains your current schema data.
               </p>
               <button
                 onClick={generateShareLink}
-                className="btn btn-primary"
-                style={{ background: 'var(--accent-primary)', width: '100%' }}
+                className="btn btn-primary u-background-accent-primary u-width-100pct"
               >
                 <Sparkles size={14} /> Generate Share Link
               </button>
             </div>
 
-            <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+            <div className="u-font-size-11px u-color-text-dim">
               Note: Links contain encoded schema data. For full collaboration,
               use the Export feature and share the file directly.
             </div>
@@ -520,15 +498,14 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
             
             <button
               onClick={createVersion}
-              className="btn"
-              style={{ background: 'var(--bg-surface)', width: '100%', marginBottom: 12 }}
+              className="btn u-background-bg-surface u-width-100pct u-margin-bottom-12px"
             >
               <Plus size={14} /> Create New Version
             </button>
 
             {/* Server-backed sync (Epic 1) */}
-            <div style={{ background: 'var(--snippet-bg)', borderRadius: 8, padding: 12, marginBottom: 12 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-main)', cursor: 'pointer' }}>
+            <div className="u-background-snippet-bg u-border-radius-8px u-padding-12px u-margin-bottom-12px">
+              <label className="u-display-flex u-align-items-center u-gap-8px u-font-size-12px u-color-text-main u-cursor-pointer">
                 <input type="checkbox" checked={!!backendSync} onChange={e => {
                   setBackendSync(e.target.checked);
                   toast(e.target.checked ? 'Server sync enabled — resumes from server on launch' : 'Server sync disabled', 'info');
@@ -542,30 +519,29 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
                     toast(loaded ? 'Loaded latest schema from server' : 'No server version yet', loaded ? 'success' : 'warn');
                   } catch { toast('Server unavailable', 'error'); }
                 }}
-                className="btn"
-                style={{ background: 'var(--bg-surface)', width: '100%', marginTop: 10 }}
+                className="btn u-background-bg-surface u-width-100pct u-margin-top-10px"
               >
                 <ArrowRight size={14} /> Load Latest from Server
               </button>
             </div>
 
-            <div style={{ fontSize: 11, color: 'var(--text-dim)', marginBottom: 12 }}>
+            <div className="u-font-size-11px u-color-text-dim u-margin-bottom-12px">
               With server sync on, "Create New Version" commits a durable snapshot and the
               app resumes from the latest server version on launch. Off, versions are local
               (max 20). Create versions before significant changes to roll back easily.
             </div>
 
-            <h4 style={{ fontSize: 13, color: 'var(--text-main)', marginBottom: 8 }}>Server Versions</h4>
+            <h4 className="u-font-size-13px u-color-text-main u-margin-bottom-8px">Server Versions</h4>
             {serverVersions === null ? (
               <div className={styles.dim12}>Loading…</div>
             ) : serverVersions.length === 0 ? (
               <div className={styles.dim12}>No server versions yet.</div>
             ) : (
-              <div style={{ maxHeight: 200, overflow: 'auto', fontSize: 12 }}>
+              <div className="u-max-height-200px u-overflow-auto u-font-size-12px">
                 {serverVersions.map(v => (
-                  <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 8px', borderBottom: '1px solid var(--border-color)' }}>
-                    <span style={{ color: 'var(--text-main)' }}>#{v.id} <span style={{ color: 'var(--text-dim)' }}>{v.message || '(no message)'} · {v.created_at}</span></span>
-                    <button onClick={() => restore(v.id)} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 6, padding: '3px 10px', color: 'var(--text-main)', cursor: 'pointer', fontSize: 11, whiteSpace: 'nowrap' }}>Restore</button>
+                  <div key={v.id} className="u-display-flex u-justify-content-space-between u-align-items-center u-gap-8px u-padding-6px-8px u-border-bottom-1px-solid-border-color">
+                    <span className="u-color-text-main">#{v.id} <span className="u-color-text-dim">{v.message || '(no message)'} · {v.created_at}</span></span>
+                    <button onClick={() => restore(v.id)} className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-6px u-padding-3px-10px u-color-text-main u-cursor-pointer u-font-size-11px u-white-space-nowrap">Restore</button>
                   </div>
                 ))}
               </div>
@@ -579,36 +555,24 @@ export function CollaborationModal({ close, measurements, rows, config, toast })
               Export for Team Sharing
             </h4>
             
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="u-display-flex u-flex-direction-column u-gap-8px">
               <button
                 onClick={() => exportSchema('full')}
-                style={{
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 8, padding: 12, color: 'var(--text-main)',
-                  cursor: 'pointer', textAlign: 'left', fontSize: 12
-                }}
+                className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-8px u-padding-12px u-color-text-main u-cursor-pointer u-text-align-left u-font-size-12px"
               >
                 <strong>Full Backup</strong> - All data including measurements, rows, and config
               </button>
               
               <button
                 onClick={() => exportSchema('minimal')}
-                style={{
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 8, padding: 12, color: 'var(--text-main)',
-                  cursor: 'pointer', textAlign: 'left', fontSize: 12
-                }}
+                className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-8px u-padding-12px u-color-text-main u-cursor-pointer u-text-align-left u-font-size-12px"
               >
                 <strong>Minimal Export</strong> - Only measurements and field keys
               </button>
               
               <button
                 onClick={() => exportSchema('documentation')}
-                style={{
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 8, padding: 12, color: 'var(--text-main)',
-                  cursor: 'pointer', textAlign: 'left', fontSize: 12
-                }}
+                className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-8px u-padding-12px u-color-text-main u-cursor-pointer u-text-align-left u-font-size-12px"
               >
                 <strong>Documentation Snapshot</strong> - An HTML page to read. It cannot be imported back, but like any file it can be edited
               </button>
@@ -721,7 +685,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
   };
 
   return (
-    <div className={styles.modal} style={{ maxWidth: 550, width: '90%' }} {...dialog} aria-label="Quick Start Wizard">
+    <div className={[styles.modal, 'u-max-width-550px u-width-90pct'].filter(Boolean).join(' ')} {...dialog} aria-label="Quick Start Wizard">
       <div className={styles.modalHeader}>
         <div className={styles.row}>
           <Lightbulb size={20} color="var(--brand-orange)" />
@@ -731,10 +695,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
       </div>
 
       <div className={styles.pad16}>
-        <div style={{
-          display: 'flex', gap: 8, marginBottom: 20,
-          justifyContent: 'center'
-        }}>
+        <div className="u-display-flex u-gap-8px u-margin-bottom-20px u-justify-content-center">
           {[1, 2, 3].map(s => (
             <div key={s} style={{
               width: 40, height: 4, borderRadius: 2,
@@ -745,18 +706,14 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
 
         {step === 1 && (
           <div>
-            <h3 style={{ fontSize: 14, color: 'var(--text-main)', marginBottom: 12, textAlign: 'center' }}>
+            <h3 className="u-font-size-14px u-color-text-main u-margin-bottom-12px u-text-align-center">
               What would you like to do?
             </h3>
             
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div className="u-display-grid u-gap-12px">
               <button
                 onClick={() => setStep(2)}
-                style={{
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 8, padding: 16, cursor: 'pointer',
-                  textAlign: 'left', color: 'var(--text-main)'
-                }}
+                className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-8px u-padding-16px u-cursor-pointer u-text-align-left u-color-text-main"
               >
                 <div className={styles.cardTitle}>Start from a template</div>
                 <div className={styles.muted12}>Use a pre-built schema for common PLC applications</div>
@@ -764,11 +721,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
               
               <button
                 onClick={() => { close(); setActiveModal('reveng'); }}
-                style={{
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 8, padding: 16, cursor: 'pointer',
-                  textAlign: 'left', color: 'var(--text-main)'
-                }}
+                className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-8px u-padding-16px u-cursor-pointer u-text-align-left u-color-text-main"
               >
                 <div className={styles.cardTitle}>Import existing</div>
                 <div className={styles.muted12}>From a database, a file or pasted text</div>
@@ -776,11 +729,7 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
               
               <button
                 onClick={() => { close(); setActiveModal('newMeasurement'); }}
-                style={{
-                  background: 'var(--bg-surface)', border: '1px solid var(--border-color)',
-                  borderRadius: 8, padding: 16, cursor: 'pointer',
-                  textAlign: 'left', color: 'var(--text-main)'
-                }}
+                className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-8px u-padding-16px u-cursor-pointer u-text-align-left u-color-text-main"
               >
                 <div className={styles.cardTitle}>Build from scratch</div>
                 <div className={styles.muted12}>Create a custom schema tailored to your needs</div>
@@ -791,11 +740,11 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
 
         {step === 2 && (
           <div>
-            <h3 style={{ fontSize: 14, color: 'var(--text-main)', marginBottom: 12, textAlign: 'center' }}>
+            <h3 className="u-font-size-14px u-color-text-main u-margin-bottom-12px u-text-align-center">
               Choose a template
             </h3>
             
-            <div style={{ display: 'grid', gap: 10 }}>
+            <div className="u-display-grid u-gap-10px">
               {templates.map(t => (
                 <button
                   key={t.id}
@@ -807,19 +756,16 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
                     textAlign: 'left', color: 'var(--text-main)'
                   }}
                 >
-                  <div style={{ fontWeight: 600, marginBottom: 2 }}>{t.label}</div>
+                  <div className="u-font-weight-600 u-margin-bottom-2px">{t.label}</div>
                   <div className={styles.hint}>{t.desc}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 4 }}>{t.fields} fields • Ready to use</div>
+                  <div className="u-font-size-10px u-color-text-dim u-margin-top-4px">{t.fields} fields • Ready to use</div>
                 </button>
               ))}
             </div>
             
             <button
               onClick={() => setStep(1)}
-              style={{
-                background: 'none', border: 'none', color: 'var(--text-muted)',
-                fontSize: 12, marginTop: 16, cursor: 'pointer'
-              }}
+              className="u-background-none u-border-none u-color-text-muted u-font-size-12px u-margin-top-16px u-cursor-pointer"
             >
               ← Back
             </button>
@@ -827,17 +773,16 @@ export function BeginnerWizardModal({ close, setRows, setMeasurements, setActive
         )}
 
         {step === 3 && (
-          <div style={{ textAlign: 'center' }}>
-            <h3 style={{ fontSize: 16, color: 'var(--text-main)', marginBottom: 8 }}>
+          <div className="u-text-align-center">
+            <h3 className="u-font-size-16px u-color-text-main u-margin-bottom-8px">
               Schema created
             </h3>
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
+            <p className="u-font-size-13px u-color-text-muted u-margin-bottom-20px">
               Start adding fields in the Table Editor.
             </p>
             <button
               onClick={close}
-              className="btn btn-primary"
-              style={{ background: 'var(--accent-primary)' }}
+              className="btn btn-primary u-background-accent-primary"
             >
               Start Editing →
             </button>

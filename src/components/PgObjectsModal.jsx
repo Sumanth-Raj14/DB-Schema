@@ -54,34 +54,34 @@ export default function PgObjectsModal({ close }) {
 
   const renderGroup = (key) => {
     const items = objects[key] || [];
-    if (!items.length) return <p style={{ fontSize: 12, opacity: 0.6, margin: '2px 0 10px' }}>None.</p>;
+    if (!items.length) return <p className="u-font-size-12px u-opacity-0p6 u-margin-2px-0-10px">None.</p>;
 
     return (
-      <ul style={{ listStyle: 'none', padding: 0, margin: '2px 0 14px' }}>
+      <ul className="u-list-style-none u-padding-0 u-margin-2px-0-14px">
         {items.map((o, i) => (
           <li key={`${key}-${i}`} style={{ padding: '4px 0', borderTop: i ? '1px solid var(--border-color)' : 'none' }}>
             {key === 'routines' ? (
               <>
-                <code style={{ fontSize: 12 }}>{formatFunctionSignature(o)}</code>
-                <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 6 }}>{o.kind}</span>
+                <code className="u-font-size-12px">{formatFunctionSignature(o)}</code>
+                <span className="u-font-size-10px u-opacity-0p6 u-margin-left-6px">{o.kind}</span>
               </>
             ) : key === 'channels' ? (
-              <code style={{ fontSize: 12 }}>{o.channel ?? o.name ?? String(o)}</code>
+              <code className="u-font-size-12px">{o.channel ?? o.name ?? String(o)}</code>
             ) : (
               <>
-                <code style={{ fontSize: 12 }}>
+                <code className="u-font-size-12px">
                   {o.schema ? `${o.schema}.` : ''}{o.name}
                   {o.table ? `.${o.column}` : ''}
                 </code>
                 {(o.baseType || o.expression || o.labels) && (
-                  <span style={{ fontSize: 11, opacity: 0.75, marginLeft: 8 }}>
+                  <span className="u-font-size-11px u-opacity-0p75 u-margin-left-8px">
                     {o.baseType || o.expression
                       || (Array.isArray(o.labels) ? o.labels.join(' | ') : '')}
                   </span>
                 )}
-                {o.notNull && <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 6 }}>NOT NULL</span>}
+                {o.notNull && <span className="u-font-size-10px u-opacity-0p6 u-margin-left-6px">NOT NULL</span>}
                 {Array.isArray(o.checks) && o.checks.length > 0 && (
-                  <div style={{ fontSize: 11, opacity: 0.7, marginLeft: 10 }}>
+                  <div className="u-font-size-11px u-opacity-0p7 u-margin-left-10px">
                     {o.checks.map((c, n) => <div key={n}><code>{c.definition}</code></div>)}
                   </div>
                 )}
@@ -95,7 +95,7 @@ export default function PgObjectsModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 760, maxWidth: '94vw' }} {...dialog} aria-label="PostgreSQL objects">
+      <div className={[styles.modal, 'u-width-760px u-max-width-94vw'].filter(Boolean).join(' ')} {...dialog} aria-label="PostgreSQL objects">
         <div className={styles.header}>
           <span className={styles.title}>
             <Boxes size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
@@ -104,34 +104,34 @@ export default function PgObjectsModal({ close }) {
           <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
-          {!connId && <p style={{ fontSize: 13 }}>Connect to a PostgreSQL database first.</p>}
+          {!connId && <p className="u-font-size-13px">Connect to a PostgreSQL database first.</p>}
 
           {connId && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+            <div className="u-display-flex u-gap-8px u-align-items-center u-margin-bottom-12px">
               <button type="button" className="btn btn-ghost" onClick={load} disabled={busy}>
                 <RefreshCw size={13} /> {busy ? 'Reading…' : 'Refresh'}
               </button>
               {data?.serverVersionNum > 0 && (
-                <span style={{ fontSize: 11, opacity: 0.6 }}>server {data.serverVersionNum}</span>
+                <span className="u-font-size-11px u-opacity-0p6">server {data.serverVersionNum}</span>
               )}
-              {data?.ms != null && <span style={{ fontSize: 11, opacity: 0.6 }}>{data.ms} ms</span>}
+              {data?.ms != null && <span className="u-font-size-11px u-opacity-0p6">{data.ms} ms</span>}
             </div>
           )}
 
-          {problem && <p style={{ color: 'var(--tint-red-text)', fontSize: 13 }}>{problem}</p>}
+          {problem && <p className="u-color-tint-red-text u-font-size-13px">{problem}</p>}
 
           {/* Saying WHICH catalogue was unavailable matters: it is usually a
               role without rights to one of them, not a broken feature. */}
           {data?.unavailable?.length > 0 && (
-            <p style={{ fontSize: 12, opacity: 0.8 }}>
+            <p className="u-font-size-12px u-opacity-0p8">
               Not available on this server or to this role: {data.unavailable.join(', ')}.
             </p>
           )}
 
           {data && GROUPS.map(([key, label]) => (
             <div key={key}>
-              <div className={styles.fieldLabel} style={{ marginTop: 6 }}>
-                {label} <span style={{ opacity: 0.55 }}>({(objects[key] || []).length})</span>
+              <div className={[styles.fieldLabel, 'u-margin-top-6px'].filter(Boolean).join(' ')}>
+                {label} <span className="u-opacity-0p55">({(objects[key] || []).length})</span>
               </div>
               {renderGroup(key)}
             </div>

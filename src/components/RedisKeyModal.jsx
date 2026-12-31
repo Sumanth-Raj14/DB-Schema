@@ -107,7 +107,7 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(860px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Redis keys" data-busy={busy || undefined}>
+      <div className={[base.modal, 'u-width-min-860px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Redis keys" data-busy={busy || undefined}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><KeyRound size={17} /> Redis — {connection?.name}</h2>
@@ -127,7 +127,7 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
           {error && <div className={base.errBox} role="alert">{error}</div>}
 
           {tab === 'keys' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1fr) 2fr', gap: 12, minHeight: 320 }}>
+            <div className="u-display-grid u-grid-template-columns-minmax-220px-1fr-2fr u-gap-12px u-min-height-320px">
               <div>
                 <div className={extra.row}>
                   <label className={extra.field}>
@@ -136,9 +136,9 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
                   </label>
                   <button className={base.btnGhost} onClick={scan} disabled={busy} aria-label="Scan keys"><Search size={13} /></button>
                 </div>
-                <div style={{ maxHeight: 300, overflow: 'auto', marginTop: 6 }} aria-label="Keys">
+                <div className="u-max-height-300px u-overflow-auto u-margin-top-6px" aria-label="Keys">
                   {keys?.keys?.map((k) => (
-                    <button key={k.key} className={base.btnGhost} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', marginBottom: 2 }}
+                    <button key={k.key} className={[base.btnGhost, 'u-display-flex u-width-100pct u-justify-content-space-between u-margin-bottom-2px'].filter(Boolean).join(' ')}
                       onClick={() => open(k.key)} aria-pressed={current?.key === k.key}>
                       <span className={extra.mono}>{k.key}</span>
                       <span className={extra.muted}>{k.type}{k.ttl >= 0 ? ` · ${k.ttl}s` : ''}</span>
@@ -148,7 +148,7 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
                   {keys?.truncated && <div className={extra.muted}>Showing the first {keys.keys.length} — narrow the pattern.</div>}
                 </div>
 
-                <fieldset style={{ marginTop: 10, border: '1px solid var(--border-color)', borderRadius: 6, padding: 8 }}>
+                <fieldset className="u-margin-top-10px u-border-1px-solid-border-color u-border-radius-6px u-padding-8px">
                   <legend className={extra.muted}>New key</legend>
                   <label className={extra.field}>Name<input value={newKey.key} onChange={(e) => setNewKey((n) => ({ ...n, key: e.target.value }))} aria-label="New key name" /></label>
                   <label className={extra.field}>Type
@@ -164,7 +164,7 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
                       <input value={newKey.b} onChange={(e) => setNewKey((n) => ({ ...n, b: e.target.value }))} aria-label="New key second value" />
                     </label>
                   )}
-                  <button className={extra.btnPrimary} style={{ marginTop: 6 }} disabled={busy || !newKey.key} onClick={createKey}><Plus size={13} /> Create</button>
+                  <button className={[extra.btnPrimary, 'u-margin-top-6px'].filter(Boolean).join(' ')} disabled={busy || !newKey.key} onClick={createKey}><Plus size={13} /> Create</button>
                 </fieldset>
               </div>
 
@@ -206,10 +206,10 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
 function TtlEditor({ ttl, onSet, busy }) {
   const [secs, setSecs] = useState('');
   return (
-    <span className={extra.row} style={{ marginLeft: 'auto', alignItems: 'center' }}>
+    <span className={[extra.row, 'u-margin-left-auto u-align-items-center'].filter(Boolean).join(' ')}>
       <Timer size={13} />
       <span className={extra.muted} aria-label="TTL">{ttl >= 0 ? `expires in ${ttl}s` : 'no expiry'}</span>
-      <input style={{ width: 70 }} value={secs} placeholder="seconds" onChange={(e) => setSecs(e.target.value)} aria-label="TTL seconds" />
+      <input className="u-width-70px" value={secs} placeholder="seconds" onChange={(e) => setSecs(e.target.value)} aria-label="TTL seconds" />
       <button className={base.btnGhost} disabled={busy || !secs} onClick={() => onSet(secs)}>Expire</button>
       {ttl >= 0 && <button className={base.btnGhost} disabled={busy} onClick={() => onSet(null)}>Persist</button>}
     </span>

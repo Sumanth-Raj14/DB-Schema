@@ -53,7 +53,7 @@ export default function CloudDiscoveryModal({ onUse, onClose }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(820px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Cloud databases">
+      <div className={[base.modal, 'u-width-min-820px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Cloud databases">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Cloud size={17} /> Databases in your cloud account</h2>

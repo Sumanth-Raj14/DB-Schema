@@ -1811,11 +1811,10 @@ ${memoryNote}`)) return;
         <div className={styles.sidebarHeader}>
           <ListTree size={13} /> Schema Explorer
           <button
-            className={`btn btn-ghost ${styles.iconBtn}`}
+            className={`btn btn-ghost ${styles.iconBtn} u-margin-left-auto`}
             onClick={loadSchema}
             title="Refresh schema"
             disabled={!activeConnection || schemaLoading}
-            style={{ marginLeft: 'auto' }}
           >
             {schemaLoading ? <Loader size={13} className={styles.spin} /> : <RefreshCw size={13} />}
           </button>
@@ -1907,8 +1906,8 @@ ${memoryNote}`)) return;
         </div>
 
         {picked.length > 0 && (
-          <div className={styles.filterRow} style={{ gap: 6, flexWrap: 'wrap' }} aria-label="Selected objects">
-            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>{picked.length} selected</span>
+          <div className={[styles.filterRow, 'u-gap-6px u-flex-wrap-wrap'].filter(Boolean).join(' ')} aria-label="Selected objects">
+            <span className="u-font-size-11px u-color-text-dim">{picked.length} selected</span>
             <button type="button" className="btn btn-ghost" style={SEL_BTN} onClick={() => addPicked('select')}>
               Add SELECT
             </button>
@@ -1939,7 +1938,7 @@ ${memoryNote}`)) return;
         <div className={styles.toolbar}>
           <div className={styles.toolbarGroup}>
             {running ? (
-              <button type="button" className={`btn ${styles.tbBtn}`} style={{ color: 'var(--tint-red-text)' }} onClick={cancelRun} title="Cancel the running query">
+              <button type="button" className={`btn ${styles.tbBtn} u-color-tint-red-text`} onClick={cancelRun} title="Cancel the running query">
                 <X size={14} /> Cancel
               </button>
             ) : (
@@ -2082,7 +2081,7 @@ ${memoryNote}`)) return;
                   )}
                   <label className={styles.scriptSave} title="Open a .sql file from disk">
                     <FolderOpen size={13} /> Open a .sql file…
-                    <input type="file" accept=".sql,text/plain" style={{ display: 'none' }}
+                    <input type="file" accept=".sql,text/plain" className="u-display-none"
                       onChange={(e) => { openSqlFile(e.target.files?.[0]); setScriptsOpen(false); e.target.value = ''; }} />
                   </label>
                   <button type="button" className={styles.scriptSave}
@@ -2342,7 +2341,7 @@ ${memoryNote}`)) return;
             {outputTab === 'chart' ? (
               result && result.rows.length > 0 ? (
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '6px 8px 0' }}>
+                  <div className="u-display-flex u-justify-content-flex-end u-padding-6px-8px-0">
                     <button
                       type="button"
                       className="btn"
@@ -2731,12 +2730,12 @@ Double-click to edit`
                   <div className={styles.inspectorBody}>
                     <div>{e.error}</div>
                     {known && (
-                      <div style={{ fontSize: 11, opacity: 0.85, marginTop: 3 }}>
+                      <div className="u-font-size-11px u-opacity-0p85 u-margin-top-3px">
                         <strong>{known.title}</strong> — {known.meaning}
-                        <div style={{ marginTop: 2 }}>{known.whatToDo}</div>
+                        <div className="u-margin-top-2px">{known.whatToDo}</div>
                       </div>
                     )}
-                    <code style={{ display: 'block', opacity: 0.6, marginTop: 3 }}>
+                    <code className="u-display-block u-opacity-0p6 u-margin-top-3px">
                       {String(e.sql || '').slice(0, 160)}
                     </code>
                   </div>
@@ -2762,14 +2761,14 @@ Double-click to edit`
             {!fnList.length && <div className={styles.inspectorEmpty}>No function matches that.</div>}
             {groupFunctions(fnList).map(({ group, items }) => (
               <React.Fragment key={group}>
-                <div style={{ padding: '6px 10px', fontSize: 11, opacity: 0.6 }}>{group}</div>
+                <div className="u-padding-6px-10px u-font-size-11px u-opacity-0p6">{group}</div>
                 {items.map((f) => (
                   <div key={f.name + f.args} className={styles.inspectorRow}>
                     <div className={styles.inspectorBody}>
-                      <code style={{ fontWeight: 600 }}>{f.name}</code>
-                      <span style={{ opacity: 0.7 }}>{f.args}</span>
-                      <span style={{ opacity: 0.5 }}> → {f.returns}</span>
-                      <div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>{f.summary}</div>
+                      <code className="u-font-weight-600">{f.name}</code>
+                      <span className="u-opacity-0p7">{f.args}</span>
+                      <span className="u-opacity-0p5"> → {f.returns}</span>
+                      <div className="u-font-size-11px u-opacity-0p75 u-margin-top-2px">{f.summary}</div>
                     </div>
                     <button
                       type="button"
@@ -2834,7 +2833,7 @@ Double-click to edit`
       <div className={styles.rightSidebar}>
         <div className={styles.sidebarHeader}>
           <HistoryIcon size={13} /> Query History
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+          <div className="u-margin-left-auto u-display-flex u-gap-4px">
             <button className={`btn btn-ghost ${styles.iconBtn}`} onClick={() => setHistorySearchOpen(true)} title="Search history across all connections" aria-label="Search all history">
               <Search size={13} />
             </button>

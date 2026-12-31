@@ -431,7 +431,7 @@ export default function ImportDataModal({ connectionId, database, table, columns
                   onChange={onPick}
                 />
               </div>
-              {parseError && <div className={styles.hint} style={{ color: 'var(--tint-red-text)', marginTop: 8 }}>{parseError}</div>}
+              {parseError && <div className={[styles.hint, 'u-color-tint-red-text u-margin-top-8px'].filter(Boolean).join(' ')}>{parseError}</div>}
             </div>
           ) : (
             <>
@@ -514,7 +514,7 @@ export default function ImportDataModal({ connectionId, database, table, columns
                       First row is a header
                     </label>
                   )}
-                  <button className="btn" onClick={reset} disabled={importing} style={{ padding: '5px 10px', fontSize: 11.5 }}>
+                  <button className="btn u-padding-5px-10px u-font-size-11p5px" onClick={reset} disabled={importing}>
                     <RefreshCw size={12} /> Change file
                   </button>
                 </div>
@@ -549,12 +549,12 @@ export default function ImportDataModal({ connectionId, database, table, columns
               {/* Column mapping */}
               <div className={styles.section}>
                 <div className={styles.sectionLabel}><span className={styles.stepNum}>3</span> Map columns (table&nbsp;←&nbsp;file)</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 10px' }}>
+                <div className="u-display-flex u-gap-8px u-flex-wrap-wrap u-align-items-center u-margin-0-0-10px">
                   <button type="button" className="btn btn-ghost" onClick={saveCurrentMapping}>
                     Save mapping
                   </button>
                   {savedMaps.map((sm) => (
-                    <span key={sm.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <span key={sm.name} className="u-display-inline-flex u-align-items-center u-gap-4px">
                       <button
                         type="button"
                         className="btn btn-ghost"

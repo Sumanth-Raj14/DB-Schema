@@ -42,14 +42,13 @@ export default function PromptHost() {
 
   return (
     <div
-      className={styles.overlay}
+      className={[styles.overlay, 'u-z-index-4100'].filter(Boolean).join(' ')}
       // Above every window that can ask: the report designer and the tour included.
-      style={{ zIndex: 4100 }}
       onClick={(e) => { if (e.target === e.currentTarget) settle(null); }}
       {...dialog}
       aria-label={req.title}
     >
-      <div className={styles.modal} style={{ width: 460 }}>
+      <div className={[styles.modal, 'u-width-460px'].filter(Boolean).join(' ')}>
         <div className={styles.header}>
           <span className={styles.title}>
             {req.danger && <AlertTriangle size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />}
@@ -61,15 +60,14 @@ export default function PromptHost() {
         </div>
         <div className={styles.body}>
           {req.message && (
-            <p style={{ margin: '0 0 12px', whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.5 }}>
+            <p className="u-margin-0-0-12px u-white-space-pre-wrap u-font-size-13px u-line-height-1p5">
               {req.message}
             </p>
           )}
           {!isConfirm && (
             <input
               ref={inputRef}
-              className={styles.input}
-              style={{ width: '100%' }}
+              className={[styles.input, 'u-width-100pct'].filter(Boolean).join(' ')}
               value={text}
               placeholder={req.placeholder}
               aria-label={req.title}
@@ -79,7 +77,7 @@ export default function PromptHost() {
               }}
             />
           )}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+          <div className="u-display-flex u-gap-8px u-justify-content-flex-end u-margin-top-16px">
             <button type="button" className="btn btn-ghost" onClick={() => settle(null)}>Cancel</button>
             <button
               type="button"

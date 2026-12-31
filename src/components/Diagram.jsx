@@ -731,7 +731,7 @@ export default function Diagram() {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return null;
     return (
-      <svg className={styles.fkDragLine} style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 999 }}>
+      <svg className={[styles.fkDragLine, 'u-position-fixed u-top-0 u-left-0 u-width-100vw u-height-100vh u-z-index-999'].filter(Boolean).join(' ')}>
         <line
           x1={fkDrag.sx} y1={fkDrag.sy}
           x2={fkDrag.mx} y2={fkDrag.my}
@@ -971,12 +971,12 @@ export default function Diagram() {
                 <span className={styles.tagsHdrName}>Global Tags</span>
                 <span className={styles.ebCnt}>{tagsList.length}</span>
               </div>
-              <div style={{ padding: '4px 0' }}>
+              <div className="u-padding-4px-0">
                 {tagsList.map(tag => (
                   <div key={tag} className={styles.tagsField}>
                     <span className={styles.badgeTag}>TAG</span>
                     <span className={styles.efKey}>{tag}</span>
-                    <span className={styles.efDt} style={{ color: 'var(--tint-blue-text)' }}>string</span>
+                    <span className={[styles.efDt, 'u-color-tint-blue-text'].filter(Boolean).join(' ')}>string</span>
                   </div>
                 ))}
               </div>
@@ -1139,7 +1139,7 @@ export default function Diagram() {
                 onMouseDown={(e) => onBoxMouseDown(e, m.id)}
               >
                 <div className={styles.docHeader}>
-                  <span style={{color: 'var(--accent-purple)'}}>db</span>.<span style={{color: 'var(--tint-green-text)'}}>{m.id}</span>.<span style={{color: 'var(--tint-blue-text)'}}>insert</span>(&#123;
+                  <span className="u-color-accent-purple">db</span>.<span className="u-color-tint-green-text">{m.id}</span>.<span className="u-color-tint-blue-text">insert</span>(&#123;
                 </div>
                 <div className={styles.docBody}>
                   <div className={styles.docProp}>
@@ -1238,22 +1238,14 @@ export default function Diagram() {
       {/* ---- Note Input Overlay ---- */}
       {showNoteInput && (
         <div
-          style={{
-            position: 'absolute', inset: 0, zIndex: 100,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0,0,0,0.4)',
-          }}
+          className="u-position-absolute u-inset-0 u-z-index-100 u-display-flex u-align-items-center u-justify-content-center u-background-rgba-0-0-0-0p4"
           onClick={() => setShowNoteInput(false)}
         >
           <div
-            style={{
-              background: 'var(--bg-panel)', border: '1px solid var(--border-color)',
-              borderRadius: 'var(--radius-md)', padding: 20, width: 320,
-              boxShadow: 'var(--shadow-md)',
-            }}
+            className="u-background-bg-panel u-border-1px-solid-border-color u-border-radius-radius-md u-padding-20px u-width-320px u-box-shadow-shadow-md"
             onClick={e => e.stopPropagation()}
           >
-            <div style={{ color: 'var(--text-main)', fontSize: 14, fontWeight: 600, marginBottom: 12 }}>
+            <div className="u-color-text-main u-font-size-14px u-font-weight-600 u-margin-bottom-12px">
               Add Note
             </div>
             <input
@@ -1263,13 +1255,9 @@ export default function Diagram() {
               onChange={e => setNoteText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') submitNote(); if (e.key === 'Escape') setShowNoteInput(false); }}
               placeholder="Enter note text..."
-              style={{
-                width: '100%', padding: '8px 12px', background: 'var(--input-bg)',
-                border: '1px solid var(--border-color)', color: 'var(--text-main)', borderRadius: 6,
-                fontSize: 13, outline: 'none', boxSizing: 'border-box',
-              }}
+              className="u-width-100pct u-padding-8px-12px u-background-input-bg u-border-1px-solid-border-color u-color-text-main u-border-radius-6px u-font-size-13px u-outline-none u-box-sizing-border-box"
             />
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+            <div className="u-display-flex u-gap-8px u-justify-content-flex-end u-margin-top-12px">
               <button className="btn" onClick={() => setShowNoteInput(false)}>Cancel</button>
               <button className="btn btn-primary" onClick={submitNote}>Add</button>
             </div>

@@ -440,7 +440,7 @@ export default function SchemaTree({ model, connectionName, connectionId, onNeed
 
       {picked.length > 0 && (
         <div className={styles.pinStrip} aria-label="Selected objects">
-          <span className={styles.pinChip} style={{ pointerEvents: 'none' }}>{picked.length} selected</span>
+          <span className={[styles.pinChip, 'u-pointer-events-none'].filter(Boolean).join(' ')}>{picked.length} selected</span>
           <button className={styles.pinChip} onClick={() => copyPicked('select')} title="Copy a SELECT over these objects">
             <Code2 size={11} /> Copy SELECT
           </button>

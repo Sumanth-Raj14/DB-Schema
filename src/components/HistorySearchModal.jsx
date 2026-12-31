@@ -67,7 +67,7 @@ export default function HistorySearchModal({ onOpen, onClose }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(920px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Search query history">
+      <div className={[base.modal, 'u-width-min-920px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Search query history">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><History size={17} /> Search query history</h2>
@@ -78,7 +78,7 @@ export default function HistorySearchModal({ onOpen, onClose }) {
 
         <div className={base.body}>
           <form className={extra.row} onSubmit={(e) => { e.preventDefault(); search(0); }}>
-            <label className={extra.field} style={{ flex: 3 }}>Text in the query
+            <label className={[extra.field, 'u-flex-3'].filter(Boolean).join(' ')}>Text in the query
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="orders, 100%, JOIN customers…" aria-label="Search text" autoFocus />
             </label>
             <label className={extra.field}>Connection
@@ -102,13 +102,13 @@ export default function HistorySearchModal({ onOpen, onClose }) {
           {error && <div className={base.errBox} role="alert">{error}</div>}
           {total != null && <div className={base.stats}>{total} match{total === 1 ? '' : 'es'}{rows.length < total ? ` — showing ${rows.length}` : ''}</div>}
 
-          <div style={{ maxHeight: 420, overflow: 'auto' }}>
+          <div className="u-max-height-420px u-overflow-auto">
             <table className={extra.table} aria-label="History results">
               <thead><tr><th>When</th><th>Connection</th><th>Query</th><th>ms</th><th>Rows</th><th></th></tr></thead>
               <tbody>
                 {rows.map((h) => (
                   <tr key={h.id}>
-                    <td className={extra.muted} style={{ whiteSpace: 'nowrap' }}>{h.ran_at}</td>
+                    <td className={[extra.muted, 'u-white-space-nowrap'].filter(Boolean).join(' ')}>{h.ran_at}</td>
                     <td>{h.connection_name || `connection ${h.connection_id}`}{h.database ? ` · ${h.database}` : ''}</td>
                     <td className={extra.mono} title={h.sql} style={{ maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: h.success ? undefined : 'var(--tint-red-text, #f87171)' }}>
                       {!h.success && <span aria-label="failed">✗ </span>}{h.sql}

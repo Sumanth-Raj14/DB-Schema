@@ -46,10 +46,7 @@ const LearnPanel = React.lazy(() => import('./components/LearnPanel'));
 function LazyTab({ children }) {
   return (
     <Suspense fallback={
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100%', color: 'var(--text-dim)', fontSize: 13, gap: 8
-      }}>
+      <div className="u-display-flex u-align-items-center u-justify-content-center u-height-100pct u-color-text-dim u-font-size-13px u-gap-8px">
         <span style={{
           display: 'inline-block', width: 16, height: 16,
           border: '2px solid var(--border-color)',
@@ -189,11 +186,11 @@ function App() {
   const showProperties = showSidebar;
 
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100vw', overflow: 'hidden' }}>
+    <div className="u-display-flex u-height-100vh u-width-100vw u-overflow-hidden">
       {showSidebar && <Sidebar />}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div className="u-flex-1 u-display-flex u-flex-direction-column u-min-width-0">
         <TopNav />
-        <main ref={mainRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', background: 'var(--bg-main)' }}>
+        <main ref={mainRef} className="u-flex-1 u-position-relative u-overflow-hidden u-background-bg-main">
           {activeTab === 'table' && <LazyTab><TableEditor /></LazyTab>}
           {activeTab === 'diagram' && <LazyTab><DiagramTabs /></LazyTab>}
           {activeTab === 'sql' && <LazyTab><SqlEditor /></LazyTab>}

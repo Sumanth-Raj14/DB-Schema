@@ -194,7 +194,7 @@ export default function AchievementsPanel({ lessons = [], progress, quizResults 
               type="file"
               accept="application/json,.json"
               onChange={pickFile}
-              style={{ display: 'none' }}
+              className="u-display-none"
             />
           )}
 

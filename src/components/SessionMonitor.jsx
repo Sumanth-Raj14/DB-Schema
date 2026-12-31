@@ -145,7 +145,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
                 type="checkbox"
                 checked={autoRefresh}
                 onChange={(e) => setAutoRefresh(e.target.checked)}
-                style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
+                className="u-position-absolute u-opacity-0 u-width-0 u-height-0"
               />
               <span className={`${styles.switch} ${autoRefresh ? styles.switchOn : ''}`} />
               Auto-refresh
@@ -165,7 +165,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
 
         {/* Body */}
         <div className={styles.body}>
-          {redis && <div className={styles.centerSub} style={{ padding: '6px 14px' }}>Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.</div>}
+          {redis && <div className={[styles.centerSub, 'u-padding-6px-14px'].filter(Boolean).join(' ')}>Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.</div>}
           {unsupported ? (
             <div className={styles.center}>
               <DatabaseZap size={26} className={styles.muted} />

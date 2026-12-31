@@ -59,7 +59,7 @@ export default function GitHistoryPanel({ scriptName, editorSql, onRestore, onCl
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(900px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Git history">
+      <div className={[base.modal, 'u-width-min-900px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Git history">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><GitCommitVertical size={17} /> Git history — {scriptName}</h2>
@@ -74,17 +74,16 @@ export default function GitHistoryPanel({ scriptName, editorSql, onRestore, onCl
           {error && <div className={base.errBox} role="alert">{error}</div>}
 
           {state.available && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1fr) 2fr', gap: 12 }}>
-              <div style={{ maxHeight: 420, overflow: 'auto' }} aria-label="Commits">
+            <div className="u-display-grid u-grid-template-columns-minmax-240px-1fr-2fr u-gap-12px">
+              <div className="u-max-height-420px u-overflow-auto" aria-label="Commits">
                 {!state.commits.length && <div className={extra.muted}>Nothing has been committed yet.</div>}
                 {state.commits.map((c) => (
-                  <button key={c.hash} className={base.btnGhost} aria-pressed={picked?.hash === c.hash}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', marginBottom: 3 }} onClick={() => show(c)}>
+                  <button key={c.hash} className={[base.btnGhost, 'u-display-block u-width-100pct u-text-align-left u-margin-bottom-3px'].filter(Boolean).join(' ')} aria-pressed={picked?.hash === c.hash} onClick={() => show(c)}>
                     <span className={extra.mono}>{c.short}</span> {c.subject}
                     <div className={extra.muted}>{c.author} · {c.date}</div>
                   </button>
                 ))}
-                <button className={base.btnGhost} style={{ marginTop: 8 }} onClick={loadWorktree}><FileDiff size={12} /> Uncommitted changes in the repo</button>
+                <button className={[base.btnGhost, 'u-margin-top-8px'].filter(Boolean).join(' ')} onClick={loadWorktree}><FileDiff size={12} /> Uncommitted changes in the repo</button>
               </div>
 
               <div>
@@ -97,11 +96,11 @@ export default function GitHistoryPanel({ scriptName, editorSql, onRestore, onCl
                       <button className={base.btnGhost} onClick={compare}>Compare with editor</button>
                       <button className={extra.btnPrimary} onClick={() => { onRestore?.(picked.content); onClose?.(); }}>Put this version in the editor</button>
                     </div>
-                    {!lines && <pre className={extra.stmts} aria-label="Script at commit" style={{ maxHeight: 360 }}>{picked.content}</pre>}
+                    {!lines && <pre className={[extra.stmts, 'u-max-height-360px'].filter(Boolean).join(' ')} aria-label="Script at commit">{picked.content}</pre>}
                     {lines && (
                       <div aria-label="Diff with editor">
                         <div className={base.stats}>{added || removed ? `${added} line(s) added, ${removed} removed since ${picked.short}` : 'The editor matches this version.'}</div>
-                        <pre className={extra.stmts} style={{ maxHeight: 360 }}>
+                        <pre className={[extra.stmts, 'u-max-height-360px'].filter(Boolean).join(' ')}>
                           {lines.map((l, i) => (
                             <div key={i} style={{ color: l.type === 'added' ? 'var(--tint-green-text, #4ade80)' : l.type === 'removed' ? 'var(--tint-red-text, #f87171)' : undefined }}>
                               {l.type === 'added' ? '+ ' : l.type === 'removed' ? '- ' : '  '}{l.text}
@@ -115,7 +114,7 @@ export default function GitHistoryPanel({ scriptName, editorSql, onRestore, onCl
                 {worktree !== null && (
                   <div aria-label="Uncommitted changes">
                     <div className={base.stats}>Uncommitted changes to {scriptName} in the repository</div>
-                    <pre className={extra.stmts} style={{ maxHeight: 300 }}>{worktree || 'None — the file matches the last commit.'}</pre>
+                    <pre className={[extra.stmts, 'u-max-height-300px'].filter(Boolean).join(' ')}>{worktree || 'None — the file matches the last commit.'}</pre>
                   </div>
                 )}
               </div>

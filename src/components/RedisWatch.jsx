@@ -67,7 +67,7 @@ export default function RedisWatch({ connectionId, mode }) {
       </div>
       {note && <div className={base.errBox} role="alert">{note}</div>}
       {missed > 0 && <div className={extra.muted}>{missed} lines were skipped because they arrived faster than they could be shown.</div>}
-      <pre className={extra.mono} aria-label="Watched lines" style={{ maxHeight: 320, minHeight: 160, overflow: 'auto', margin: '8px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+      <pre className={[extra.mono, 'u-max-height-320px u-min-height-160px u-overflow-auto u-margin-8px-0-0 u-white-space-pre-wrap u-word-break-break-all'].filter(Boolean).join(' ')} aria-label="Watched lines">
         {lines.map((l) => (l.channel === undefined ? l.text : `${l.channel}  ${l.text}`)).join('\n')}
       </pre>
     </div>

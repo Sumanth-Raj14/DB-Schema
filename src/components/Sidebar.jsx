@@ -77,11 +77,7 @@ export default function Sidebar() {
         onChange={(e) => setFilter(e.target.value)}
         placeholder="Filter tables…"
         aria-label="Filter measurements"
-        style={{
-          margin: '0 10px 8px', padding: '6px 10px', fontSize: 12,
-          background: 'var(--bg-main)', color: 'var(--text-main)',
-          border: '1px solid var(--border-color)', borderRadius: 6, outline: 'none',
-        }}
+        className="u-margin-0-10px-8px u-padding-6px-10px u-font-size-12px u-background-bg-main u-color-text-main u-border-1px-solid-border-color u-border-radius-6px u-outline-none"
       />
 
       {/* ── Navigation list ── */}
@@ -91,7 +87,7 @@ export default function Sidebar() {
           className={`${styles.measureItem} ${selectedSub === 'all' ? styles.active : ''}`}
           onClick={() => handleSelect('all')}
         >
-          <span className={styles.dot} style={{ background: 'var(--text-muted)' }} />
+          <span className={[styles.dot, 'u-background-text-muted'].filter(Boolean).join(' ')} />
           <span className={styles.measureLabel}>
             All Measurements
           </span>
@@ -126,7 +122,7 @@ export default function Sidebar() {
           </div>
         ))}
         {visible.length === 0 && (
-          <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-dim)' }}>No tables match “{filter}”.</div>
+          <div className="u-padding-8px-12px u-font-size-12px u-color-text-dim">No tables match “{filter}”.</div>
         )}
       </div>
 

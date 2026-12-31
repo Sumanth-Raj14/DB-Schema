@@ -169,21 +169,21 @@ export function LiveInfoView({ model, connection }) {
             <span className={styles.statValue}>{s.tables} / {s.views}</span>
           </div>
 
-          <div style={{ marginTop: 16, marginBottom: 4 }}>
+          <div className="u-margin-top-16px u-margin-bottom-4px">
             {typeDist.map((t) => (
-              <div key={t.label} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, fontSize: 12 }}>
-                <span style={{ width: 90, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</span>
-                <div style={{ flex: 1, height: 16, background: 'var(--snippet-bg)', borderRadius: 8, overflow: 'hidden' }}>
+              <div key={t.label} className="u-display-flex u-align-items-center u-gap-8px u-margin-bottom-4px u-font-size-12px">
+                <span className="u-width-90px u-color-text-muted u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{t.label}</span>
+                <div className="u-flex-1 u-height-16px u-background-snippet-bg u-border-radius-8px u-overflow-hidden">
                   <div style={{ height: '100%', width: `${t.pct}%`, background: t.color, borderRadius: 8, transition: 'width 0.5s ease' }} />
                 </div>
-                <span style={{ width: 62, textAlign: 'right', color: 'var(--text-main)', fontFamily: "'Fira Code', monospace", fontSize: 11 }}>
+                <span className="u-width-62px u-text-align-right u-color-text-main u-font-family-fira-code-monospace u-font-size-11px">
                   {t.count} ({t.pct}%)
                 </span>
               </div>
             ))}
           </div>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 20 }}>Constraints</h2>
+          <h2 className={[styles.infoTitle, 'u-margin-top-20px'].filter(Boolean).join(' ')}>Constraints</h2>
           <div className={styles.statRow}>
             <span className={styles.statLabel}>Primary Keys (PK)</span>
             <span className={styles.statValue}>{s.pk}</span>
@@ -218,14 +218,14 @@ export function LiveInfoView({ model, connection }) {
           <h2 className={styles.infoTitle}>Code Preview (SQL)</h2>
           <pre className={styles.codePreview}>{ddlPreview}</pre>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 20 }}>Type Distribution</h2>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.7 }}>
+          <h2 className={[styles.infoTitle, 'u-margin-top-20px'].filter(Boolean).join(' ')}>Type Distribution</h2>
+          <div className="u-font-size-12px u-color-text-muted u-line-height-1p7">
             {typeDist.map((t) => (
               <div key={t.label}>{t.label}: {t.count} column{t.count === 1 ? '' : 's'} ({t.pct}%)</div>
             ))}
           </div>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 20 }}>Tables Overview</h2>
+          <h2 className={[styles.infoTitle, 'u-margin-top-20px'].filter(Boolean).join(' ')}>Tables Overview</h2>
           <div className={styles.overviewList}>
             {s.tableList.slice(0, 12).map((t) => (
               <div key={`${t.schema}.${t.name}`} className={styles.overviewRow}>
@@ -447,8 +447,8 @@ export function LiveCommandsView({ model, connection, toast }) {
         <Activity size={18} /> Export {connection?.database || connection?.name} &mdash;{' '}
         {allTables(model).length} tables, real SQL types
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 10px' }}>
-        <span style={{ fontSize: 11, opacity: 0.7 }}>Diagram font</span>
+      <div className="u-display-flex u-align-items-center u-gap-8px u-margin-0-0-10px">
+        <span className="u-font-size-11px u-opacity-0p7">Diagram font</span>
         <select
           value={diagramFont}
           aria-label="Diagram font"
@@ -456,11 +456,11 @@ export function LiveCommandsView({ model, connection, toast }) {
             setDiagramFont(e.target.value);
             if (typeof localStorage !== 'undefined') setPref(localStorage, 'diagramFont', e.target.value);
           }}
-          style={{ padding: '2px 6px', fontSize: 12 }}
+          className="u-padding-2px-6px u-font-size-12px"
         >
           {DIAGRAM_FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
-        <span style={{ fontSize: 11, opacity: 0.55 }}>used by the SVG and PDF diagram exports</span>
+        <span className="u-font-size-11px u-opacity-0p55">used by the SVG and PDF diagram exports</span>
       </div>
       {GROUPS.map((group) => (
         <React.Fragment key={group.g}>

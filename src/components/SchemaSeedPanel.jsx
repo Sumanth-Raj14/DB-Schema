@@ -174,7 +174,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
 
   return (
     <div className={base.backdrop} onClick={busy ? undefined : onClose}>
-      <div className={base.modal} style={{ width: 'min(720px, 94vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Generate test data">
+      <div className={[base.modal, 'u-width-min-720px-94vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Generate test data">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Sprout size={17} /> Generate test data for the whole schema</h2>
@@ -195,9 +195,9 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
             <span className={extra.muted}>{chosen.length} of {tables.length} tables selected</span>
           </div>
 
-          <div style={{ maxHeight: 220, overflow: 'auto' }}>
+          <div className="u-max-height-220px u-overflow-auto">
             <table className={extra.table}>
-              <thead><tr><th></th><th>Table</th><th style={{ width: 90 }}>Rows</th></tr></thead>
+              <thead><tr><th></th><th>Table</th><th className="u-width-90px">Rows</th></tr></thead>
               <tbody>
                 {tables.map((t) => {
                   const k = tkey(t.schema, t.name);
@@ -207,7 +207,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
                       <td className={extra.mono}>{t.schema ? `${t.schema}.` : ''}{t.name}</td>
                       <td>
                         <input
-                          type="number" min={0} max={10000} style={{ width: 70 }}
+                          type="number" min={0} max={10000} className="u-width-70px"
                           value={counts[k] ?? perTable}
                           onChange={(e) => setCounts((c) => ({ ...c, [k]: e.target.value }))}
                           disabled={!picked.has(k)}
@@ -230,7 +230,7 @@ export default function SchemaSeedPanel({ connection, database, model, onClose, 
           )}
 
           {steps && (
-            <ul className={extra.muted} style={{ listStyle: 'none', padding: 0, margin: 0 }} aria-label="Progress">
+            <ul className={[extra.muted, 'u-list-style-none u-padding-0 u-margin-0'].filter(Boolean).join(' ')} aria-label="Progress">
               {steps.map((s) => (
                 <li key={s.name}>
                   {s.status === 'ok' ? <Check size={12} /> : s.status === 'error' ? <X size={12} /> : <Loader2 size={12} />}

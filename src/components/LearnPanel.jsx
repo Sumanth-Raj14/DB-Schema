@@ -735,8 +735,7 @@ export default function LearnPanel({ toast }) {
                 <span><strong>Correct</strong> Your results match the expected output.</span>
                 {nextLesson && (
                   <button
-                    className="btn btn-primary"
-                    style={{ marginLeft: 'auto' }}
+                    className="btn btn-primary u-margin-left-auto"
                     onClick={() => setSel({ kind: 'lesson', id: lessonId(nextLesson) })}
                   >
                     Next lesson <ChevronRight size={14} />

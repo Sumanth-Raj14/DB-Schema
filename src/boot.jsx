@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
+import './styles/utilities.css'
 import { SchemaProvider } from './contexts/SchemaContext.jsx'
 import AuthGate from './components/AuthGate.jsx'
 
@@ -19,33 +20,15 @@ class AppErrorBoundary extends React.Component {
   render() {
     if (this.state.error) {
       return (
-        <div style={{
-          background: 'var(--bg-main, #0d1117)',
-          color: 'var(--text-main, #e2e8f0)',
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: "'Inter', system-ui, sans-serif",
-          padding: 40,
-          flexDirection: 'column',
-          gap: 20
-        }}>
-          <div style={{
-            background: 'var(--bg-panel, #161b24)',
-            border: '1px solid var(--accent-red, #ef4444)',
-            borderRadius: 12,
-            padding: 32,
-            maxWidth: 500,
-            width: '100%'
-          }}>
-            <h1 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12, color: 'var(--accent-red, #fca5a5)' }}>
+        <div className="u-background-var-bg-main-x0d1117 u-color-var-text-main-xe2e8f0 u-height-100vh u-display-flex u-align-items-center u-justify-content-center u-font-family-inter-system-ui-sans-serif u-padding-40px u-flex-direction-column u-gap-20px">
+          <div className="u-background-var-bg-panel-x161b24 u-border-1px-solid-var-accent-red-xef4444 u-border-radius-12px u-padding-32px u-max-width-500px u-width-100pct">
+            <h1 className="u-font-size-18px u-font-weight-700 u-margin-bottom-12px u-color-var-accent-red-xfca5a5">
               Something went wrong
             </h1>
-            <p style={{ fontSize: 13, color: 'var(--text-muted, #94a3b8)', marginBottom: 20, lineHeight: 1.5 }}>
+            <p className="u-font-size-13px u-color-var-text-muted-x94a3b8 u-margin-bottom-20px u-line-height-1p5">
               The app encountered an unexpected error. Try again keeps your work. Reset clears everything this app has saved in this browser.
             </p>
-            <p style={{ fontSize: 12, color: 'var(--text-dim, #64748b)', marginBottom: 20, fontFamily: "'Fira Code', monospace" }}>
+            <p className="u-font-size-12px u-color-var-text-dim-x64748b u-margin-bottom-20px u-font-family-fira-code-monospace">
               {this.state.error.message}
             </p>
             <button
@@ -53,32 +36,14 @@ class AppErrorBoundary extends React.Component {
                 localStorage.clear()
                 window.location.reload()
               }}
-              style={{
-                background: 'var(--accent-red)',
-                border: 'none',
-                borderRadius: 6,
-                padding: '10px 20px',
-                color: '#fff',
-                fontSize: 13,
-                cursor: 'pointer',
-                fontWeight: 600
-              }}
+              className="u-background-accent-red u-border-none u-border-radius-6px u-padding-10px-20px u-color-xfff u-font-size-13px u-cursor-pointer u-font-weight-600"
             >
               Reset &amp; Reload
             </button>
             &nbsp;
             <button
               onClick={() => window.location.reload()}
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                borderRadius: 6,
-                padding: '10px 20px',
-                color: 'var(--text-main)',
-                fontSize: 13,
-                cursor: 'pointer',
-                fontWeight: 600
-              }}
+              className="u-background-bg-surface u-border-1px-solid-border-color u-border-radius-6px u-padding-10px-20px u-color-text-main u-font-size-13px u-cursor-pointer u-font-weight-600"
             >
               Try Again
             </button>

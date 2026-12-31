@@ -71,7 +71,7 @@ export default function QuizView({ quiz, savedResult, onComplete }) {
             <span className={styles.scoreText}>
               {result.correct} / {result.total} · {result.percent}% · {result.passed ? 'Passed' : 'Failed'}
             </span>
-            <button className="btn btn-primary" style={{ marginLeft: 'auto' }} onClick={retake}>
+            <button className="btn btn-primary u-margin-left-auto" onClick={retake}>
               Retake
             </button>
           </div>

@@ -35,7 +35,7 @@ function RichText({ value, readOnly, disabled, label, onChange }) {
   };
   return (
     <div
-      ref={ref} className={styles.input} style={{ overflow: 'auto' }} role="textbox" aria-multiline="true" aria-label={label} tabIndex={0}
+      ref={ref} className={[styles.input, 'u-overflow-auto'].filter(Boolean).join(' ')} role="textbox" aria-multiline="true" aria-label={label} tabIndex={0}
       contentEditable={!readOnly && !disabled} suppressContentEditableWarning onBlur={commit}
       onPaste={(e) => { e.preventDefault(); document.execCommand('insertHTML', false, cleanRichText(e.clipboardData.getData('text/html') || e.clipboardData.getData('text/plain').replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;')))); }}
     />

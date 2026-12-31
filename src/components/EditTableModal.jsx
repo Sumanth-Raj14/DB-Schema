@@ -170,8 +170,8 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
 
           {(table.foreignKeys || []).length > 0 && (
             <>
-              <label className={styles.fieldLabel} style={{ marginTop: 4 }}>Foreign keys</label>
-              <div className={styles.cols} style={{ marginBottom: 16 }}>
+              <label className={[styles.fieldLabel, 'u-margin-top-4px'].filter(Boolean).join(' ')}>Foreign keys</label>
+              <div className={[styles.cols, 'u-margin-bottom-16px'].filter(Boolean).join(' ')}>
                 {table.foreignKeys.map((fk) => {
                   const dropped = droppedFks.has(fk.name);
                   return (
@@ -195,13 +195,12 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
             <label className={styles.fieldLabel}>Indexes</label>
             <button className={styles.addBtn} onClick={addIndex} disabled={columns.length === 0}><Plus size={13} /> Add index</button>
           </div>
-          <div className={styles.cols} style={{ marginBottom: 16 }}>
-            {indexes.length === 0 && <div className={styles.fieldLabel} style={{ opacity: 0.55 }}>No indexes defined.</div>}
+          <div className={[styles.cols, 'u-margin-bottom-16px'].filter(Boolean).join(' ')}>
+            {indexes.length === 0 && <div className={[styles.fieldLabel, 'u-opacity-0p55'].filter(Boolean).join(' ')}>No indexes defined.</div>}
             {indexes.map((ix, i) => (
-              <div key={i} className={styles.colRow} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              <div key={i} className={[styles.colRow, 'u-flex-wrap-wrap u-align-items-center'].filter(Boolean).join(' ')}>
                 <input
-                  className={styles.colName}
-                  style={{ flex: '0 0 150px' }}
+                  className={[styles.colName, 'u-flex-0-0-150px'].filter(Boolean).join(' ')}
                   value={ix.name}
                   onChange={(e) => setIndexField(i, 'name', e.target.value)}
                   placeholder={`idx_${name}_…`}
@@ -211,7 +210,7 @@ export default function EditTableModal({ table, dialect, connectionId, onClose, 
                 </label>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: 1 }}>
                   {columns.filter((c) => c.name.trim()).map((c) => (
-                    <label key={c.name} style={{ fontSize: 11, display: 'inline-flex', gap: 3, alignItems: 'center', cursor: 'pointer' }}>
+                    <label key={c.name} className="u-font-size-11px u-display-inline-flex u-gap-3px u-align-items-center u-cursor-pointer">
                       <input type="checkbox" checked={ix.columns.includes(c.name)} onChange={() => toggleIndexCol(i, c.name)} /> {c.name}
                     </label>
                   ))}

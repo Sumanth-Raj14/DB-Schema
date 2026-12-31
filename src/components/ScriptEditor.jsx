@@ -55,7 +55,7 @@ export default function ScriptEditor({ rows = [], fromQuery = false, onClose }) 
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(900px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Script editor" data-busy={busy || undefined}>
+      <div className={[base.modal, 'u-width-min-900px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Script editor" data-busy={busy || undefined}>
         <div className={base.head}>
           <div>
             <h2 className={base.title}><FileCode2 size={17} /> Script editor</h2>

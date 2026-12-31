@@ -399,8 +399,7 @@ export default function ConnectionManager() {
                     <span className={styles.formLabel}>Driver</span>
                     {/* Without this a JDBC connection needed the user to source
                         the jar and know the driver class and URL syntax. */}
-                    <button type="button" className={styles.formSelect}
-                      style={{ textAlign: 'left', cursor: 'pointer' }}
+                    <button type="button" className={[styles.formSelect, 'u-text-align-left u-cursor-pointer'].filter(Boolean).join(' ')}
                       onClick={() => setDriverMgrOpen(true)}>
                       Browse &amp; install drivers…
                     </button>
@@ -425,12 +424,11 @@ export default function ConnectionManager() {
                   <label className={styles.formField}>
                     <span className={styles.formLabel}>Driver .jar file(s)</span>
                     <textarea
-                      className={styles.formInput}
+                      className={[styles.formInput, 'u-resize-vertical u-font-family-monospace u-font-size-11px'].filter(Boolean).join(' ')}
                       rows={2}
                       placeholder="C:\drivers\db2jcc4.jar ; C:\drivers\db2jcc_license.jar"
                       value={form.jdbcJars}
                       onChange={e => updateField('jdbcJars', e.target.value)}
-                      style={{ resize: 'vertical', fontFamily: 'monospace', fontSize: 11 }}
                     />
                     <span className={styles.formHint}>
                       Full paths, separated by ; or a new line. Add any companion jars the driver
@@ -694,7 +692,7 @@ export default function ConnectionManager() {
                       </label>
                     </div>
                     {certHints && (
-                      <p className={styles.formHint} style={{ marginTop: 2 }}>
+                      <p className={[styles.formHint, 'u-margin-top-2px'].filter(Boolean).join(' ')}>
                         {certHints.note} Defaults on this machine: <code>{certHints.ca}</code>,{' '}
                         <code>{certHints.cert}</code>, <code>{certHints.key}</code>.
                       </p>
@@ -812,7 +810,7 @@ export default function ConnectionManager() {
                     <div className={styles.formRow}>
                       <label className={styles.formField}>
                         <span className={styles.formLabel}>SSH Private Key</span>
-                        <textarea className={styles.formInput} rows={2} placeholder="Optional. Used instead of the password; if it has a passphrase, enter that above" value={form.sshPrivateKey} onChange={e => updateField('sshPrivateKey', e.target.value)} style={{ resize: 'vertical', fontFamily: 'monospace', fontSize: 11 }} />
+                        <textarea className={[styles.formInput, 'u-resize-vertical u-font-family-monospace u-font-size-11px'].filter(Boolean).join(' ')} rows={2} placeholder="Optional. Used instead of the password; if it has a passphrase, enter that above" value={form.sshPrivateKey} onChange={e => updateField('sshPrivateKey', e.target.value)} />
                       </label>
                     </div>
                   </>

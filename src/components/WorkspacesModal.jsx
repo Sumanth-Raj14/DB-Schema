@@ -58,13 +58,13 @@ export default function WorkspacesModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 560 }} {...dialog} aria-label="Workspaces" data-busy={busy || undefined}>
+      <div className={[styles.modal, 'u-width-560px'].filter(Boolean).join(' ')} {...dialog} aria-label="Workspaces" data-busy={busy || undefined}>
         <div className={styles.header}>
           <span className={styles.title}><FolderOpen size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} /> Workspaces</span>
           <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
-          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.5 }}>
+          <p className="u-margin-0-0-14px u-font-size-13px u-color-text-dim u-line-height-1p5">
             A workspace remembers the SQL tabs, dashboards, grid filters and column layouts you
             have open. Save one per line of work and switch between them.
           </p>
@@ -74,22 +74,19 @@ export default function WorkspacesModal({ close }) {
           </button>
 
           {list.length === 0 ? (
-            <p style={{ marginTop: 18, fontSize: 13, color: 'var(--text-dim)' }}>
+            <p className="u-margin-top-18px u-font-size-13px u-color-text-dim">
               No workspaces saved yet.
             </p>
           ) : (
-            <ul style={{ listStyle: 'none', padding: 0, margin: '18px 0 0' }}>
+            <ul className="u-list-style-none u-padding-0 u-margin-18px-0-0">
               {list.map((ws) => (
                 <li
                   key={ws.name}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0',
-                    borderTop: '1px solid var(--border-color)',
-                  }}
+                  className="u-display-flex u-align-items-center u-gap-10px u-padding-10px-0 u-border-top-1px-solid-border-color"
                 >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{ws.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>{describeWorkspace(ws)}</div>
+                  <div className="u-flex-1 u-min-width-0">
+                    <div className="u-font-size-13px u-font-weight-600">{ws.name}</div>
+                    <div className="u-font-size-11px u-color-text-dim">{describeWorkspace(ws)}</div>
                   </div>
                   <button type="button" className="btn btn-ghost" onClick={() => open(ws)} disabled={busy}>
                     <FolderOpen size={13} /> Open

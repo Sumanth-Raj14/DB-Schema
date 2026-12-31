@@ -1372,7 +1372,7 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
         {elsewhere.length > 0 ? (
           <>
             <div>They are in another schema:</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+            <div className="u-display-flex u-flex-wrap-wrap u-gap-6px u-justify-content-center">
               {elsewhere.map((s) => (
                 <button key={s.name} className="btn" onClick={() => setSchemaName(s.name)}>
                   {s.name} ({(s.tables?.length || 0) + (s.views?.length || 0)})
@@ -1486,13 +1486,13 @@ export default function LiveDiagram({ model, schemaName: initialSchema, focusReq
           </button>
         </div>
 
-        <div className={styles.toolGroup} style={{ position: 'relative' }}>
+        <div className={[styles.toolGroup, 'u-position-relative'].filter(Boolean).join(' ')}>
           <button className={styles.tBtn} onClick={() => setNotationOpen((v) => !v)}
             title={`Relationship notation: ${notationHint(notation)}`}>
             <GitCompare size={15} /> {(NOTATIONS.find((n) => n.id === notation) || NOTATIONS[0]).label}
           </button>
           {notationOpen && (
-            <div className={styles.menu} role="menu" style={{ top: '100%', left: 0 }}>
+            <div className={[styles.menu, 'u-top-100pct u-left-0'].filter(Boolean).join(' ')} role="menu">
               {NOTATIONS.map((n) => (
                 <button key={n.id} role="menuitem"
                   className={`${styles.menuItem} ${n.id === notation ? styles.menuItemOn : ''}`}
@@ -2213,7 +2213,7 @@ const Minimap = React.memo(function Minimap({ bounds, positions, pan, zoom, vpSi
   };
   return (
     <div className={styles.minimap} style={{ width: W, height: H }}>
-      <svg width={W} height={H} onPointerDown={handleJump} style={{ cursor: 'pointer' }}>
+      <svg width={W} height={H} onPointerDown={handleJump} className="u-cursor-pointer">
         {nodeRects.map((r, i) => (
           <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} className={styles.miniNode} rx={1.5} />
         ))}

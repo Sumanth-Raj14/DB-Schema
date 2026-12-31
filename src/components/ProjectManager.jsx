@@ -34,7 +34,7 @@ function ItemEditor({ item, onSave, onClose }) {
     onClose();
   };
   return (
-    <div className={styles.overlay} style={{ zIndex: 1110 }}>
+    <div className={[styles.overlay, 'u-z-index-1110'].filter(Boolean).join(' ')}>
       <div className={styles.modal} {...dialog} aria-label={query ? 'Query' : 'Script'}>
         <div className={styles.header}><span className={styles.title}>{query ? 'Query' : 'Script'}</span><button type="button" data-dialog-close className={styles.closeBtn} onClick={close} aria-label="Close editor"><X size={16} /></button></div>
         <div className={styles.body}>
@@ -46,11 +46,11 @@ function ItemEditor({ item, onSave, onClose }) {
             <>
               <label className={styles.fieldLabel} htmlFor="item-lang">Language</label>
               <select id="item-lang" className={styles.input} value={language} onChange={(e) => setLanguage(e.target.value)}><option value="js">JavaScript</option><option value="python">Python</option></select>
-              <label style={{ display: 'flex', gap: 6, marginBottom: 12, fontSize: 13 }}><input type="checkbox" checked={startup} onChange={(e) => setStartup(e.target.checked)} /> Run when the project is opened</label>
+              <label className="u-display-flex u-gap-6px u-margin-bottom-12px u-font-size-13px"><input type="checkbox" checked={startup} onChange={(e) => setStartup(e.target.checked)} /> Run when the project is opened</label>
             </>
           )}
           <Suspense fallback={null}><CodeEditor language={query ? 'sql' : language} label={query ? 'SQL' : 'Script'} value={code} onChange={setCode} height="240px" /></Suspense>
-          <button type="button" className="btn btn-primary" style={{ marginTop: 12 }} disabled={!name.trim()} onClick={save}>Save</button>
+          <button type="button" className="btn btn-primary u-margin-top-12px" disabled={!name.trim()} onClick={save}>Save</button>
         </div>
       </div>
     </div>
@@ -210,7 +210,7 @@ export default function ProjectManager({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close?.(); }}>
-      <div className={styles.modal} style={{ width: 760 }} {...dialog} aria-label="Projects">
+      <div className={[styles.modal, 'u-width-760px'].filter(Boolean).join(' ')} {...dialog} aria-label="Projects">
         <div className={styles.header}>
           <span className={styles.title}>
             <Boxes size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} /> Projects
@@ -220,7 +220,7 @@ export default function ProjectManager({ close }) {
           </button>
         </div>
         <div className={styles.body}>
-          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.5 }}>
+          <p className="u-margin-0-0-14px u-font-size-13px u-color-text-dim u-line-height-1p5">
             A project groups what one piece of work owns: its datasources, forms, queries, reports
             and scripts. Workspaces remember which tabs were open; projects remember the artefacts.
           </p>
@@ -232,13 +232,13 @@ export default function ProjectManager({ close }) {
             <Server size={14} /> New shared one
           </button>
 
-          <div style={{ display: 'flex', gap: 16, marginTop: 16, alignItems: 'flex-start' }}>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, flex: '0 0 230px' }}>
+          <div className="u-display-flex u-gap-16px u-margin-top-16px u-align-items-flex-start">
+            <ul className="u-list-style-none u-padding-0 u-margin-0 u-flex-0-0-230px">
               {projects.length === 0 && (
-                <li style={{ fontSize: 13, color: 'var(--text-dim)' }}>No projects yet.</li>
+                <li className="u-font-size-13px u-color-text-dim">No projects yet.</li>
               )}
               {projects.map((p) => (
-                <li key={idOf(p)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 0', borderTop: '1px solid var(--border-color)' }}>
+                <li key={idOf(p)} className="u-display-flex u-align-items-center u-gap-6px u-padding-8px-0 u-border-top-1px-solid-border-color">
                   <button
                     type="button" className="btn btn-ghost" onClick={() => setSelectedId(idOf(p))}
                     aria-current={idOf(p) === selectedId ? 'true' : undefined}
@@ -252,20 +252,20 @@ export default function ProjectManager({ close }) {
               ))}
             </ul>
 
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="u-flex-1 u-min-width-0">
               {!selected ? (
-                <p style={{ fontSize: 13, color: 'var(--text-dim)', margin: 0 }}>
+                <p className="u-font-size-13px u-color-text-dim u-margin-0">
                   Select a project to see what it owns.
                 </p>
               ) : (
                 <>
-                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
-                    <strong style={{ fontSize: 13, marginRight: 4 }}>{selected.name}</strong>
+                  <div className="u-display-flex u-align-items-center u-flex-wrap-wrap u-gap-4px u-margin-bottom-10px">
+                    <strong className="u-font-size-13px u-margin-right-4px">{selected.name}</strong>
                     <button type="button" className="btn btn-ghost" onClick={openProject} title="Run the scripts this project starts with"><Play size={13} /> Open project</button>
                     <button type="button" className="btn btn-ghost" onClick={() => design({ kind: 'form', name: '', payload: {} })}><Plus size={13} /> Form</button>
                     <button type="button" className="btn btn-ghost" onClick={() => setEditing({ project: selected, item: { kind: 'script', name: '', payload: {} } })}><Plus size={13} /> Script</button>
                     <button type="button" className="btn btn-ghost" onClick={() => setEditing({ project: selected, item: { kind: 'query', name: '', payload: { connection: activeConnection?.name || '' } } })}><Plus size={13} /> Query</button>
-                    <label className="btn btn-ghost" title="A report saved from the report designer"><Plus size={13} /> Report file<input type="file" accept=".json" aria-label="Report file" className="visually-hidden" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} onChange={(e) => { addReport(e.target.files[0]); e.target.value = ''; }} /></label>
+                    <label className="btn btn-ghost" title="A report saved from the report designer"><Plus size={13} /> Report file<input type="file" accept=".json" aria-label="Report file" className="visually-hidden u-position-absolute u-width-1px u-height-1px u-opacity-0" onChange={(e) => { addReport(e.target.files[0]); e.target.value = ''; }} /></label>
                     <button
                       type="button" className="btn btn-ghost" onClick={addConnection}
                       disabled={!activeConnection}
@@ -275,18 +275,18 @@ export default function ProjectManager({ close }) {
                     </button>
                   </div>
                   {groups.length === 0 ? (
-                    <p style={{ fontSize: 13, color: 'var(--text-dim)', margin: 0 }}>
+                    <p className="u-font-size-13px u-color-text-dim u-margin-0">
                       This project is empty.
                     </p>
                   ) : groups.map(([kind, items]) => (
-                    <div key={kind} style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>
+                    <div key={kind} className="u-margin-bottom-12px">
+                      <div className="u-font-size-11px u-color-text-muted u-margin-bottom-4px">
                         {items.length === 1 ? kind : kind === 'query' ? 'queries' : `${kind}s`} ({items.length})
                       </div>
-                      <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                      <ul className="u-list-style-none u-padding-0 u-margin-0">
                         {items.map((i) => (
-                          <li key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 0' }}>
-                            <span style={{ flex: 1, fontSize: 13 }}>{i.name}{i.payload?.startup ? ' (runs when opened)' : ''}</span>
+                          <li key={i.id} className="u-display-flex u-align-items-center u-gap-4px u-padding-3px-0">
+                            <span className="u-flex-1 u-font-size-13px">{i.name}{i.payload?.startup ? ' (runs when opened)' : ''}</span>
                             {kind === 'form' && act(`Open ${i.name}`, Play, () => open(i))}
                             {kind === 'form' && act(`Design ${i.name}`, Pencil, () => design(i))}
                             {(kind === 'script' || kind === 'query') && act(`Edit ${i.name}`, Pencil, () => setEditing({ project: selected, item: i }))}
@@ -301,8 +301,8 @@ export default function ProjectManager({ close }) {
             </div>
           </div>
 
-          <div style={{ marginTop: 18, borderTop: '1px solid var(--border-color)', paddingTop: 14 }}>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+          <div className="u-margin-top-18px u-border-top-1px-solid-border-color u-padding-top-14px">
+            <div className="u-display-flex u-gap-8px u-margin-bottom-8px">
               <button type="button" className="btn btn-ghost" onClick={doExport} disabled={!selected}>
                 <Download size={13} /> Export selected
               </button>
@@ -311,12 +311,11 @@ export default function ProjectManager({ close }) {
               </button>
             </div>
             <textarea
-              className={styles.input}
+              className={[styles.input, 'u-width-100pct u-min-height-110px u-font-family-monospace u-font-size-11px'].filter(Boolean).join(' ')}
               aria-label="Project file"
               placeholder="Exported project JSON appears here; paste a project file to import it."
               value={transfer}
               onChange={(e) => setTransfer(e.target.value)}
-              style={{ width: '100%', minHeight: 110, fontFamily: 'monospace', fontSize: 11 }}
             />
           </div>
         </div>

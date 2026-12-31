@@ -154,7 +154,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
           </div>
 
           {/* Per-column generators */}
-          <div className={styles.sectionLabel} style={{ padding: '4px 14px 0' }}>Columns</div>
+          <div className={[styles.sectionLabel, 'u-padding-4px-14px-0'].filter(Boolean).join(' ')}>Columns</div>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -219,7 +219,7 @@ export default function MockDataModal({ table, columns, connectionId, database, 
           </div>
 
           {/* Preview */}
-          <div className={styles.sectionLabel} style={{ padding: '10px 14px 0', display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className={[styles.sectionLabel, 'u-padding-10px-14px-0 u-display-flex u-align-items-center u-gap-6px'].filter(Boolean).join(' ')}>
             <Eye size={12} /> Preview <span className={styles.previewHint}>first {preview.rows.length} of {clamped.toLocaleString()}</span>
           </div>
           {preview.error && (

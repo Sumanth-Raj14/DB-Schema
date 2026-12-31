@@ -89,11 +89,11 @@ export default function Modals() {
 const scoreColor = (v) => (v >= 90 ? '#10b981' : v >= 70 ? '#f59e0b' : '#ef4444');
 
 const Bar = ({ label, value }) => (
-  <div style={{ flex: 1, minWidth: 110 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-dim)' }}>
-      <span style={{ textTransform: 'capitalize' }}>{label}</span><span style={{ color: scoreColor(value), fontWeight: 700 }}>{value}</span>
+  <div className="u-flex-1 u-min-width-110px">
+    <div className="u-display-flex u-justify-content-space-between u-font-size-11px u-color-text-dim">
+      <span className="u-text-transform-capitalize">{label}</span><span style={{ color: scoreColor(value), fontWeight: 700 }}>{value}</span>
     </div>
-    <div style={{ height: 5, background: 'var(--bg-main)', borderRadius: 3, marginTop: 3 }}>
+    <div className="u-height-5px u-background-bg-main u-border-radius-3px u-margin-top-3px">
       <div style={{ width: `${value}%`, height: '100%', background: scoreColor(value), borderRadius: 3 }} />
     </div>
   </div>
@@ -116,13 +116,13 @@ function ValidatorModal({ close, measurements, rows }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '560px' }} {...dialog} aria-label="Schema Validation & Health">
+    <div className={`${styles.modal} anime-popup u-width-560px`} {...dialog} aria-label="Schema Validation & Health">
       <h3 className={styles.title}>Schema Validation &amp; Health</h3>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
-        <div style={{ textAlign: 'center' }}>
+      <div className="u-display-flex u-align-items-center u-gap-16px u-margin-bottom-14px">
+        <div className="u-text-align-center">
           <div style={{ fontSize: 34, fontWeight: 800, color: scoreColor(score.overall), lineHeight: 1 }}>{score.overall}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Health</div>
+          <div className="u-font-size-10px u-color-text-dim">Health</div>
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', flex: 1 }}>
           <Bar label="architecture" value={score.architecture} />
@@ -131,7 +131,7 @@ function ValidatorModal({ close, measurements, rows }) {
           <Bar label="maintainability" value={score.maintainability} />
         </div>
       </div>
-      <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 8 }}>
+      <div className="u-font-size-12px u-color-text-dim u-margin-bottom-8px">
         {counts.error} errors · {counts.warn} warnings · {counts.info} info
       </div>
 
@@ -141,20 +141,20 @@ function ValidatorModal({ close, measurements, rows }) {
         ) : (
           issues.map((iss, i) => (
             <div key={i} className={getClass(iss.severity)}>
-              {getIcon(iss.severity)} <span style={{ opacity: 0.6 }}>[{iss.dimension}]</span> {iss.msg}
+              {getIcon(iss.severity)} <span className="u-opacity-0p6">[{iss.dimension}]</span> {iss.msg}
             </div>
           ))
         )}
       </div>
       {suggestions && suggestions.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', marginBottom: 6 }}>
+        <div className="u-margin-top-12px">
+          <div className="u-font-size-12px u-font-weight-700 u-color-text-main u-margin-bottom-6px">
             Suggestions ({suggestions.length})
           </div>
-          <div style={{ maxHeight: 160, overflow: 'auto', fontSize: 12 }}>
+          <div className="u-max-height-160px u-overflow-auto u-font-size-12px">
             {suggestions.map((s, i) => (
-              <div key={i} style={{ padding: '4px 6px', color: 'var(--text-muted)' }}>
-                <span style={{ opacity: 0.6 }}>[{s.kind}]</span> {s.msg}
+              <div key={i} className="u-padding-4px-6px u-color-text-muted">
+                <span className="u-opacity-0p6">[{s.kind}]</span> {s.msg}
               </div>
             ))}
           </div>
@@ -349,7 +349,7 @@ function DiffModal({ close, measurements, rows, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '680px' }} {...dialog} aria-label="Schema Diff & Migration">
+    <div className={`${styles.modal} anime-popup u-width-680px`} {...dialog} aria-label="Schema Diff & Migration">
       <h3 className={styles.title}>Schema Diff &amp; Migration</h3>
 
       {!diff ? (
@@ -405,16 +405,16 @@ function DiffModal({ close, measurements, rows, toast }) {
               ? <div className={styles.validMsg}>Schemas are identical — no migration needed.</div>
               : renderDiff()}
           </div>
-          <div className={styles.desc} style={{ marginTop: 8 }}>
+          <div className={[styles.desc, 'u-margin-top-8px'].filter(Boolean).join(' ')}>
             {diff.totalChanges} change(s): +{diff.addedTables.length} tables, -{diff.removedTables.length} tables,
             {' '}{diff.changedTables.length} altered
           </div>
 
           {!diff.identical && (
             <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
-                <label className={styles.label} style={{ margin: 0 }}>Dialect</label>
-                <select className={styles.select} style={{ margin: 0, flex: 1 }}
+              <div className="u-display-flex u-align-items-center u-gap-8px u-margin-8px-0">
+                <label className={[styles.label, 'u-margin-0'].filter(Boolean).join(' ')}>Dialect</label>
+                <select className={[styles.select, 'u-margin-0 u-flex-1'].filter(Boolean).join(' ')}
                   value={dialect} onChange={e => onDialectChange(e.target.value)}>
                   <option value="postgresql">PostgreSQL</option>
                   <option value="mysql">MySQL</option>
@@ -424,21 +424,21 @@ function DiffModal({ close, measurements, rows, toast }) {
               </div>
 
               <div className={styles.lpLabel}>Forward migration</div>
-              <pre className={styles.lpPre} style={{ maxHeight: 160 }}>{migration.forward}</pre>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+              <pre className={[styles.lpPre, 'u-max-height-160px'].filter(Boolean).join(' ')}>{migration.forward}</pre>
+              <div className="u-display-flex u-gap-8px u-margin-bottom-10px">
                 <button className="btn" onClick={() => copy(migration.forward)}>Copy</button>
                 <button className="btn" onClick={() => download(migration.forward, `migration_${dialect}.sql`)}>Download</button>
               </div>
 
               <div className={styles.lpLabel}>Rollback migration</div>
-              <pre className={styles.lpPre} style={{ maxHeight: 120 }}>{migration.rollback}</pre>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <pre className={[styles.lpPre, 'u-max-height-120px'].filter(Boolean).join(' ')}>{migration.rollback}</pre>
+              <div className="u-display-flex u-gap-8px">
                 <button className="btn" onClick={() => copy(migration.rollback)}>Copy</button>
                 <button className="btn" onClick={() => download(migration.rollback, `rollback_${dialect}.sql`)}>Download</button>
               </div>
 
-              <div className={styles.lpLabel} style={{ marginTop: 10 }}>Migration tooling</div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div className={[styles.lpLabel, 'u-margin-top-10px'].filter(Boolean).join(' ')}>Migration tooling</div>
+              <div className="u-display-flex u-gap-8px u-flex-wrap-wrap">
                 <button className="btn" title="Versioned V/U SQL scripts" onClick={() => {
                   toFlyway(diff, dialect, { version: '1', description: 'schema_change' }).forEach(f => download(f.content, f.filename));
                   toast('Flyway V/U scripts downloaded', 'success');
@@ -568,9 +568,9 @@ function RevEngModal({ close, measurements, setMeasurements, rows, setRows, SWAT
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '600px' }} {...dialog} aria-label="Import schema">
+    <div className={`${styles.modal} anime-popup u-width-600px`} {...dialog} aria-label="Import schema">
       <h3 className={styles.title}>Import schema</h3>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-gap-6px u-margin-bottom-8px u-flex-wrap-wrap">
         {Object.keys(IMPORT_LABEL).map((f) => (
           <button key={f} className={`btn ${fmt === f ? 'btn-primary' : ''}`} aria-pressed={fmt === f} onClick={() => { setFmt(f); setError(null); }}>{IMPORT_LABEL[f]}</button>
         ))}
@@ -714,14 +714,14 @@ function LineProtocolModal({ close, measurements, rows, config, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '680px' }} {...dialog} aria-label="InfluxDB Line Protocol Preview">
+    <div className={`${styles.modal} anime-popup u-width-680px`} {...dialog} aria-label="InfluxDB Line Protocol Preview">
       <h3 className={styles.title}>InfluxDB Line Protocol Preview</h3>
       <p className={styles.desc}>
         Sample line-protocol strings generated from the current schema. Tag values and field
         values are placeholders.
       </p>
 
-      <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
+      <div className="u-max-height-50vh u-overflow-y-auto">
         {lpEntries.length === 0 && (
           <div className={styles.validMsg}>No measurements with fields to preview.</div>
         )}
@@ -772,9 +772,9 @@ function ConfirmModal({ close }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '380px' }} {...dialog} aria-label="Confirm">
+    <div className={`${styles.modal} anime-popup u-width-380px`} {...dialog} aria-label="Confirm">
       <h3 className={styles.title}>Confirm</h3>
-      <p className={styles.desc} style={{ fontSize: '13px', color: 'var(--text-main)' }}>{msg}</p>
+      <p className={[styles.desc, 'u-font-size-13px u-color-text-main'].filter(Boolean).join(' ')}>{msg}</p>
       <div className={styles.footer}>
         <button data-dialog-close className="btn" onClick={handleCancel}>Cancel</button>
         <button className={`btn ${styles.btnDanger}`} onClick={handleConfirm}>Yes</button>
@@ -847,7 +847,7 @@ function MeasurementModal({
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label={mode === 'new' ? 'New Measurement' : 'Edit Measurement'}>
+    <div className={`${styles.modal} anime-popup u-width-420px`} {...dialog} aria-label={mode === 'new' ? 'New Measurement' : 'Edit Measurement'}>
       <h3 className={styles.title}>{mode === 'new' ? 'New Measurement' : 'Edit Measurement'}</h3>
 
       <label className={styles.label}>ID</label>
@@ -881,8 +881,7 @@ function MeasurementModal({
             {isViewLike ? 'View Definition (SELECT)' : `${objType.charAt(0).toUpperCase() + objType.slice(1)} Definition (DDL)`}
           </label>
           <textarea
-            className={styles.input}
-            style={{ minHeight: 100, fontFamily: 'monospace', fontSize: 12, resize: 'vertical' }}
+            className={[styles.input, 'u-min-height-100px u-font-family-monospace u-font-size-12px u-resize-vertical'].filter(Boolean).join(' ')}
             value={viewSql} onChange={e => setViewSql(e.target.value)}
             placeholder={isViewLike
               ? 'SELECT col1, col2 FROM other_table WHERE ...'
@@ -890,7 +889,7 @@ function MeasurementModal({
                   ? "CREATE TRIGGER trg_name AFTER INSERT ON tbl FOR EACH ROW\nBEGIN\n  ...\nEND"
                   : `CREATE ${objType.toUpperCase()} ${id || 'name'}(...) ...`)}
           />
-          <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: -4, marginBottom: 4 }}>
+          <div className="u-font-size-11px u-color-text-dim u-margin-top-neg-4px u-margin-bottom-4px">
             {isViewLike
               ? "Columns you add below document the view's output; the SELECT above is emitted as the definition."
               : 'Author the full statement — it is emitted verbatim in exports/migrations (dialect-specific).'}
@@ -926,7 +925,7 @@ function MeasurementModal({
 
       <div className={styles.footer}>
         {mode === 'edit' && (
-          <button className={`btn ${styles.btnDanger}`} onClick={handleDelete} style={{ marginRight: 'auto' }}>
+          <button className={`btn ${styles.btnDanger} u-margin-right-auto`} onClick={handleDelete}>
             Delete
           </button>
         )}
@@ -958,7 +957,7 @@ function ConfigModal({ close, config, setConfig, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label="InfluxDB Configuration">
+    <div className={`${styles.modal} anime-popup u-width-420px`} {...dialog} aria-label="InfluxDB Configuration">
       <h3 className={styles.title}>InfluxDB Configuration</h3>
 
       <label className={styles.label}>Bucket</label>
@@ -1124,7 +1123,7 @@ function ImportModal({ close, setMeasurements, setRows, setConfig, SWATCHES, toa
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '560px' }} {...dialog} aria-label={`Import ${importType === 'json' ? 'JSON' : 'CSV'}`}>
+    <div className={`${styles.modal} anime-popup u-width-560px`} {...dialog} aria-label={`Import ${importType === 'json' ? 'JSON' : 'CSV'}`}>
       <h3 className={styles.title}>Import {importType === 'json' ? 'JSON' : 'CSV'}</h3>
 
       <label className={styles.label}>Mode</label>
@@ -1180,9 +1179,9 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
   const imported = handoff.importedSchema;
   if (!imported) {
     return (
-      <div className={`${styles.modal} anime-popup`} style={{ width: '420px' }} {...dialog} aria-label="Import Schema">
+      <div className={`${styles.modal} anime-popup u-width-420px`} {...dialog} aria-label="Import Schema">
         <h3 className={styles.title}>Import Schema</h3>
-        <p className={styles.desc} style={{ fontSize: 13 }}>No schema data available. Please introspect a database first.</p>
+        <p className={[styles.desc, 'u-font-size-13px'].filter(Boolean).join(' ')}>No schema data available. Please introspect a database first.</p>
         <div className={styles.footer}>
           <button data-dialog-close className="btn" onClick={close}>Close</button>
         </div>
@@ -1208,7 +1207,7 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
   };
 
   return (
-    <div className={`${styles.modal} anime-popup`} style={{ width: '520px' }} {...dialog} aria-label="Import Schema from Database">
+    <div className={`${styles.modal} anime-popup u-width-520px`} {...dialog} aria-label="Import Schema from Database">
       <h3 className={styles.title}>Import Schema from Database</h3>
       <p className={styles.desc}>
         Ready to import <strong>{imported.measurements.length} tables</strong> with <strong>{imported.rows.length} fields</strong>.
@@ -1226,12 +1225,12 @@ function ImportSchemaModal({ close, setMeasurements, setRows, toast }) {
         >Replace (clear &amp; replace)</button>
       </div>
 
-      <div style={{ maxHeight: '30vh', overflowY: 'auto', margin: '12px 0', fontSize: 12 }}>
+      <div className="u-max-height-30vh u-overflow-y-auto u-margin-12px-0 u-font-size-12px">
         {imported.measurements.map(m => (
-          <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid #1e293b' }}>
+          <div key={m.id} className="u-display-flex u-align-items-center u-gap-8px u-padding-4px-0 u-border-bottom-1px-solid-x1e293b">
             <span style={{ width: 10, height: 10, borderRadius: '50%', background: m.color, flexShrink: 0 }} />
-            <span style={{ color: 'var(--text-main)' }}>{m.label}</span>
-            <span style={{ color: 'var(--text-dim)', marginLeft: 'auto' }}>
+            <span className="u-color-text-main">{m.label}</span>
+            <span className="u-color-text-dim u-margin-left-auto">
               {imported.rows.filter(r => r.sub === m.id).length} fields
             </span>
           </div>

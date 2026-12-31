@@ -409,7 +409,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
         return (
           <>
             <input
-              className="input" style={{ flex: 1, fontFamily: "'Fira Code', monospace" }}
+              className="input u-flex-1 u-font-family-fira-code-monospace"
               aria-label="UUID" value={current} spellCheck={false}
               onChange={(e) => setDraft(e.target.value)}
             />
@@ -437,7 +437,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
         ) : (
           <>
             <input
-              className="input" style={{ flex: 1, fontFamily: "'Fira Code', monospace" }}
+              className="input u-flex-1 u-font-family-fira-code-monospace"
               aria-label={`${effective} value`} value={current} spellCheck={false}
               onChange={(e) => setDraft(e.target.value)}
             />
@@ -458,7 +458,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
         ) : (
           <>
             <input
-              className="input" style={{ flex: 1 }} aria-label="Enum value"
+              className="input u-flex-1" aria-label="Enum value"
               value={current} onChange={(e) => setDraft(e.target.value)}
             />
             <span className={styles.hint}>no value list in this column&apos;s metadata</span>
@@ -468,7 +468,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
         return (
           <>
             <textarea
-              className="input" style={{ flex: 1, minHeight: 90, fontFamily: "'Fira Code', monospace" }}
+              className="input u-flex-1 u-min-height-90px u-font-family-fira-code-monospace"
               aria-label="HTML source" value={current} spellCheck={false}
               onChange={(e) => setDraft(e.target.value)}
             />
@@ -509,7 +509,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
               <Upload size={13} /> Load
               <input
                 type="file"
-                style={{ display: 'none' }}
+                className="u-display-none"
                 onChange={(e) => { loadFromFile(e.target.files?.[0]); e.target.value = ''; }}
               />
             </label>
@@ -550,7 +550,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
 
         {loadError && (
           <div className={styles.toolbar}>
-            <span className={styles.hint} style={{ color: 'var(--tint-red-text)' }} role="alert">{loadError}</span>
+            <span className={[styles.hint, 'u-color-tint-red-text'].filter(Boolean).join(' ')} role="alert">{loadError}</span>
           </div>
         )}
 
@@ -568,11 +568,11 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
             is where the quoting mistakes happen, so it is built back from the
             elements instead — and a literal we cannot parse keeps its textarea. */}
         {canEditInline && effective === 'array' && (
-          <div className={styles.toolbar} style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div className={[styles.toolbar, 'u-flex-wrap-wrap u-align-items-flex-start'].filter(Boolean).join(' ')}>
             {items === null ? (
               <>
                 <textarea
-                  className="input" style={{ flex: 1, minHeight: 70, fontFamily: "'Fira Code', monospace" }}
+                  className="input u-flex-1 u-min-height-70px u-font-family-fira-code-monospace"
                   aria-label="Array literal" value={current} spellCheck={false}
                   onChange={(e) => setDraft(e.target.value)}
                 />
@@ -581,18 +581,18 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
                 </span>
               </>
             ) : (
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="u-flex-1 u-display-flex u-flex-direction-column u-gap-4px">
                 {items.map((el, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <span className={styles.hint} style={{ minWidth: 22 }}>{i + 1}</span>
+                  <div key={i} className="u-display-flex u-gap-6px u-align-items-center">
+                    <span className={[styles.hint, 'u-min-width-22px'].filter(Boolean).join(' ')}>{i + 1}</span>
                     <input
-                      className="input" style={{ flex: 1 }}
+                      className="input u-flex-1"
                       aria-label={`Element ${i + 1}`}
                       value={el === null ? '' : el}
                       disabled={el === null}
                       onChange={(e) => setItems(items.map((v, j) => (j === i ? e.target.value : v)))}
                     />
-                    <label className={styles.hint} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <label className={[styles.hint, 'u-display-flex u-gap-4px u-align-items-center'].filter(Boolean).join(' ')}>
                       <input
                         type="checkbox" aria-label={`Element ${i + 1} is NULL`} checked={el === null}
                         onChange={(e) => setItems(items.map((v, j) => (j === i ? (e.target.checked ? null : '') : v)))}
@@ -607,7 +607,7 @@ export default function CellViewer({ value, columnName, column, engine, engineKi
                     </button>
                   </div>
                 ))}
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <div className="u-display-flex u-gap-6px u-align-items-center">
                   <button className="btn" onClick={() => setItems([...items, ''])}>
                     <Plus size={13} /> Add element
                   </button>

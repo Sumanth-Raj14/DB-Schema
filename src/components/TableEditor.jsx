@@ -95,18 +95,18 @@ export default function TableEditor() {
     border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)',
   });
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--border-color)' }}>
+    <div className="u-display-flex u-flex-direction-column u-height-100pct u-min-height-0">
+      <div className="u-display-flex u-gap-6px u-align-items-center u-padding-8px-14px u-border-bottom-1px-solid-border-color">
         {effective === 'plc' ? (
           <>
-            <span style={{ fontSize: 10, color: 'var(--accent-primary)' }}>PLC register model (InfluxDB)</span>
+            <span className="u-font-size-10px u-color-accent-primary">PLC register model (InfluxDB)</span>
             <button type="button" style={{ ...pill(false), marginLeft: 'auto' }} onClick={() => setMode('db')}>
               &larr; Back to database tables
             </button>
           </>
         ) : (
           <>
-            <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>Editing database tables</span>
+            <span className="u-font-size-10px u-color-text-dim">Editing database tables</span>
             {/* The PLC editor is a separate world with its own sidebar and
                 properties rail. It opens only from here, so the database side
                 stays the whole screen until it is asked for. */}
@@ -116,7 +116,7 @@ export default function TableEditor() {
           </>
         )}
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      <div className="u-flex-1 u-min-height-0 u-overflow-hidden">
         {effective === 'db' ? <LiveTableEditor /> : <PlcTableEditor />}
       </div>
     </div>
@@ -538,10 +538,9 @@ function PlcTableEditor() {
     return (
       <th
         key={col}
-        className={styles.sortableTh}
+        className={[styles.sortableTh, 'u-position-relative'].filter(Boolean).join(' ')}
         onClick={() => toggleSort(col)}
         title={`Sort by ${label}`}
-        style={{ position: 'relative' }}
       >
         <span className={styles.thInner}>
           {label}
@@ -562,7 +561,7 @@ function PlcTableEditor() {
   };
 
   const renderStaticHeader = (colId, label) => (
-    <th key={colId} style={{ position: 'relative' }}>
+    <th key={colId} className="u-position-relative">
       {label}
       <span
         className={styles.resizeHandle}
@@ -631,10 +630,9 @@ function PlcTableEditor() {
             <input
               type="text"
               placeholder="Search key, register, desc..."
-              className="input"
+              className="input u-padding-left-28px u-width-220px"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              style={{ paddingLeft: '28px', width: '220px' }}
             />
           </div>
 
@@ -653,9 +651,8 @@ function PlcTableEditor() {
           {/* Export dropdown */}
           <div className={styles.exportWrap} ref={exportRef}>
             <button
-              className="btn"
+              className="btn u-gap-4px"
               onClick={() => setShowExport(p => !p)}
-              style={{ gap: '4px' }}
             >
               <Download size={13} /> Export / Import
             </button>
@@ -791,10 +788,9 @@ function PlcTableEditor() {
                   {/* 4. Offset */}
                   <td>
                     <input
-                      type="number" className="input" value={row.off}
+                      type="number" className="input u-padding-4px" value={row.off}
                       onChange={e => handleRowChange(oi, 'off', e.target.value)}
                       onClick={e => e.stopPropagation()}
-                      style={{ padding: '4px' }}
                     />
                   </td>
 
@@ -852,11 +848,10 @@ function PlcTableEditor() {
                   {/* 10. FK */}
                   <td>
                     <input
-                      type="text" className="input" value={row.fk || ''}
+                      type="text" className="input u-padding-4px" value={row.fk || ''}
                       placeholder="table.field"
                       onChange={e => handleRowChange(oi, 'fk', e.target.value)}
                       onClick={e => e.stopPropagation()}
-                      style={{ padding: '4px' }}
                     />
                   </td>
 
@@ -879,10 +874,9 @@ function PlcTableEditor() {
                   {/* 13. DEF */}
                   <td>
                     <input
-                      type="text" className="input" value={row.def || ''}
+                      type="text" className="input u-padding-4px" value={row.def || ''}
                       onChange={e => handleRowChange(oi, 'def', e.target.value)}
                       onClick={e => e.stopPropagation()}
-                      style={{ padding: '4px' }}
                     />
                   </td>
 
@@ -905,10 +899,9 @@ function PlcTableEditor() {
                   {/* 16. CHK */}
                   <td>
                     <input
-                      type="text" className="input" value={row.chk || ''}
+                      type="text" className="input u-padding-4px" value={row.chk || ''}
                       onChange={e => handleRowChange(oi, 'chk', e.target.value)}
                       onClick={e => e.stopPropagation()}
-                      style={{ padding: '4px' }}
                     />
                   </td>
 
@@ -994,7 +987,7 @@ function PlcTableEditor() {
             Delete Row
           </div>
           {selectedRows.size > 1 && (
-            <div className={styles.ctxItem} style={{ color: '#fca5a5' }} onClick={handleBulkDelete}>
+            <div className={[styles.ctxItem, 'u-color-xfca5a5'].filter(Boolean).join(' ')} onClick={handleBulkDelete}>
               Delete {selectedRows.size} Selected Rows
             </div>
           )}

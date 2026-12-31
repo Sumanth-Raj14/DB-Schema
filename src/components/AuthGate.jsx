@@ -84,7 +84,7 @@ export default function AuthGate({ children }) {
   if (status === 'loading') {
     return (
       <div style={shell}>
-        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Loading…</div>
+        <div className="u-color-text-muted u-font-size-13px">Loading…</div>
       </div>
     );
   }
@@ -93,14 +93,14 @@ export default function AuthGate({ children }) {
     return (
       <div style={shell}>
         <form onSubmit={submit} style={card}>
-          <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: 'var(--text-main)' }}>Database Workbench</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 12px' }}>
+          <h1 className="u-font-size-18px u-font-weight-600 u-margin-0 u-color-text-main">Database Workbench</h1>
+          <p className="u-font-size-13px u-color-text-muted u-margin-4px-0-12px">
             {mode === 'register' ? (needsOwner ? 'Create the owner account for this server' : 'Create an account to continue')
               : mode === 'ldap' ? 'Sign in with your directory (LDAP / Active Directory) account'
                 : 'Sign in to continue'}
           </p>
           {ldap && (
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: 'var(--text-main)' }}>
+            <label className="u-display-flex u-gap-6px u-align-items-center u-font-size-12px u-color-text-main">
               <input
                 type="checkbox"
                 checked={mode === 'ldap'}
@@ -111,7 +111,7 @@ export default function AuthGate({ children }) {
             </label>
           )}
           {ldap && !ldap.ok && (
-            <div role="note" style={{ color: 'var(--tint-orange-text)', fontSize: 12 }}>
+            <div role="note" className="u-color-tint-orange-text u-font-size-12px">
               Directory sign-in is configured but will not work: {(ldap.problems || []).join(' ')}
             </div>
           )}
@@ -120,11 +120,11 @@ export default function AuthGate({ children }) {
           <input style={input} placeholder="Password" aria-label="Password" type="password" value={password}
             onChange={e => setPassword(e.target.value)} />
           {window.isSecureContext === false && (
-            <div style={{ color: 'var(--tint-orange-text)', fontSize: 12 }}>
+            <div className="u-color-tint-orange-text u-font-size-12px">
               This connection is not encrypted. Do not reuse a password from anywhere else.
             </div>
           )}
-          {error && <div style={{ color: 'var(--tint-red-text)', fontSize: 12 }}>{error}</div>}
+          {error && <div className="u-color-tint-red-text u-font-size-12px">{error}</div>}
           <button type="submit" disabled={busy || !username || !password} style={primaryBtn}>
             {busy ? '…' : (mode === 'register' ? 'Create account' : 'Sign in')}
           </button>
@@ -132,12 +132,12 @@ export default function AuthGate({ children }) {
             <a href={sso.start} style={{ ...primaryBtn, textAlign: 'center', textDecoration: 'none', background: 'transparent', color: 'var(--text-main)', border: '1px solid var(--border-color)' }}>Sign in with single sign-on</a>
           )}
           {sso && !sso.ok && (
-            <div role="note" style={{ color: 'var(--tint-orange-text)', fontSize: 12 }}>
+            <div role="note" className="u-color-tint-orange-text u-font-size-12px">
               Single sign-on is configured but will not work: {(sso.problems || []).join(' ')}
             </div>
           )}
           {mode !== 'ldap' && !signupOpen && (
-            <div role="note" style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+            <div role="note" className="u-color-text-muted u-font-size-12px">
               {needsOwner
                 ? 'This server has no accounts yet. Its owner account is created on the server PC itself, at http://localhost.'
                 : 'No account? Ask an administrator to add you.'}

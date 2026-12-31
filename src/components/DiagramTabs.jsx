@@ -34,7 +34,7 @@ export default function DiagramTabs() {
         {effective === 'plc' ? (
           <>
             <span className={styles.laneLabel}>PLC model (InfluxDB)</span>
-            <button type="button" className={pill(false)} style={{ marginLeft: 'auto' }} onClick={() => setEditorLane('db')}>
+            <button type="button" className={[pill(false), 'u-margin-left-auto'].filter(Boolean).join(' ')} onClick={() => setEditorLane('db')}>
               &larr; Back to database ERD
             </button>
           </>
@@ -43,7 +43,7 @@ export default function DiagramTabs() {
             <span className={styles.laneLabel}>Database ERD</span>
             {/* Same opt-in as the Table Editor: the PLC diagram is a different
                 model, so it opens on request rather than sitting alongside. */}
-            <button type="button" className={pill(false)} style={{ marginLeft: 'auto' }} onClick={() => setEditorLane('plc')}>
+            <button type="button" className={[pill(false), 'u-margin-left-auto'].filter(Boolean).join(' ')} onClick={() => setEditorLane('plc')}>
               Open PLC model (InfluxDB)
             </button>
           </>

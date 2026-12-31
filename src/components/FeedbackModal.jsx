@@ -53,7 +53,7 @@ export default function FeedbackModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 620 }} {...dialog} aria-label="Report a problem">
+      <div className={[styles.modal, 'u-width-620px'].filter(Boolean).join(' ')} {...dialog} aria-label="Report a problem">
         <div className={styles.header}>
           <span className={styles.title}>
             <MessageSquare size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} /> Report a problem
@@ -61,7 +61,7 @@ export default function FeedbackModal({ close }) {
           <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.5 }}>
+          <p className="u-margin-0-0-12px u-font-size-13px u-color-text-dim u-line-height-1p5">
             Nothing is sent from here. This builds a report with the details that are easy to
             forget, for you to paste wherever you track issues.
           </p>
@@ -69,9 +69,8 @@ export default function FeedbackModal({ close }) {
           <label>
             <span className={styles.fieldLabel}>What happened</span>
             <textarea
-              className={styles.input}
+              className={[styles.input, 'u-resize-vertical'].filter(Boolean).join(' ')}
               rows={3}
-              style={{ resize: 'vertical' }}
               value={what}
               onChange={(e) => setWhat(e.target.value)}
               aria-label="What happened"
@@ -81,9 +80,8 @@ export default function FeedbackModal({ close }) {
           <label>
             <span className={styles.fieldLabel}>What you expected</span>
             <textarea
-              className={styles.input}
+              className={[styles.input, 'u-resize-vertical'].filter(Boolean).join(' ')}
               rows={3}
-              style={{ resize: 'vertical' }}
               value={expected}
               onChange={(e) => setExpected(e.target.value)}
               aria-label="What you expected"
@@ -92,16 +90,12 @@ export default function FeedbackModal({ close }) {
 
           <span className={styles.fieldLabel}>The report</span>
           <pre
-            style={{
-              maxHeight: 220, overflow: 'auto', fontSize: 11, lineHeight: 1.5,
-              background: 'var(--bg-main)', padding: 10, borderRadius: 4, margin: '4px 0 12px',
-              whiteSpace: 'pre-wrap',
-            }}
+            className="u-max-height-220px u-overflow-auto u-font-size-11px u-line-height-1p5 u-background-bg-main u-padding-10px u-border-radius-4px u-margin-4px-0-12px u-white-space-pre-wrap"
           >
             {report}
           </pre>
 
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <div className="u-display-flex u-gap-8px u-justify-content-flex-end">
             <button type="button" className="btn btn-ghost" onClick={close}>Close</button>
             <button type="button" className="btn btn-primary" onClick={copy}>
               {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy report'}

@@ -192,9 +192,8 @@ function ScriptBox({ value, onChange, hint }) {
     <>
       <div className={styles.subHead}>Script</div>
       <textarea
-        className="input" aria-label="Script" rows={3} spellCheck={false} maxLength={LIMITS.script} value={shownText(value)}
+        className="input u-width-100pct u-resize-vertical u-font-family-font-mono" aria-label="Script" rows={3} spellCheck={false} maxLength={LIMITS.script} value={shownText(value)}
         placeholder="row.qty * row.price" onChange={(e) => onChange(e.target.value)}
-        style={{ width: '100%', resize: 'vertical', fontFamily: 'var(--font-mono)' }}
       />
       <div className={styles.hint}>{hint}</div>
     </>
@@ -458,9 +457,9 @@ const SOURCE_HINTS = {
 function RenderProfile({ profile }) {
   const names = Object.fromEntries(profile.parts.map((p) => [p.id, p.name || KIND_NAMES[p.kind] || p.kind]));
   return (
-    <section className={styles.panel} aria-label="Render profile" style={{ maxHeight: 160, overflow: 'auto' }}>
+    <section className={[styles.panel, 'u-max-height-160px u-overflow-auto'].filter(Boolean).join(' ')} aria-label="Render profile">
       <div className={styles.panelHead}>Render profile</div>
-      <table className={styles.meta} style={{ fontSize: 11, width: '100%' }}>
+      <table className={[styles.meta, 'u-font-size-11px u-width-100pct'].filter(Boolean).join(' ')}>
         <thead><tr><th align="left">Part</th><th align="right">Time</th><th align="right">Drawn</th></tr></thead>
         <tbody>
           {profile.parts.map((p) => (
@@ -471,7 +470,7 @@ function RenderProfile({ profile }) {
       {profile.splits.length === 0 ? (
         <div className={styles.hint}>No region splits across a page.</div>
       ) : (
-        <ul className={styles.hint} aria-label="Page splits" style={{ paddingLeft: 16 }}>
+        <ul className={[styles.hint, 'u-padding-left-16px'].filter(Boolean).join(' ')} aria-label="Page splits">
           {profile.splits.map((s, i) => (
             <li key={i}>
               {names[s.part] || s.part}{s.row == null ? '' : `, row ${s.row + 1}`}: split across a page break, starting on page {s.page}
@@ -918,7 +917,7 @@ export default function ReportDesigner({
             {capped && ' A query stopped at the most rows its source gives, so rows and totals may be short.'}
             {pendingPrint.profile.emptySubs.length > 0 && ` No sub-report rows would print for: ${pendingPrint.profile.emptySubs.join(', ')}. Give it rows in Data source and check its two link fields.`}
             {(pendingPrint.profile.truncated || pendingPrint.profile.skippedTotals > 0) && ' Fewer rows, shorter bands or fewer totals print in full.'}
-            <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+            <div className="u-display-flex u-gap-8px u-margin-top-6px">
               <button className="btn" onClick={() => sendToPrinter(pendingPrint)}>Print partial report</button>
               <button data-dialog-close className="btn" onClick={() => { setPendingPrint(null); setNotice('Not printed: the report would have printed incomplete.'); }}>Cancel</button>
             </div>
@@ -1057,7 +1056,7 @@ export default function ReportDesigner({
               {runs.length === 0 ? (
                 <div className={styles.hint}>No runs yet.</div>
               ) : (
-                <ul className={styles.hint} style={{ paddingLeft: 16, maxHeight: 160, overflow: 'auto' }}>
+                <ul className={[styles.hint, 'u-padding-left-16px u-max-height-160px u-overflow-auto'].filter(Boolean).join(' ')}>
                   {runs.slice().reverse().map((r, i) => (
                     <li key={runs.length - i} title={r.code}>
                       {new Date(r.at).toLocaleTimeString()} · {r.kind.toUpperCase()} · {r.ok ? 'ok' : r.timedOut ? 'timed out' : 'failed'} · {r.ms} ms

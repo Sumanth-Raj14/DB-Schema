@@ -515,7 +515,7 @@ export default function DatabaseBrowser() {
     // header, "New connection" CTA, refresh, grouping, and empty state).
     return (
       <div className={styles.container}>
-        <div className={styles.managerPanel} style={{ flex: 1, overflowY: 'auto', borderBottom: 'none' }}>
+        <div className={[styles.managerPanel, 'u-flex-1 u-overflow-y-auto u-border-bottom-none'].filter(Boolean).join(' ')}>
           <ConnectionManager />
         </div>
       </div>
@@ -758,9 +758,9 @@ export default function DatabaseBrowser() {
       </div>
 
       {drift && (
-        <div className={styles.error} style={{ display: 'block', background: 'var(--bg-elevated, #161b22)', borderColor: 'var(--border-color)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+        <div className={[styles.error, 'u-display-block u-background-var-bg-elevated-x161b22 u-border-color-border-color'].filter(Boolean).join(' ')}>
+          <div className="u-display-flex u-align-items-center u-justify-content-space-between u-margin-bottom-8px">
+            <span className="u-display-flex u-align-items-center u-gap-8px u-font-weight-600">
               {drift.inSync
                 ? <><CheckCircle2 size={16} color="var(--tint-green-text)" /> {driftTitle ?? 'Drift vs model'}: in sync</>
                 : <><GitCompare size={16} color="var(--tint-orange-text)" /> {driftTitle ?? 'Drift vs model'} — {drift.diff.totalChanges} change(s)</>}
@@ -769,14 +769,14 @@ export default function DatabaseBrowser() {
           </div>
           {!drift.inSync && (
             <>
-              <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 8 }}>
+              <div className="u-font-size-12px u-color-text-dim u-margin-bottom-8px">
                 {drift.diff.addedTables.length > 0 && <div>Tables to add: {drift.diff.addedTables.map(t => t.table.id).join(', ')}</div>}
                 {drift.diff.removedTables.length > 0 && <div>Tables only in live DB: {drift.diff.removedTables.map(t => t.table.id).join(', ')}</div>}
                 {drift.diff.changedTables.length > 0 && <div>Tables with column changes: {drift.diff.changedTables.map(t => t.table.id).join(', ')}</div>}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ fontSize: 12 }}>Reconciliation migration (live → model):</span>
-                <select value={driftDialect} onChange={e => setDriftDialect(e.target.value)} style={{ fontSize: 12 }}>
+              <div className="u-display-flex u-align-items-center u-gap-8px u-margin-bottom-8px">
+                <span className="u-font-size-12px">Reconciliation migration (live → model):</span>
+                <select value={driftDialect} onChange={e => setDriftDialect(e.target.value)} className="u-font-size-12px">
                   <option value="postgresql">PostgreSQL</option>
                   <option value="mysql">MySQL</option>
                   <option value="sqlite">SQLite</option>
@@ -785,7 +785,7 @@ export default function DatabaseBrowser() {
                 </select>
                 <button className={styles.actionBtn} onClick={copyMigration}><Copy size={14} /> Copy</button>
               </div>
-              <pre style={{ maxHeight: 240, overflow: 'auto', fontSize: 12, background: 'var(--bg-main)', padding: 8, borderRadius: 4, margin: 0, whiteSpace: 'pre-wrap' }}>
+              <pre className="u-max-height-240px u-overflow-auto u-font-size-12px u-background-bg-main u-padding-8px u-border-radius-4px u-margin-0 u-white-space-pre-wrap">
                 {generateMigration(drift.diff, driftDialect, { rollback: false })}
               </pre>
             </>
@@ -808,7 +808,7 @@ export default function DatabaseBrowser() {
       )}
 
       {error && (
-        <div style={{ padding: '0 12px' }}>
+        <div className="u-padding-0-12px">
           <Diagnostics diagnostics={errorDiag} message={error} />
         </div>
       )}

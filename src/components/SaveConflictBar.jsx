@@ -26,10 +26,10 @@ export default function SaveConflictBar() {
       }}
     >
       <strong>Your changes are not saved.</strong>
-      <p style={{ margin: '4px 0 10px' }}>
+      <p className="u-margin-4px-0-10px">
         Another person or another tab saved this model after you opened it. The version you do not choose is kept in Team Collaboration, under Server Versions.
       </p>
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      <div className="u-display-flex u-gap-8px u-justify-content-flex-end">
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => choose(loadFromServer)}>Load the saved version</button>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => choose(keepMine)}>Keep my version</button>
       </div>

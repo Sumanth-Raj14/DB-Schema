@@ -60,7 +60,7 @@ export default function ServerLogsModal({ close }) {
 
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={styles.modal} style={{ width: 880, maxWidth: '94vw' }} {...dialog} aria-label="Server log">
+      <div className={[styles.modal, 'u-width-880px u-max-width-94vw'].filter(Boolean).join(' ')} {...dialog} aria-label="Server log">
         <div className={styles.header}>
           <span className={styles.title}>
             <FileText size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
@@ -69,10 +69,10 @@ export default function ServerLogsModal({ close }) {
           <button data-dialog-close type="button" className={styles.closeBtn} onClick={close} aria-label="Close"><X size={16} /></button>
         </div>
         <div className={styles.body}>
-          {!connId && <p style={{ fontSize: 13 }}>Connect to a database first.</p>}
+          {!connId && <p className="u-font-size-13px">Connect to a database first.</p>}
 
           {connId && sources && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+            <div className="u-display-flex u-gap-8px u-align-items-center u-margin-bottom-12px">
               <select
                 className="select"
                 value={source}
@@ -84,15 +84,15 @@ export default function ServerLogsModal({ close }) {
               <button type="button" className="btn btn-primary" onClick={load} disabled={busy || !source}>
                 <RefreshCw size={13} /> {busy ? 'Reading…' : 'Read log'}
               </button>
-              {data?.ms != null && <span style={{ fontSize: 11, opacity: 0.6 }}>{data.ms} ms</span>}
+              {data?.ms != null && <span className="u-font-size-11px u-opacity-0p6">{data.ms} ms</span>}
             </div>
           )}
 
           {problem && (
-            <div style={{ fontSize: 13, lineHeight: 1.6 }}>
-              <div style={{ color: 'var(--tint-red-text)' }}>{problem.error}</div>
+            <div className="u-font-size-13px u-line-height-1p6">
+              <div className="u-color-tint-red-text">{problem.error}</div>
               {problem.needs && (
-                <div style={{ marginTop: 8, opacity: 0.85 }}>
+                <div className="u-margin-top-8px u-opacity-0p85">
                   Reading this log needs: <strong>{problem.needs}</strong>
                 </div>
               )}
@@ -100,31 +100,28 @@ export default function ServerLogsModal({ close }) {
           )}
 
           {data?.lines && (
-            <pre style={{
-              maxHeight: '58vh', overflow: 'auto', fontSize: 11, lineHeight: 1.5,
-              background: 'var(--bg-main)', padding: 10, borderRadius: 4, margin: 0,
-            }}
+            <pre className="u-max-height-58vh u-overflow-auto u-font-size-11px u-line-height-1p5 u-background-bg-main u-padding-10px u-border-radius-4px u-margin-0"
             >
               {data.lines.join('\n')}
             </pre>
           )}
           {data?.truncated && (
-            <p style={{ fontSize: 11, opacity: 0.7 }}>
+            <p className="u-font-size-11px u-opacity-0p7">
               Showing the first part of the file only — this is not the whole log.
             </p>
           )}
 
           {!data?.lines && rows.length > 0 && (
-            <div style={{ maxHeight: '58vh', overflow: 'auto' }}>
-              <table style={{ fontSize: 11, width: '100%' }}>
+            <div className="u-max-height-58vh u-overflow-auto">
+              <table className="u-font-size-11px u-width-100pct">
                 <thead>
-                  <tr>{fields.map((f) => <th key={f} style={{ textAlign: 'left', padding: '4px 6px' }}>{f}</th>)}</tr>
+                  <tr>{fields.map((f) => <th key={f} className="u-text-align-left u-padding-4px-6px">{f}</th>)}</tr>
                 </thead>
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={i}>
                       {fields.map((f) => (
-                        <td key={f} style={{ padding: '4px 6px', verticalAlign: 'top' }}>
+                        <td key={f} className="u-padding-4px-6px u-vertical-align-top">
                           {r[f] == null ? '' : String(r[f])}
                         </td>
                       ))}
@@ -136,7 +133,7 @@ export default function ServerLogsModal({ close }) {
           )}
 
           {data && !data.lines && rows.length === 0 && (
-            <p style={{ fontSize: 13 }}>The log is empty, or logging to a table is switched off.</p>
+            <p className="u-font-size-13px">The log is empty, or logging to a table is switched off.</p>
           )}
         </div>
       </div>

@@ -12,7 +12,7 @@ export default function SqlPreviewModal({ title, sql, subtitle, onClose, toast }
     () => toast?.('SQL copied', 'success'), () => toast?.('Clipboard unavailable', 'error'));
   return (
     <div className={styles.overlay} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.modal} style={{ width: 680 }} {...dialog} aria-label={title}>
+      <div className={[styles.modal, 'u-width-680px'].filter(Boolean).join(' ')} {...dialog} aria-label={title}>
         <div className={styles.header}>
           <span className={styles.title}>{title}</span>
           <button data-dialog-close className={styles.closeBtn} onClick={onClose} aria-label="Close"><X size={16} /></button>
@@ -22,7 +22,7 @@ export default function SqlPreviewModal({ title, sql, subtitle, onClose, toast }
             <label className={styles.fieldLabel}>{subtitle || 'SQL'}</label>
             <button className={styles.copyBtn} onClick={copy}><Copy size={12} /> Copy</button>
           </div>
-          <pre className={styles.ddl} style={{ maxHeight: '60vh' }}>{sql}</pre>
+          <pre className={[styles.ddl, 'u-max-height-60vh'].filter(Boolean).join(' ')}>{sql}</pre>
         </div>
       </div>
     </div>

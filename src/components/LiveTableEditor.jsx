@@ -764,7 +764,7 @@ export default function LiveTableEditor() {
                 onClick={() => setSchemaView('columns')}
                 title="Every column in the database, in one grid"
               >
-                <span className={styles.colorDot} style={{ background: 'var(--text-muted)' }} />
+                <span className={[styles.colorDot, 'u-background-text-muted'].filter(Boolean).join(' ')} />
                 <span className={styles.itemName}>All tables</span>
                 <span className={styles.itemCount}>{totals.columns}</span>
               </button>
@@ -786,7 +786,7 @@ export default function LiveTableEditor() {
                     aria-selected={active}
                     title={t ? `${t.schema}.${t.name}` : e.label}
                   >
-                    <span className={styles.colorDot} style={{ background: 'var(--text-dim)' }} />
+                    <span className={[styles.colorDot, 'u-background-text-dim'].filter(Boolean).join(' ')} />
                     <span className={styles.itemName}>
                       <span className={styles.itemLabel}>
                         {d?.isNew ? (d.name || '(unnamed)') : e.label}

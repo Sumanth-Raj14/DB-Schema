@@ -18,13 +18,13 @@ export default function QueryBuilder() {
     border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)',
   });
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '8px 14px', borderBottom: '1px solid var(--border-color)' }}>
-        <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>Build for</span>
+    <div className="u-display-flex u-flex-direction-column u-height-100pct u-min-height-0">
+      <div className="u-display-flex u-gap-6px u-align-items-center u-padding-8px-14px u-border-bottom-1px-solid-border-color">
+        <span className="u-font-size-10px u-color-text-dim">Build for</span>
         <button type="button" style={pill(effective === 'db')} onClick={() => setMode('db')}>Database (SQL)</button>
         <button type="button" style={pill(effective === 'plc')} onClick={() => setMode('plc')}>PLC model (InfluxDB)</button>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      <div className="u-flex-1 u-min-height-0 u-overflow-hidden">
         {effective === 'db' ? <RelationalQueryBuilder /> : <PlcQueryBuilder />}
       </div>
     </div>
@@ -328,7 +328,7 @@ function PlcQueryBuilder() {
       <div className={styles.rightPanel}>
         <div className={styles.panelHeader}>
           <Binary size={13} /> Live Compilation
-          <button className="btn" onClick={() => navigator.clipboard.writeText(sqlOutput)} style={{ marginLeft:'auto'}}><Copy size={13}/> Copy</button>
+          <button className="btn u-margin-left-auto" onClick={() => navigator.clipboard.writeText(sqlOutput)}><Copy size={13}/> Copy</button>
         </div>
         <pre className={styles.sqlOutput}>{sqlOutput}</pre>
       </div>

@@ -297,12 +297,12 @@ export default function DataTransferModal({
                     )}
                   </div>
                 </div>
-                <div className={styles.field} style={{ marginTop: 10 }}>
+                <div className={[styles.field, 'u-margin-top-10px'].filter(Boolean).join(' ')}>
                   <span className={styles.fieldLabel}>Table</span>
                   {loadingSchema ? (
                     <span className={styles.loadingRow}><Loader2 size={12} className={styles.spin} /> reading schema…</span>
                   ) : schemaError ? (
-                    <span className={styles.hint} style={{ color: 'var(--tint-red-text)' }}>{schemaError}</span>
+                    <span className={[styles.hint, 'u-color-tint-red-text'].filter(Boolean).join(' ')}>{schemaError}</span>
                   ) : (
                     <select
                       className={styles.select}

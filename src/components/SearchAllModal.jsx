@@ -184,17 +184,17 @@ export default function SearchAllModal({ connectionId, database, onOpenTable, on
                 aria-label="Filter value"
               />
               <input
-                className="input" type="text" placeholder="schema" style={{ width: 110 }}
+                className="input u-width-110px" type="text" placeholder="schema"
                 value={parts.schema} onChange={(e) => setPart('schema', e.target.value)}
                 aria-label="Filter schema"
               />
               <input
-                className="input" type="text" placeholder="table" style={{ width: 110 }}
+                className="input u-width-110px" type="text" placeholder="table"
                 value={parts.table} onChange={(e) => setPart('table', e.target.value)}
                 aria-label="Filter table"
               />
               <input
-                className="input" type="text" placeholder="column" style={{ width: 110 }}
+                className="input u-width-110px" type="text" placeholder="column"
                 value={parts.column} onChange={(e) => setPart('column', e.target.value)}
                 aria-label="Filter column"
               />
@@ -389,13 +389,13 @@ function PathsView({ tree, onOpen }) {
           </div>
           {sc.tables.map((t) => (
             <React.Fragment key={t.path}>
-              <div className={styles.sectionHead} style={{ paddingLeft: 32 }}>
+              <div className={[styles.sectionHead, 'u-padding-left-32px'].filter(Boolean).join(' ')}>
                 <ChevronRight size={12} className={styles.chevron} />
                 <span className={styles.secTitle}>{t.name}</span>
                 <span className={styles.secCount}>{t.hits} hit{s(t.hits)}</span>
               </div>
               {t.columns.map((c) => (
-                <div className={styles.sectionHead} style={{ paddingLeft: 56 }} key={c.path}>
+                <div className={[styles.sectionHead, 'u-padding-left-56px'].filter(Boolean).join(' ')} key={c.path}>
                   <span className={styles.secCols}>{c.name}</span>
                   <span className={styles.secCount}>{c.hits} hit{s(c.hits)}</span>
                   <div className={styles.spacer} />

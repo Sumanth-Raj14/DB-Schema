@@ -66,7 +66,7 @@ export default function ConsoleModal({ connection, info, onAllowed, onClose }) {
 
   return (
     <div className={base.backdrop}>
-      <div className={base.modal} style={{ width: 'min(960px, 96vw)' }} {...dialog} aria-label="Command-line console">
+      <div className={[base.modal, 'u-width-min-960px-96vw'].filter(Boolean).join(' ')} {...dialog} aria-label="Command-line console">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><SquareTerminal size={17} /> {info.program} — {connection.name}</h2>
@@ -88,7 +88,7 @@ export default function ConsoleModal({ connection, info, onAllowed, onClose }) {
           {note && <div className={base.errBox} role="alert">{note}</div>}
           {ready && (
             <>
-              <pre ref={screen} className={extra.mono} aria-label="Program output" style={{ height: 360, overflow: 'auto', margin: '8px 0', padding: 8, border: '1px solid var(--border-color)', borderRadius: 6 }}>{output}</pre>
+              <pre ref={screen} className={[extra.mono, 'u-height-360px u-overflow-auto u-margin-8px-0 u-padding-8px u-border-1px-solid-border-color u-border-radius-6px'].filter(Boolean).join(' ')} aria-label="Program output">{output}</pre>
               <label className={extra.field}>
                 Command (Enter sends it, Shift+Enter starts a new line)
                 <textarea rows={2} value={text} autoFocus spellCheck={false} disabled={!session} aria-label="Command"

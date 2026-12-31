@@ -114,7 +114,7 @@ export default function CommandPalette() {
         />
         <div ref={listRef} style={list}>
           {results.length === 0 ? (
-            <div style={{ padding: '14px 16px', color: 'var(--text-dim)', fontSize: 13 }}>No matches</div>
+            <div className="u-padding-14px-16px u-color-text-dim u-font-size-13px">No matches</div>
           ) : results.map((c, i) => (
             <div
               key={c.id}
@@ -124,7 +124,7 @@ export default function CommandPalette() {
               style={{ ...row, background: i === sel ? 'var(--accent-primary)' : 'transparent', color: i === sel ? '#000' : 'var(--text-main)' }}
             >
               <span>{c.label}</span>
-              {c.hint && <span style={{ fontSize: 11, opacity: 0.6 }}>{c.hint}</span>}
+              {c.hint && <span className="u-font-size-11px u-opacity-0p6">{c.hint}</span>}
             </div>
           ))}
         </div>

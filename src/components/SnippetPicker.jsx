@@ -142,7 +142,7 @@ export default function SnippetPicker({ onClose, onInsert, toast, engine = null 
                 </div>
               ))}
               {!list.length && <div className={styles.empty}>Nothing matches “{q}”.</div>}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, opacity: 0.8, padding: '4px 0' }}>
+          <label className="u-display-flex u-align-items-center u-gap-6px u-font-size-11px u-opacity-0p8 u-padding-4px-0">
             <input
               type="checkbox"
               checked={showExamples}
@@ -154,7 +154,7 @@ export default function SnippetPicker({ onClose, onInsert, toast, engine = null 
             Show the bundled example snippets
           </label>
           {hidden > 0 && (
-            <div className={styles.empty} style={{ fontSize: 11, opacity: 0.7 }}>
+            <div className={[styles.empty, 'u-font-size-11px u-opacity-0p7'].filter(Boolean).join(' ')}>
               {hidden} snippet{hidden === 1 ? " is" : "s are"} hidden because they are scoped to another engine.
             </div>
           )}

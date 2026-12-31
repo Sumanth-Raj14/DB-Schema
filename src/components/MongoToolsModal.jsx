@@ -87,7 +87,7 @@ export default function MongoToolsModal({ connection, database, collections = []
 
   return (
     <div className={base.backdrop} onClick={busy ? undefined : onClose}>
-      <div className={base.modal} style={{ width: 'min(860px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="MongoDB tools">
+      <div className={[base.modal, 'u-width-min-860px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="MongoDB tools">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Braces size={17} /> MongoDB tools — {connection?.name}</h2>
@@ -136,12 +136,12 @@ function Aggregate({ call, busy, collection }) {
   return (
     <div>
       {stages.map((s, i) => (
-        <div key={i} className={extra.row} style={{ alignItems: 'flex-start', marginBottom: 6 }} aria-label={`Stage ${i + 1}`}>
+        <div key={i} className={[extra.row, 'u-align-items-flex-start u-margin-bottom-6px'].filter(Boolean).join(' ')} aria-label={`Stage ${i + 1}`}>
           <select value={s.op} onChange={(e) => set(i, { op: e.target.value })} aria-label={`Stage ${i + 1} operator`}>
             {STAGE_OPS.map((op) => <option key={op} value={op}>{op}</option>)}
           </select>
-          <label className={extra.field} style={{ flex: 1 }}>
-            <textarea value={s.spec} onChange={(e) => set(i, { spec: e.target.value })} aria-label={`Stage ${i + 1} spec`} style={{ minHeight: 44 }} />
+          <label className={[extra.field, 'u-flex-1'].filter(Boolean).join(' ')}>
+            <textarea value={s.spec} onChange={(e) => set(i, { spec: e.target.value })} aria-label={`Stage ${i + 1} spec`} className="u-min-height-44px" />
             {!parsed[i].ok && <span className={base.warn}>{parsed[i].error}</span>}
           </label>
           <button className={base.btnGhost} disabled={i === 0} onClick={() => setStages((ss) => { const n = [...ss]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })} aria-label={`Move stage ${i + 1} up`}><ArrowUp size={12} /></button>
@@ -200,8 +200,8 @@ function Validator({ call, busy, collection, toast }) {
               </td>
               <td><input type="checkbox" checked={f.required} onChange={(e) => set(i, { required: e.target.checked })} aria-label={`Field ${i + 1} required`} /></td>
               <td><input value={f.enum} placeholder="a, b, c" onChange={(e) => set(i, { enum: e.target.value })} aria-label={`Field ${i + 1} allowed values`} /></td>
-              <td><input style={{ width: 56 }} value={f.min} onChange={(e) => set(i, { min: e.target.value })} aria-label={`Field ${i + 1} min`} /></td>
-              <td><input style={{ width: 56 }} value={f.max} onChange={(e) => set(i, { max: e.target.value })} aria-label={`Field ${i + 1} max`} /></td>
+              <td><input className="u-width-56px" value={f.min} onChange={(e) => set(i, { min: e.target.value })} aria-label={`Field ${i + 1} min`} /></td>
+              <td><input className="u-width-56px" value={f.max} onChange={(e) => set(i, { max: e.target.value })} aria-label={`Field ${i + 1} max`} /></td>
               <td><input value={f.pattern} onChange={(e) => set(i, { pattern: e.target.value })} aria-label={`Field ${i + 1} pattern`} /></td>
               <td><button className={base.btnGhost} onClick={() => setFields((fs) => fs.filter((_, k) => k !== i))} aria-label={`Remove field ${i + 1}`}><Trash2 size={12} /></button></td>
             </tr>
@@ -245,7 +245,7 @@ function EditFields({ call, busy, collection, toast }) {
   return (
     <div>
       <label className={extra.field}>Filter — the first matching document is updated
-        <textarea value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter" style={{ minHeight: 44 }} />
+        <textarea value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter" className="u-min-height-44px" />
         {!filterParsed.ok && <span className={base.warn}>Not valid JSON: {filterParsed.error}</span>}
       </label>
       <table className={extra.table} aria-label="Field edits">
@@ -316,7 +316,7 @@ function Templates({ collection, toast }) {
 
   return (
     <div>
-      <div className={extra.row} style={{ marginBottom: 10 }}>
+      <div className={[extra.row, 'u-margin-bottom-10px'].filter(Boolean).join(' ')}>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -327,23 +327,23 @@ function Templates({ collection, toast }) {
           <option value="">All groups</option>
           {groups.map((g) => <option key={g} value={g}>{g}</option>)}
         </select>
-        <span style={{ fontSize: 11, opacity: 0.6 }}>{list.length}</span>
+        <span className="u-font-size-11px u-opacity-0p6">{list.length}</span>
       </div>
 
-      {!list.length && <p style={{ fontSize: 13 }}>No template matches that.</p>}
+      {!list.length && <p className="u-font-size-13px">No template matches that.</p>}
 
-      <div style={{ maxHeight: '52vh', overflow: 'auto' }}>
+      <div className="u-max-height-52vh u-overflow-auto">
         {list.map((t) => (
-          <div key={t.id} style={{ padding: '8px 0', borderTop: '1px solid var(--border-color)' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <strong style={{ fontSize: 13 }}>{t.label}</strong>
-              <span style={{ fontSize: 10, opacity: 0.6 }}>{t.group}</span>
-              <button type="button" className={base.btnGhost} style={{ marginLeft: 'auto' }} onClick={() => copy(t)}>
+          <div key={t.id} className="u-padding-8px-0 u-border-top-1px-solid-border-color">
+            <div className="u-display-flex u-align-items-baseline u-gap-8px">
+              <strong className="u-font-size-13px">{t.label}</strong>
+              <span className="u-font-size-10px u-opacity-0p6">{t.group}</span>
+              <button type="button" className={[base.btnGhost, 'u-margin-left-auto'].filter(Boolean).join(' ')} onClick={() => copy(t)}>
                 Copy
               </button>
             </div>
-            <div style={{ fontSize: 11, opacity: 0.75, margin: '2px 0 4px' }}>{t.description}</div>
-            <pre style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', opacity: 0.9 }}>{t.command}</pre>
+            <div className="u-font-size-11px u-opacity-0p75 u-margin-2px-0-4px">{t.description}</div>
+            <pre className="u-margin-0 u-font-size-11px u-white-space-pre-wrap u-opacity-0p9">{t.command}</pre>
           </div>
         ))}
       </div>

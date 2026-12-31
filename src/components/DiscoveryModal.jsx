@@ -32,7 +32,7 @@ export default function DiscoveryModal({ onUse, onSaved, onClose, toast }) {
 
   return (
     <div className={base.backdrop} onClick={onClose}>
-      <div className={base.modal} style={{ width: 'min(760px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Find servers">
+      <div className={[base.modal, 'u-width-min-760px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Find servers">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><Radar size={17} /> Find database servers</h2>

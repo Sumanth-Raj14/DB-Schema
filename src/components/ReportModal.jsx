@@ -262,8 +262,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
     <span className={styles.footInfo}>No printers found.</span>
   ) : (
     <select
-      className="select" aria-label="Printer" value={printer} onChange={(e) => setPrinter(e.target.value)}
-      style={{ width: 190, height: 30 }}
+      className="select u-width-190px u-height-30px" aria-label="Printer" value={printer} onChange={(e) => setPrinter(e.target.value)}
       title="The report goes straight to this printer, and the print log records it."
     >
       <option value="">Printer: chosen in the dialog</option>
@@ -564,7 +563,7 @@ export default function ReportModal({ title, columns = [], rows = [], onClose, t
         </div>
 
         {showLog && (
-          <div className={styles.section} role="region" aria-label="Print log" style={{ maxHeight: 180, overflow: 'auto' }}>
+          <div className={[styles.section, 'u-max-height-180px u-overflow-auto'].filter(Boolean).join(' ')} role="region" aria-label="Print log">
             {logEntries.length === 0 ? (
               <div className={styles.footInfo}>Nothing printed yet.</div>
             ) : (

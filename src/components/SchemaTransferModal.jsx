@@ -92,7 +92,7 @@ export default function SchemaTransferModal({ source, sourceDatabase, connection
 
   return (
     <div className={base.backdrop} onClick={busy ? undefined : onClose}>
-      <div className={base.modal} style={{ width: 'min(780px, 96vw)' }} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Copy tables to another connection">
+      <div className={[base.modal, 'u-width-min-780px-96vw'].filter(Boolean).join(' ')} onClick={(e) => e.stopPropagation()} {...dialog} aria-label="Copy tables to another connection">
         <div className={base.head}>
           <div>
             <h2 className={base.title}><ArrowRightLeft size={17} /> Copy tables to another connection</h2>
@@ -124,7 +124,7 @@ export default function SchemaTransferModal({ source, sourceDatabase, connection
                 <label className={base.check}><input type="checkbox" checked={includeData} onChange={(e) => setIncludeData(e.target.checked)} /> Copy the rows too</label>
               </div>
 
-              <div style={{ maxHeight: 150, overflow: 'auto', display: 'flex', flexWrap: 'wrap', gap: '4px 14px' }} aria-label="Tables to copy">
+              <div className="u-max-height-150px u-overflow-auto u-display-flex u-flex-wrap-wrap u-gap-4px-14px" aria-label="Tables to copy">
                 {tables.map((n) => (
                   <label key={n} className={base.check}><input type="checkbox" checked={picked.has(n)} onChange={() => toggle(n)} aria-label={`Copy ${n}`} /> <span className={extra.mono}>{n}</span></label>
                 ))}
@@ -156,7 +156,7 @@ export default function SchemaTransferModal({ source, sourceDatabase, connection
               {plan.losses?.length > 0 && (
                 <div className={base.warn} aria-label="Conversions that change meaning">
                   <AlertTriangle size={12} /> Conversions that change meaning:
-                  <ul style={{ margin: '4px 0 0' }}>
+                  <ul className="u-margin-4px-0-0">
                     {plan.losses.flatMap((l) => l.columns.map((c) => (
                       <li key={`${l.table}.${c.column}.${c.note}`} className={extra.mono}>{l.table}.{c.column}: {c.from} → {c.to} — {c.note}</li>
                     )))}

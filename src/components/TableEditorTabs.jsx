@@ -100,7 +100,7 @@ export function CommandsView() {
         ))}
       </div>
 
-      <h2 className={styles.infoTitle} style={{ marginTop: '32px' }}>Exports</h2>
+      <h2 className={[styles.infoTitle, 'u-margin-top-32px'].filter(Boolean).join(' ')}>Exports</h2>
       <div className={styles.cardsGrid}>
         {EXPORT_CARDS.map(c => (
           <div key={c.id} className={styles.card} onClick={() => handleExport(c.fn)}>
@@ -174,19 +174,19 @@ ${filteredRows.length > 5 ? `    -- ... and ${filteredRows.length - 5} more colu
             <span className={styles.statLabel}>Bit-packed Fields</span>
             <span className={styles.statValue}>{bitCount}</span>
           </div>
-          <div style={{ marginTop: 16, marginBottom: 4 }}>
+          <div className="u-margin-top-16px u-margin-bottom-4px">
             {typeDist.map(t => t.count > 0 && (
-              <div key={t.label} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, fontSize: 12 }}>
-              <span style={{ width: 60, color: 'var(--text-muted)' }}>{t.label}</span>
-                <div style={{ flex: 1, height: 16, background: 'var(--snippet-bg)', borderRadius: 8, overflow: 'hidden' }}>
+              <div key={t.label} className="u-display-flex u-align-items-center u-gap-8px u-margin-bottom-4px u-font-size-12px">
+              <span className="u-width-60px u-color-text-muted">{t.label}</span>
+                <div className="u-flex-1 u-height-16px u-background-snippet-bg u-border-radius-8px u-overflow-hidden">
                   <div style={{ height: '100%', width: `${t.pct}%`, background: t.color, borderRadius: 8, transition: 'width 0.5s ease' }} />
                 </div>
-                <span style={{ width: 50, textAlign: 'right', color: 'var(--text-main)', fontFamily: "'Fira Code', monospace", fontSize: 11 }}>{t.count} ({t.pct}%)</span>
+                <span className="u-width-50px u-text-align-right u-color-text-main u-font-family-fira-code-monospace u-font-size-11px">{t.count} ({t.pct}%)</span>
               </div>
             ))}
           </div>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 24 }}>Constraints</h2>
+          <h2 className={[styles.infoTitle, 'u-margin-top-24px'].filter(Boolean).join(' ')}>Constraints</h2>
           <div className={styles.statRow}>
             <span className={styles.statLabel}>Primary Keys (PK)</span>
             <span className={styles.statValue}>{pkCount}</span>
@@ -212,7 +212,7 @@ ${filteredRows.length > 5 ? `    -- ... and ${filteredRows.length - 5} more colu
             <span className={styles.statValue}>{chkCount}</span>
           </div>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 24 }}>Global Config</h2>
+          <h2 className={[styles.infoTitle, 'u-margin-top-24px'].filter(Boolean).join(' ')}>Global Config</h2>
           <div className={styles.statRow}>
             <span className={styles.statLabel}>Influx Bucket</span>
             <span className={styles.statValue}>{config.bucket || 'plc'}</span>
@@ -231,20 +231,20 @@ ${filteredRows.length > 5 ? `    -- ... and ${filteredRows.length - 5} more colu
           <h2 className={styles.infoTitle}>Code Preview (SQL)</h2>
           <div className={styles.codePreview}>{sqlPreview}</div>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 24 }}>Type Distribution</h2>
-          <div style={{ marginTop: 8, fontSize: 11, color: 'var(--text-muted)' }}>
+          <h2 className={[styles.infoTitle, 'u-margin-top-24px'].filter(Boolean).join(' ')}>Type Distribution</h2>
+          <div className="u-margin-top-8px u-font-size-11px u-color-text-muted">
             {typeDist.filter(t => t.count > 0).map(t => (
-              <div key={t.label} style={{ marginBottom: 2 }}>
+              <div key={t.label} className="u-margin-bottom-2px">
                 {t.label}: {t.count} fields ({t.pct}%)
               </div>
             ))}
           </div>
 
-          <h2 className={styles.infoTitle} style={{ marginTop: 24 }}>Measurements Overview</h2>
+          <h2 className={[styles.infoTitle, 'u-margin-top-24px'].filter(Boolean).join(' ')}>Measurements Overview</h2>
           {measurements.map(m => {
             const mCount = rows.filter(r => r.sub === m.id).length;
             return (
-              <div key={m.id} className={styles.statRow} style={{ padding: '4px 0', fontSize: 12 }}>
+              <div key={m.id} className={[styles.statRow, 'u-padding-4px-0 u-font-size-12px'].filter(Boolean).join(' ')}>
                 <span className={styles.statLabel}>
                   <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: m.color, marginRight: 6 }} />
                   {m.label}
