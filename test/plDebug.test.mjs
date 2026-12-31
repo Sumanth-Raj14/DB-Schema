@@ -17,6 +17,7 @@ import {
 import { asCaller } from '../server/sessionOwner.js';
 import { asReadOnly } from '../server/writeGate.js';
 import { freePort as appPort, startServer } from './helpers/gateServer.mjs';
+import { reapEmbeddedPostgres } from './helpers/reapEmbeddedPostgres.mjs';
 
 process.env.ALLOW_DB_WRITES = '1';
 
@@ -84,6 +85,7 @@ END $$`);
 after(async () => {
   await admin?.end();
   await server?.stop();
+  reapEmbeddedPostgres();
   if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).catch(() => {}); // Windows can hold PostgreSQL's files after it stops
 });
 

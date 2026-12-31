@@ -5,7 +5,8 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { testConnection, executeQuery } from '../server/drivers.js';
@@ -15,7 +16,11 @@ import { freePort, startApp } from './helpers/gateServer.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'sso-'));
 let app;
-after(() => { app?.kill(); setTimeout(() => rmSync(dir, { recursive: true, force: true }), 200); });
+// Awaited, with retries: on Windows the app process can still hold files here for a moment.
+after(async () => {
+  app?.kill();
+  await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).catch(() => {});
+});
 
 /** Answers the start of a PostgreSQL session with "sign in this way": 7 is GSSAPI, 9 SSPI. */
 async function asking(code) {

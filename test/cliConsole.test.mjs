@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { reapEmbeddedPostgres } from './helpers/reapEmbeddedPostgres.mjs';
 import { PassThrough } from 'node:stream';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -223,6 +224,7 @@ test('the real psql, against a throwaway PostgreSQL', { skip: !process.env.PSQL_
   } finally {
     await server?.stop();
     await pg.stop();
+    reapEmbeddedPostgres();
     // Removed here, with retries: Windows holds the files a moment after the server has gone.
     await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }).catch(() => {}); // Windows can hold PostgreSQL's files after it stops
   }

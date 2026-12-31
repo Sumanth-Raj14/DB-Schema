@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import { freePort, startServer } from './helpers/gateServer.mjs';
+import { reapEmbeddedPostgres } from './helpers/reapEmbeddedPostgres.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'ro-actions-'));
 let server; let db; let bystander; let pid; let off; let on;
@@ -49,6 +50,7 @@ after(async () => {
   await bystander?.end().catch(() => {});
   await db?.end().catch(() => {});
   await server?.stop().catch(() => {});
+  reapEmbeddedPostgres();
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* released a moment later on Windows */ }
 });
 
