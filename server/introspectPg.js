@@ -140,6 +140,9 @@ export function mapPostgresCatalog(sets = {}) {
       nullable: c.is_nullable === 'YES',
       default: c.column_default ?? null,
       ...(c.generated ? { generated: c.generated } : {}),
+      // SQL Server only: what an ALTER COLUMN has to say again, or the column loses it.
+      ...(c.alias_type ? { aliasType: c.alias_type } : {}),
+      ...(c.own_collation ? { collation: c.own_collation } : {}),
       maxLength: c.char_max_length ?? null,
       precision: c.numeric_precision ?? null,
       scale: c.numeric_scale ?? null,

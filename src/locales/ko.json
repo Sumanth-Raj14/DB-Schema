@@ -4610,5 +4610,14 @@
  "The dump was downloaded.": "덤프를 다운로드했습니다.",
  "Dumping…": "덤프하는 중…",
  "Download a {0} backup": "{0} 백업 다운로드",
- "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "이 파일은 데이터베이스의 자체 덤프 프로그램이 만듭니다. 여기 목록에는 표시되지 않으며, 데이터베이스의 자체 명령줄 프로그램으로 복원하세요."
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "이 파일은 데이터베이스의 자체 덤프 프로그램이 만듭니다. 여기 목록에는 표시되지 않으며, 데이터베이스의 자체 명령줄 프로그램으로 복원하세요.",
+ "Commands/s": "명령/초",
+ "commands per second": "초당 명령 수",
+ "Key hit ratio": "키 적중률",
+ "Memory used": "사용 메모리",
+ "Redis has none": "Redis에는 없음",
+ "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis는 한 번에 하나의 명령만 실행하므로 잠금이 없고 트랜잭션도 세지 않습니다. 데이터베이스 크기 대신 사용 메모리를 표시합니다.",
+ "DB size counts what the signed-in user owns, not the whole database.": "DB 크기는 로그인한 사용자가 소유한 부분만 계산하며, 데이터베이스 전체가 아닙니다.",
+ "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis는 한 번에 하나의 명령만 실행하고 잠금이 없으므로 어떤 세션도 다른 세션을 차단할 수 없습니다. 세션 모니터는 데이터를 기다리는 클라이언트를 표시합니다.",
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis는 각 클라이언트의 마지막 명령 이름만 보관하며 인수는 보관하지 않습니다. 시간은 그 명령 이후 지난 시간입니다."
 }

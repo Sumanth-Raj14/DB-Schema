@@ -4610,5 +4610,14 @@
  "The dump was downloaded.": "Le dump a été téléchargé.",
  "Dumping…": "Dump en cours…",
  "Download a {0} backup": "Télécharger une sauvegarde {0}",
- "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Ce fichier est créé par le programme de dump de la base de données. Il n’apparaît pas dans cette liste ; restaurez-le avec le programme en ligne de commande de la base de données."
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Ce fichier est créé par le programme de dump de la base de données. Il n’apparaît pas dans cette liste ; restaurez-le avec le programme en ligne de commande de la base de données.",
+ "Commands/s": "Commandes/s",
+ "commands per second": "commandes par seconde",
+ "Key hit ratio": "Taux de clés trouvées",
+ "Memory used": "Mémoire utilisée",
+ "Redis has none": "Redis n’en a pas",
+ "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis exécute une commande à la fois : il n’a donc pas de verrous et ne compte pas de transactions. La mémoire utilisée tient lieu de taille de la base.",
+ "DB size counts what the signed-in user owns, not the whole database.": "La taille de la base compte ce qui appartient à l’utilisateur connecté, pas la base entière.",
+ "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis exécute une commande à la fois et n’a pas de verrous : aucune session ne peut donc en bloquer une autre. Le moniteur de sessions signale les clients qui attendent des données.",
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis conserve le nom de la dernière commande de chaque client, pas ses arguments. La durée est le temps écoulé depuis cette commande."
 }

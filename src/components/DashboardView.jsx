@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, LayoutDashboard, Plus, RefreshCw, Timer, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { confirmProduction } from '../utils/environment';
-import { ENGINE_BY_TYPE, isFileBased } from '../utils/engines';
+import { CATALOG_BY_TYPE, ENGINE_BY_TYPE, isFileBased } from '../utils/engines';
 import { buildRelationalSchema, isSystemSchema } from '../utils/relationalModel';
 import ResultChart from './ResultChart';
 import styles from './DashboardView.module.css';
@@ -415,6 +415,8 @@ export default function DashboardView({ connection, toast }) {
   };
 
   // ── render ──
+  const kind = CATALOG_BY_TYPE[connection?.type]?.kind;
+  const redis = kind === 'redis';
   const sessions = snap?.sessions;
   const cache = toNum(snap?.cacheHitPct);
   const locks = toNum(snap?.locks);
@@ -522,23 +524,25 @@ export default function DashboardView({ connection, toast }) {
                   spark={hist.map((h) => h.total)}
                 />
                 <Tile
-                  label="TPS"
+                  label={redis ? 'Commands/s' : 'TPS'}
                   value={snap.tps != null ? (snap.tps >= 100 ? Math.round(snap.tps).toLocaleString() : snap.tps.toFixed(1)) : null}
-                  sub="commits + rollbacks / sec"
+                  sub={redis ? 'commands per second' : 'commits + rollbacks / sec'}
                   spark={hist.map((h) => h.tps)}
                 />
                 <Tile
-                  label="Cache hit"
+                  label={redis ? 'Key hit ratio' : 'Cache hit'}
                   value={cache != null ? `${cache.toFixed(1)}%` : null}
                   spark={hist.map((h) => h.cache)}
                 />
-                <Tile label="DB size" value={snap.dbSizeBytes != null ? fmtBytes(snap.dbSizeBytes) : null} />
+                <Tile label={redis ? 'Memory used' : 'DB size'} value={snap.dbSizeBytes != null ? fmtBytes(snap.dbSizeBytes) : null} />
                 <Tile
                   label="Locks"
                   value={locks != null ? locks.toLocaleString() : null}
-                  sub={longest != null ? `longest query ${fmtSecs(longest)}` : null}
+                  sub={redis ? 'Redis has none' : longest != null ? `longest query ${fmtSecs(longest)}` : null}
                 />
               </div>
+              {redis && <div className={styles.versionLine}>Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.</div>}
+              {kind === 'oracle' && <div className={styles.versionLine}>DB size counts what the signed-in user owns, not the whole database.</div>}
               {isFileBased(connection?.type) && <div className={styles.versionLine}>This database is a file, not a server: it has no sessions, transactions per second, cache or locks to show.</div>}
               {healthErr && <div className={styles.staleNote}>Last poll failed — showing previous snapshot</div>}
               {snap.version && <div className={styles.versionLine}>{snap.version}</div>}

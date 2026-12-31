@@ -5,6 +5,7 @@ import {
 import { api } from '../utils/api';
 import styles from './DbHealthModal.module.css';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 import { CATALOG_BY_TYPE, isFileBased } from '../utils/engines';
 
 /**
@@ -37,7 +38,8 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
   // Some databases cannot have a blocking chain. Saying why beats an error.
   const fileBased = isFileBased(connection?.type);
   const mongo = CATALOG_BY_TYPE[connection?.type]?.kind === 'mongodb';
-  const noChain = fileBased || mongo;
+  const redis = CATALOG_BY_TYPE[connection?.type]?.kind === 'redis';
+  const noChain = fileBased || mongo || redis;
 
   const loadChain = useCallback(async () => {
     if (!connectionId || noChain) return;
@@ -91,6 +93,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
     if (!window.confirm(`Terminate session ${pid}?\n\n${note}\n\nAny uncommitted work in it is rolled back.`)) return;
     setKilling(pid);
     try {
+      if (!await confirmTarget(connectionId, `end session ${pid}`, toast)) return;
       const r = await api.killSession(connectionId, pid);
       toast?.(r?.success ? `Terminated ${pid}` : (r?.error || 'Could not terminate it'), r?.success ? 'success' : 'error');
       await loadChain();
@@ -169,6 +172,7 @@ export default function DbHealthModal({ open, onClose, connection, database, toa
           <div className={styles.body}>
             {fileBased && <div className={styles.empty}>This database is a file opened by the program that uses it: there is no server, so no session can block another.</div>}
             {mongo && <div className={styles.empty}>MongoDB says which operations are waiting for a lock, but not which one holds it, so there is no chain to show. The session monitor marks the waiting ones.</div>}
+            {redis && <div className={styles.empty}>Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.</div>}
             {error && <div className={styles.error}>{error}</div>}
             {!error && chain && (
               <>

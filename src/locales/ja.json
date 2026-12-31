@@ -4610,5 +4610,14 @@
  "The dump was downloaded.": "ダンプをダウンロードしました。",
  "Dumping…": "ダンプ中…",
  "Download a {0} backup": "{0} のバックアップをダウンロード",
- "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "このファイルはデータベース付属のダンプ プログラムが作成します。ここの一覧には表示されません。復元にはデータベース付属のコマンドライン プログラムを使ってください。"
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "このファイルはデータベース付属のダンプ プログラムが作成します。ここの一覧には表示されません。復元にはデータベース付属のコマンドライン プログラムを使ってください。",
+ "Commands/s": "コマンド/秒",
+ "commands per second": "1 秒あたりのコマンド数",
+ "Key hit ratio": "キーのヒット率",
+ "Memory used": "使用メモリ",
+ "Redis has none": "Redis にはありません",
+ "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis はコマンドを 1 つずつ実行するため、ロックはなく、トランザクションも数えません。データベースのサイズとして使用メモリを表示します。",
+ "DB size counts what the signed-in user owns, not the whole database.": "DB サイズはサインインしたユーザーが所有する分だけで、データベース全体ではありません。",
+ "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis はコマンドを 1 つずつ実行し、ロックがないため、セッションが他のセッションをブロックすることはありません。セッションモニターは、データを待っているクライアントを示します。",
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis は各クライアントの最後のコマンド名だけを保持し、引数は保持しません。時間は、そのコマンドからの経過時間です。"
 }

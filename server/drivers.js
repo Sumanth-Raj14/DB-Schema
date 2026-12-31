@@ -1363,6 +1363,14 @@ export async function onMongo(rawConn, fn) {
   } catch (err) { return { success: false, error: err.message }; }
 }
 
+/** The same for Redis: `ask('CLIENT', 'LIST')` sends one command. */
+export async function onRedis(rawConn, fn) {
+  try {
+    const { ASK } = await import('./drivers/nosql.js');
+    return await withConn(rawConn, (conn) => ASK.redis(conn, async (ask) => ({ success: true, ...(await fn(ask)) })));
+  } catch (err) { return { success: false, error: err.message }; }
+}
+
 /** One tab of the Server info window: { success, rows, fields }. What the tabs are is in serverInfo.js. */
 export async function readServerInfo(rawConn, view) {
   const result = await withConn(rawConn, async (conn) => {
@@ -1827,6 +1835,10 @@ async function introspectMssql(conn) {
           CASE WHEN c.is_nullable=1 THEN 'YES' ELSE 'NO' END AS is_nullable,
           dc.definition AS column_default, c.max_length, c.precision, c.scale, c.column_id AS ordinal,
           c.is_identity, cc.definition AS computed, cc.is_persisted,
+          CASE WHEN ty.is_user_defined=1 AND ty.is_assembly_type=0 AND ty.is_table_type=0
+            THEN QUOTENAME(SCHEMA_NAME(ty.schema_id)) + '.' + QUOTENAME(ty.name) END AS alias_type,
+          CASE WHEN c.collation_name <> CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128))
+            THEN c.collation_name END AS own_collation,
           CAST(ep.value AS nvarchar(max)) AS comment
         FROM sys.columns c
         JOIN sys.objects o ON o.object_id=c.object_id AND o.type IN ('U','V') AND o.is_ms_shipped=0

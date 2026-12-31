@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
-vi.mock('../../src/utils/api', () => ({ api: { mongoOp: vi.fn() } }))
+vi.mock('../../src/utils/api', () => ({ api: { getConnections: vi.fn(async () => ({ connections: [] })), mongoOp: vi.fn() } }))
 import { api } from '../../src/utils/api'
 import MongoToolsModal from '../../src/components/MongoToolsModal.jsx'
 

@@ -4610,5 +4610,14 @@
  "The dump was downloaded.": "Дамп завантажено.",
  "Dumping…": "Створення дампу…",
  "Download a {0} backup": "Завантажити резервну копію {0}",
- "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Цей файл створює власна програма дампу бази даних. У цьому списку його немає; відновлюйте його програмою командного рядка самої бази даних."
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Цей файл створює власна програма дампу бази даних. У цьому списку його немає; відновлюйте його програмою командного рядка самої бази даних.",
+ "Commands/s": "Команд/с",
+ "commands per second": "команд за секунду",
+ "Key hit ratio": "Частка знайдених ключів",
+ "Memory used": "Зайнято пам’яті",
+ "Redis has none": "У Redis їх немає",
+ "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis виконує по одній команді за раз, тому блокувань у ньому немає і транзакції не рахуються. Замість розміру бази показано зайняту пам’ять.",
+ "DB size counts what the signed-in user owns, not the whole database.": "Розмір БД враховує лише те, що належить користувачеві, який увійшов, а не всю базу.",
+ "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis виконує по одній команді за раз і не має блокувань, тому жоден сеанс не може заблокувати інший. Монітор сеансів позначає клієнтів, які чекають на дані.",
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis зберігає назву останньої команди кожного клієнта, але не її аргументи. Тривалість — це час, що минув після цієї команди."
 }

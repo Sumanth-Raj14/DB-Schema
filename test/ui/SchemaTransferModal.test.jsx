@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
-vi.mock('../../src/utils/api', () => ({ api: { transferSchema: vi.fn() } }))
+vi.mock('../../src/utils/api', () => ({ api: { getConnections: vi.fn(async () => ({ connections: [] })), transferSchema: vi.fn() } }))
 import { api } from '../../src/utils/api'
 import SchemaTransferModal from '../../src/components/SchemaTransferModal.jsx'
 

@@ -2,12 +2,15 @@ import { api } from './api';
 import { splitStatements } from './ddlGenerate';
 import { confirmProduction } from './environment';
 
-/** A production connection asks for its name to be typed before anything is applied. */
-export async function confirmTarget(connectionId, count, toast) {
-  const r = await api.getConnections();
+/**
+ * A production connection asks for its name to be typed before anything is changed.
+ * `what` is a number of DDL statements, or what is about to happen, in words.
+ */
+export async function confirmTarget(connectionId, what, toast) {
+  const r = await api.getConnections().catch((e) => ({ error: e.message }));
   if (!r.connections) { toast?.(r.error, 'error'); return false; }
   const conn = r.connections.find((c) => String(c.id) === String(connectionId));
-  return confirmProduction(conn, `apply ${count} DDL statement${count !== 1 ? 's' : ''}`);
+  return confirmProduction(conn, typeof what === 'number' ? `apply ${what} DDL statement${what !== 1 ? 's' : ''}` : what);
 }
 
 /**

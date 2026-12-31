@@ -92,18 +92,20 @@ export function blockingSql(kind) {
                WHERE s.is_user_process = 1
                  AND (r.session_id IS NOT NULL OR s.session_id IN (SELECT blocking_session_id FROM sys.dm_exec_requests))`;
     case 'oracle':
-      return `SELECT s.sid AS pid,
-                     s.username,
-                     s.machine AS "database",
-                     s.status AS state,
-                     s.event AS wait_event_type,
-                     s.event AS wait_event,
-                     s.last_call_et AS txn_seconds,
-                     s.seconds_in_wait AS state_seconds,
-                     q.sql_text AS query,
-                     TO_CHAR(s.blocking_session) AS blocked_by
+      // Quoted: Oracle upper-cases a bare name, and the chain read none of the rows.
+      return `SELECT s.sid AS "pid",
+                     s.username AS "username",
+                     s.schemaname AS "database",
+                     LOWER(s.status) AS "state",
+                     s.wait_class AS "wait_event_type",
+                     s.event AS "wait_event",
+                     ROUND((SYSDATE - t.start_date) * 86400) AS "txn_seconds",
+                     s.seconds_in_wait AS "state_seconds",
+                     q.sql_text AS "query",
+                     TO_CHAR(s.blocking_session) AS "blocked_by"
                 FROM v$session s
-                LEFT JOIN v$sql q ON q.sql_id = s.sql_id
+                LEFT JOIN v$transaction t ON t.addr = s.taddr
+                LEFT JOIN v$sql q ON q.sql_id = s.sql_id AND q.child_number = s.sql_child_number
                WHERE s.type = 'USER'`;
     default:
       return null;

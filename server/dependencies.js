@@ -75,9 +75,9 @@ export function dependencySql(kind) {
       };
     case 'oracle':
       return {
-        sql: `SELECT owner AS dep_schema, name AS dep_name, type AS dep_type,
-                     referenced_owner AS ref_schema, referenced_name AS ref_name,
-                     referenced_type AS ref_type
+        sql: `SELECT owner AS "dep_schema", name AS "dep_name", type AS "dep_type",
+                     referenced_owner AS "ref_schema", referenced_name AS "ref_name",
+                     referenced_type AS "ref_type"
                 FROM all_dependencies
                WHERE owner NOT IN ('SYS','SYSTEM')
                  AND referenced_owner NOT IN ('SYS','SYSTEM')

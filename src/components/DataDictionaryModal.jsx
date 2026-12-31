@@ -3,7 +3,9 @@ import { X, Search, BookOpen, Loader2, Table2, Eye } from 'lucide-react';
 import { api } from '../utils/api';
 import { loadOverlay, saveOverlay, setTableDescription, setColumnDescription, clearDescription } from '../utils/descriptions';
 import styles from './DataDictionaryModal.module.css';
+import { ddlKind } from '../utils/objectDdl';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 
 /**
  * DataDictionaryModal — Dataedo-style data dictionary editor.
@@ -117,6 +119,10 @@ function DictionaryEditor({ onClose, connection, tables, toast }) {
   const doSave = async () => {
     if (!dirty || saving || !connection) return;
     setSaving(true);
+    // Ask only when something reaches the database: elsewhere the text stays in the local dictionary.
+    const kind = ddlKind(connection.type);
+    if (dirtyFields.some((f) => kind === 'postgres' || kind === 'mssql' || (kind === 'mysql' && !f.column))
+      && !await confirmTarget(connection.id, 'save descriptions in the database', toast)) { setSaving(false); return; }
     setStatus('Saving…');
     let db = 0;
     let local = 0;

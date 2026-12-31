@@ -6,6 +6,7 @@ import { api } from '../utils/api';
 import { backdrop } from '../utils/backdrop';
 import styles from './DbRolesModal.module.css';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 
 /**
  * DbRolesModal — the accounts INSIDE the database.
@@ -100,6 +101,7 @@ export default function DbRolesModal({ open, onClose, connection, toast }) {
     if (!pending) return;
     setBusy(true);
     try {
+      if (!await confirmTarget(connectionId, 'change database users or privileges', toast)) return;
       const body = { connectionId, ...pending };
       let r;
       if (pending.op === 'create') r = await api.createDbRole(body);

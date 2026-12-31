@@ -6,6 +6,7 @@ import { STAGE_OPS, BSON_TYPES } from '../../server/mongoTools.js';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 
 /**
  * Parse one pipeline stage's spec as typed.
@@ -73,6 +74,9 @@ export default function MongoToolsModal({ connection, database, collections = []
   const call = async (body) => {
     setBusy(true); setError(null);
     try {
+      // An aggregation only reads (the server refuses $out and $merge); these two write.
+      if ((body.op === 'applyValidator' || body.op === 'update')
+        && !await confirmTarget(connection.id, `change the collection ${collection}`, toast)) return { success: false };
       const r = await api.mongoOp({ connectionId: connection.id, database, collection, ...body });
       if (!r.success) {
         setError(r.code === 'READ_ONLY' ? 'The server is read-only. Restart it with ALLOW_DB_WRITES=1 to change the database.' : r.error || 'The operation failed.');

@@ -12,6 +12,7 @@ import {
 import DropImpact from './DropImpact';
 import styles from './ObjectEditorModal.module.css';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 
 /**
  * ObjectEditorModal — edit the objects that are not tables.
@@ -132,6 +133,7 @@ export default function ObjectEditorModal({ open, onClose, connection, database,
     setRunning(true);
     const out = [];
     try {
+      if (!await confirmTarget(connId, plan.statements.length, toast)) return;
       for (const sql of plan.statements) {
         // Sequential on purpose: the DROP must complete before the CREATE, and
         // a failure must stop everything after it.

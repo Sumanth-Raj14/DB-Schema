@@ -7,7 +7,7 @@
  * syncDDL() emits the script that makes TARGET look like SOURCE.
  */
 
-import { createTableDDL, createIndexDDL, foreignKeyDDL, dropForeignKeyDDL } from './ddlGenerate.js';
+import { createTableDDL, createIndexDDL, foreignKeyDDL, dropForeignKeyDDL, mssqlColumnType } from './ddlGenerate.js';
 import { CATALOG_BY_TYPE } from './engineCatalog.js';
 
 // ---------------------------------------------------------------------------
@@ -191,7 +191,9 @@ function alterColumnStmts(tref, change, dialect, q) {
     }
   } else if (/mssql|synapse/.test(dialect)) {
     if (typeChanged || nullChanged) {
-      out.push(plain(`ALTER TABLE ${tref} ALTER COLUMN ${q(tc.name)} ${sc.type}${notNull ? ' NOT NULL' : ''};`));
+      // The target keeps its own collation, and its alias type while the type stays.
+      const type = mssqlColumnType(sc.type, { aliasType: typeChanged ? null : tc.aliasType, collation: tc.collation });
+      out.push(plain(`ALTER TABLE ${tref} ALTER COLUMN ${q(tc.name)} ${type}${notNull ? ' NOT NULL' : ''};`));
     }
   } else if (dialect === 'sqlite') {
     if (typeChanged) out.push(noteStmt(`SQLite cannot ALTER column type for ${tc.name}; recreate the table to change it.`));

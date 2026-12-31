@@ -160,6 +160,17 @@ function keyDDL(table, before, columns, dialect, q) {
  * resolved through search_path and would hit a same-named table in another schema.
  * @returns {string[]} ordered ALTER statements (empty if no changes)
  */
+/**
+ * The type as SQL Server's ALTER COLUMN has to state it. An alias type goes by its
+ * name and takes no COLLATE; a column's own collation is said again, or it
+ * becomes the database's.
+ */
+export function mssqlColumnType(type, { aliasType, collation } = {}) {
+  if (aliasType) return aliasType;
+  const textual = /^\s*\[?(n?(var)?char|n?text|sysname)\b/i.test(type) && !/\bcollate\b/i.test(type);
+  return collation && textual ? `${type} COLLATE ${collation}` : type;
+}
+
 export function diffTableToDDL(before, edited, dialect = 'postgresql') {
   const q = (n) => quoteIdent(n, dialect);
   const schema = schemaOf(before.schema, dialect);
@@ -247,7 +258,8 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
     // T-SQL writes type and nullability in one ALTER COLUMN that states both:
     // nullability left out means NULL.
     if (isMssql(dialect) && (retyped || nullChanged)) {
-      const sql = `ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${col.type || orig.type} ${col.nullable === false ? 'NOT NULL' : 'NULL'};`;
+      const type = mssqlColumnType(col.type || orig.type, { aliasType: retyped ? null : orig.aliasType, collation: orig.collation });
+      const sql = `ALTER TABLE ${tref} ALTER COLUMN ${q(col.name)} ${type} ${col.nullable === false ? 'NOT NULL' : 'NULL'};`;
       nullStmts.push(sql);
     }
     if (nullChanged && !isMysql(dialect) && !isMssql(dialect)) {

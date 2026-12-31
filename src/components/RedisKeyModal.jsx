@@ -5,6 +5,7 @@ import RedisWatch from './RedisWatch';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 
 const NEW_TYPES = ['string', 'hash', 'list', 'set', 'zset'];
 
@@ -36,6 +37,8 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
     setBusy(true);
     setError(null);
     try {
+      if ((body.op === 'edit' || body.op === 'ttl')
+        && !await confirmTarget(connection.id, `change the key ${body.key}`, toast)) return { success: false };
       const r = await api.redisOp({ connectionId: connection.id, ...body });
       if (!r.success) {
         setError(r.code === 'READ_ONLY'
@@ -51,7 +54,7 @@ export default function RedisKeyModal({ connection, onClose, toast }) {
     } finally {
       setBusy(false);
     }
-  }, [connection.id]);
+  }, [connection.id, toast]);
 
   const scan = useCallback(async () => {
     const r = await call({ op: 'keys', pattern: pattern || '*' });

@@ -144,6 +144,8 @@ function normalizeTable(raw, schemaName) {
       default: c.default ?? null,
       // The whole GENERATED ALWAYS AS (…) clause, where the engine reports it.
       ...(c.generated ? { generated: c.generated } : {}),
+      ...(c.aliasType ? { aliasType: c.aliasType } : {}),
+      ...(c.collation ? { collation: c.collation } : {}),
       isPk: !!c.isPk,
       isFk: !!c.isFk,
       isUnique: !!c.isUnique,

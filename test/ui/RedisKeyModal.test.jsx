@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 
-vi.mock('../../src/utils/api', () => ({ api: { redisOp: vi.fn() } }))
+vi.mock('../../src/utils/api', () => ({ api: { getConnections: vi.fn(async () => ({ connections: [] })), redisOp: vi.fn() } }))
 import { api } from '../../src/utils/api'
 import RedisKeyModal from '../../src/components/RedisKeyModal.jsx'
 

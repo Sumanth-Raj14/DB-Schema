@@ -3,7 +3,8 @@ import { X, RefreshCw, Loader2, Activity, Ban, Check, DatabaseZap } from 'lucide
 import { api } from '../utils/api';
 import styles from './SessionMonitor.module.css';
 import { dialog } from '../utils/dialog';
-import { isFileBased } from '../utils/engines';
+import { confirmTarget } from '../utils/applyMigration';
+import { CATALOG_BY_TYPE, isFileBased } from '../utils/engines';
 
 const AUTO_REFRESH_MS = 3000;
 
@@ -47,6 +48,7 @@ function stateClass(state) {
  */
 export default function SessionMonitor({ connectionId, engine, onClose, toast }) {
   const unsupported = isFileBased(engine); // no server, so no sessions
+  const redis = CATALOG_BY_TYPE[engine]?.kind === 'redis';
 
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -100,6 +102,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
     setConfirmKill(null);
     setKilling(pid);
     try {
+      if (!await confirmTarget(connectionId, `end session ${pid}`, toast)) return;
       const res = await api.killSession(connectionId, pid);
       if (res && res.success) {
         toast?.(`Session ${pid} terminated`, 'success');
@@ -162,6 +165,7 @@ export default function SessionMonitor({ connectionId, engine, onClose, toast })
 
         {/* Body */}
         <div className={styles.body}>
+          {redis && <div className={styles.centerSub} style={{ padding: '6px 14px' }}>Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.</div>}
           {unsupported ? (
             <div className={styles.center}>
               <DatabaseZap size={26} className={styles.muted} />

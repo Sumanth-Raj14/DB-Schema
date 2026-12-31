@@ -11,6 +11,7 @@
  * edit commands the workbench issues: HGETALL/HSET/HDEL, LRANGE/LSET/LREM/
  * R?PUSH, SMEMBERS/SADD/SREM, ZRANGE/ZADD/ZREM, EXPIRE/PERSIST and SLOWLOG GET.
  * PSUBSCRIBE, PUBLISH and MONITOR push to the sockets that asked, as Redis does.
+ * CLIENT LIST and KILL work on `opts.clients`; the caller of them is id 1.
  *
  * Value shapes in `data`: string → string; list → array; set → array (unique);
  * hash → object; zset → array of [member, score].
@@ -119,14 +120,26 @@ export function startRespServer(data = new Map(), opts = {}) {
           bulk('role'), bulk('master'),
           bulk('modules'), array([]),
         ]);
-      case 'CLIENT':
+      case 'CLIENT': {
+        const sub = String(args[1] || '').toUpperCase();
+        const clients = opts.clients || [];
+        if (sub === 'ID') return num(1);
+        if (sub === 'LIST') return bulk(clients.map((c) => Object.entries(c).map(([k, v]) => `${k}=${v}`).join(' ')).join('\n'));
+        if (sub === 'KILL') {
+          const at = clients.findIndex((c) => String(c.id) === String(args[3]));
+          if (at >= 0) clients.splice(at, 1);
+          return num(at >= 0 ? 1 : 0);
+        }
+        return simple('OK');
+      }
       case 'AUTH':
       case 'SELECT':
         return simple('OK');
       case 'PING':
         return simple('PONG');
       case 'INFO':
-        return bulk(`# Server${CRLF}redis_version:${version}${CRLF}`);
+        return bulk(['# Server', `redis_version:${version}`, 'connected_clients:3', 'used_memory:1048576',
+          'total_commands_processed:100', 'keyspace_hits:3', 'keyspace_misses:1', ''].join(CRLF));
       case 'DBSIZE':
         return num(data.size);
       case 'SCAN': {

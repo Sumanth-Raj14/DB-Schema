@@ -5,8 +5,9 @@ import { dependencySql, buildGraph, impactOf, requiresOf, describeImpact, textMe
 import { incomingReferences } from '../../src/utils/references.js';
 import { getDb } from '../db.js';
 import { pgObjectQueries, mapPgObjects } from '../introspectPg.js';
-import { ENGINES, executeQuery, introspectSchema, mssqlErrorLog, onMongo, readServerInfo, resolveKind } from '../drivers.js';
+import { ENGINES, executeQuery, introspectSchema, mssqlErrorLog, onMongo, onRedis, readServerInfo, resolveKind } from '../drivers.js';
 import { isOpId, mongoKill, mongoMetrics, mongoSessions } from '../mongoMonitor.js';
+import { redisKill, redisMetrics, redisSessions } from '../redisMonitor.js';
 import { readOnlyRefusal, writesAllowed } from '../writeGate.js';
 import { viewsOf } from '../serverInfo.js';
 import { quoteIdent } from './data.js';
@@ -74,7 +75,21 @@ const SESSIONS_SQL = {
     LEFT JOIN sys.dm_exec_connections c ON c.session_id = s.session_id
     OUTER APPLY sys.dm_exec_sql_text(COALESCE(r.sql_handle, c.most_recent_sql_handle)) t
     WHERE s.is_user_process = 1 AND s.session_id <> @@SPID`,
+  // Oracle upper-cases a name that is not quoted. Ending a session takes its sid and its serial number.
+  oracle: `
+    SELECT s.sid || ',' || s.serial# AS "pid", s.username AS "user", s.schemaname AS "database",
+      CASE WHEN s.blocking_session IS NOT NULL THEN 'waiting for a lock'
+           WHEN s.status = 'INACTIVE' THEN 'idle' ELSE LOWER(s.status) END AS "state",
+      q.sql_text AS "query", s.last_call_et AS "duration", s.program AS "application"
+    FROM v$session s
+    LEFT JOIN v$sql q ON q.sql_id = s.sql_id AND q.child_number = s.sql_child_number
+    WHERE s.type = 'USER' AND s.sid <> SYS_CONTEXT('USERENV', 'SID')`,
 };
+
+// Oracle answers for a V$ view it will not show as if there were no such view.
+const readFailure = (kind, result) => (kind === 'oracle' && /ORA-(00942|01031)/.test(result.error || '')
+  ? { ...result, error: `${result.error} (Reading what other sessions do needs the SELECT_CATALOG_ROLE role.)` }
+  : result);
 
 // Map a raw driver row into the normalized session shape per engine.
 function normalizeSession(kind, r) {
@@ -90,7 +105,7 @@ function normalizeSession(kind, r) {
       application: r.Host ?? null,
     };
   }
-  // postgres + mssql already alias to the target column names.
+  // The others already alias to the target column names.
   return {
     pid: r.pid ?? null,
     user: r.user ?? null,
@@ -119,11 +134,16 @@ router.post('/sessions', async (req, res) => {
       return r.success ? res.json(r) : sendFailure(res, conn, r);
     }
 
+    if (kind === 'redis') {
+      const r = await onRedis(conn, async (ask) => ({ sessions: await redisSessions(ask) }));
+      return r.success ? res.json(r) : sendFailure(res, conn, r);
+    }
+
     const sql = SESSIONS_SQL[kind];
     if (!sql) return unsupported(res, `Listing active sessions is not supported for ${conn.type}.`);
 
     const result = await executeQuery(conn, sql, { readOnly: true });
-    if (!result.success) return sendFailure(res, conn, result);
+    if (!result.success) return sendFailure(res, conn, readFailure(kind, result));
 
     const sessions = (result.rows || []).map((r) => normalizeSession(kind, r));
     res.json({ success: true, sessions });
@@ -150,8 +170,30 @@ router.post('/kill', async (req, res) => {
       return r.success ? res.json(r) : sendFailure(res, conn, r);
     }
 
+    if (kind === 'oracle') {
+      const found = /^(\d+)(?:,(\d+))?$/.exec(String(pid));
+      if (!found) return res.status(400).json({ success: false, error: 'pid must be a session id, or "sid,serial"' });
+      if (!writesAllowed()) return res.json(readOnlyRefusal('Ending a session'));
+      let [, sid, serial] = found;
+      if (!serial) {   // the blocking chain knows a session by its sid alone
+        const r = await executeQuery(conn, `SELECT serial# AS "serial" FROM v$session WHERE sid = ${Number(sid)}`, { readOnly: true });
+        if (!r.success) return sendFailure(res, conn, readFailure(kind, r));
+        serial = r.rows?.[0]?.serial;
+        if (serial == null) return res.json({ success: false, error: 'That session has already ended.' });
+      }
+      const r = await executeQuery(conn, `ALTER SYSTEM KILL SESSION '${Number(sid)},${Number(serial)}' IMMEDIATE`, { readOnly: false });
+      // ORA-00031: marked to be ended, which happens as soon as it can.
+      return r.success || /ORA-00031/.test(r.error) ? res.json({ success: true }) : sendFailure(res, conn, r);
+    }
+
     const id = pidInt(pid);
     if (id === null) return res.status(400).json({ success: false, error: 'pid must be an integer' });
+
+    if (kind === 'redis') {
+      if (!writesAllowed()) return res.json(readOnlyRefusal('Ending a client connection'));
+      const r = await onRedis(conn, (ask) => redisKill(ask, id));
+      return r.success ? res.json(r) : sendFailure(res, conn, r);
+    }
 
     let sql;
     let params = [];
@@ -198,7 +240,7 @@ router.post('/blocking', async (req, res) => {
     let result = await executeQuery(target, sql, { readOnly: true });
     // MariaDB and MySQL 5.7 keep the waits in information_schema.
     if (!result.success && kind === 'mysql') result = await executeQuery(target, blockingSql('mariadb'), { readOnly: true });
-    if (!result.success) return sendFailure(res, target, result);
+    if (!result.success) return sendFailure(res, target, readFailure(kind, result));
 
     const analysis = analyseLocks(result.rows || []);
     res.json({ success: true, kind, ...analysis, summary: summarise(analysis) });
@@ -224,6 +266,11 @@ router.post('/dependencies', async (req, res) => {
     if (!conn) return res.status(404).json({ success: false, error: 'Connection not found' });
     const kind = resolveKind(conn.type);
     const q = dependencySql(kind);
+    // No such thing to look for, which is an answer rather than a failure.
+    if (kind === 'redis') {
+      return res.json({ success: true, kind, edges: [], partial: false, referencedBy: [],
+        summary: 'Redis has no views, foreign keys or anything else that points at a key, so nothing depends on it.' });
+    }
     // With no object named there is only the catalogue to list.
     if (!q && !name) return unsupported(res, `${conn.type} has no dependency catalogue.`);
 
@@ -359,6 +406,7 @@ const VERSION_SQL = {
   sqlite: 'SELECT sqlite_version() AS v',
   duckdb: 'SELECT version() AS v',
   mssql: 'SELECT @@VERSION AS v',
+  oracle: 'SELECT product || \' \' || version AS "v" FROM product_component_version WHERE ROWNUM = 1',
 };
 
 async function pgMetrics(conn, scoped) {
@@ -468,7 +516,37 @@ async function duckdbMetrics(conn) {
   };
 }
 
-const METRIC_COLLECTORS = { postgres: pgMetrics, mysql: mysqlMetrics, sqlite: sqliteMetrics, mssql: mssqlMetrics, duckdb: duckdbMetrics };
+async function oracleMetrics(conn) {
+  const [sess, stats, size, locks, longest, tables] = await Promise.all([
+    statRow(conn, `SELECT COUNT(*) AS "total", SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END) AS "active",
+        SUM(CASE WHEN status = 'INACTIVE' THEN 1 ELSE 0 END) AS "idle"
+      FROM v$session WHERE type = 'USER'`),
+    statRow(conn, `SELECT SUM(CASE name WHEN 'user commits' THEN value END) AS "commits",
+        SUM(CASE name WHEN 'user rollbacks' THEN value END) AS "rollbacks",
+        SUM(CASE name WHEN 'session logical reads' THEN value END) AS "logical",
+        SUM(CASE name WHEN 'physical reads cache' THEN value END) AS "physical"
+      FROM v$sysstat`),
+    // ponytail: this user's own segments and tables, as the tree lists them; dba_data_files for the whole database.
+    statRow(conn, 'SELECT SUM(bytes) AS "v" FROM user_segments'),
+    statRow(conn, 'SELECT COUNT(*) AS "v" FROM v$lock WHERE type IN (\'TM\', \'TX\')'),
+    statRow(conn, `SELECT MAX(last_call_et) AS "v" FROM v$session
+      WHERE status = 'ACTIVE' AND type = 'USER' AND sid <> SYS_CONTEXT('USERENV', 'SID')`),
+    statRow(conn, 'SELECT COUNT(*) AS "v" FROM user_tables'),
+  ]);
+  const logical = toNum(stats?.logical);
+  const physical = toNum(stats?.physical);
+  return {
+    sessions: sess ? { total: toNum(sess.total), active: toNum(sess.active), idle: toNum(sess.idle) } : null,
+    xact: stats ? { commits: toNum(stats.commits), rollbacks: toNum(stats.rollbacks) } : null,
+    cacheHitPct: logical > 0 && physical != null ? Math.max(0, ((logical - physical) / logical) * 100) : null,
+    dbSizeBytes: toNum(size?.v),
+    locks: toNum(locks?.v),
+    longestQuerySec: toNum(longest?.v),
+    tableCount: toNum(tables?.v),
+  };
+}
+
+const METRIC_COLLECTORS = { postgres: pgMetrics, mysql: mysqlMetrics, sqlite: sqliteMetrics, mssql: mssqlMetrics, duckdb: duckdbMetrics, oracle: oracleMetrics };
 
 router.post('/metrics', async (req, res) => {
   try {
@@ -480,6 +558,10 @@ router.post('/metrics', async (req, res) => {
     if (kind === 'mongodb') {
       // dbStats reads one database: the one asked for, else the connection's own.
       const r = await onMongo(conn, async (ask) => ({ metrics: await mongoMetrics(ask, database || conn.database) }));
+      return r.success ? res.json({ ...r, engine: kind, ts: Date.now() }) : sendFailure(res, conn, r);
+    }
+    if (kind === 'redis') {
+      const r = await onRedis(conn, async (ask) => ({ metrics: await redisMetrics(ask) }));
       return r.success ? res.json({ ...r, engine: kind, ts: Date.now() }) : sendFailure(res, conn, r);
     }
     const collect = METRIC_COLLECTORS[kind];

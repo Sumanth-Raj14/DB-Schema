@@ -4610,5 +4610,14 @@
  "The dump was downloaded.": "Se descargó el volcado.",
  "Dumping…": "Volcando…",
  "Download a {0} backup": "Descargar una copia con {0}",
- "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Este archivo lo crea el programa de volcado de la propia base de datos. No aparece en esta lista; restáurelo con el programa de línea de comandos de la base de datos."
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Este archivo lo crea el programa de volcado de la propia base de datos. No aparece en esta lista; restáurelo con el programa de línea de comandos de la base de datos.",
+ "Commands/s": "Comandos/s",
+ "commands per second": "comandos por segundo",
+ "Key hit ratio": "Tasa de aciertos de claves",
+ "Memory used": "Memoria usada",
+ "Redis has none": "Redis no tiene",
+ "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis ejecuta un comando cada vez, por lo que no tiene bloqueos ni cuenta transacciones. La memoria que usa hace las veces del tamaño de la base de datos.",
+ "DB size counts what the signed-in user owns, not the whole database.": "El tamaño de la base de datos cuenta lo que pertenece al usuario conectado, no la base entera.",
+ "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis ejecuta un comando cada vez y no tiene bloqueos, así que ninguna sesión puede bloquear a otra. El monitor de sesiones señala los clientes que esperan datos.",
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis conserva el nombre del último comando de cada cliente, no sus argumentos. La duración es el tiempo transcurrido desde ese comando."
 }

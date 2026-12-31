@@ -4,6 +4,7 @@ import { api } from '../utils/api';
 import base from './RestoreModal.module.css';
 import extra from './ActionModal.module.css';
 import { dialog } from '../utils/dialog';
+import { confirmTarget } from '../utils/applyMigration';
 
 const ON_EXISTING = [
   { id: 'skip', label: 'Skip it', destructive: false },
@@ -70,6 +71,7 @@ export default function SchemaTransferModal({ source, sourceDatabase, connection
   const doTransfer = async () => {
     setBusy(true); setError(null);
     try {
+      if (!await confirmTarget(target.id, `copy tables into ${target.name}`, toast)) return;
       const r = await api.transferSchema({ ...body, preview: false });
       setResult(r);
       if (r.success) toast?.(`Transferred to ${target?.name}`, 'success');

@@ -4610,5 +4610,14 @@
  "The dump was downloaded.": "Zrzut został pobrany.",
  "Dumping…": "Tworzenie zrzutu…",
  "Download a {0} backup": "Pobierz kopię zapasową {0}",
- "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Ten plik tworzy własny program zrzutu bazy danych. Nie pojawia się na tej liście; przywróć go programem wiersza poleceń bazy danych."
+ "The database's own dump program makes this file. It is not listed here; restore it with the database's own command-line program.": "Ten plik tworzy własny program zrzutu bazy danych. Nie pojawia się na tej liście; przywróć go programem wiersza poleceń bazy danych.",
+ "Commands/s": "Polecenia/s",
+ "commands per second": "polecenia na sekundę",
+ "Key hit ratio": "Trafność kluczy",
+ "Memory used": "Zajęta pamięć",
+ "Redis has none": "Redis ich nie ma",
+ "Redis runs one command at a time, so it has no locks and counts no transactions. The memory it uses stands for the database size.": "Redis wykonuje jedno polecenie naraz, więc nie ma blokad i nie liczy transakcji. Zajęta pamięć zastępuje rozmiar bazy danych.",
+ "DB size counts what the signed-in user owns, not the whole database.": "Rozmiar bazy obejmuje to, co należy do zalogowanego użytkownika, a nie całą bazę.",
+ "Redis runs one command at a time and has no locks, so no session can block another. The session monitor marks the clients that are waiting for data.": "Redis wykonuje jedno polecenie naraz i nie ma blokad, więc żadna sesja nie może zablokować innej. Monitor sesji oznacza klientów czekających na dane.",
+ "Redis keeps the name of each client’s last command, not its arguments. Duration is the time since that command.": "Redis pamięta nazwę ostatniego polecenia każdego klienta, ale nie jego argumenty. Czas trwania to czas od tego polecenia."
 }

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mapCatalog } from '../server/introspectPg.js';
 import { buildRelationalSchema, computeRelationships } from '../src/utils/relationalModel.js';
+import { diffTableToDDL } from '../src/utils/ddlGenerate.js';
+import { compareSchemas, syncDDL } from '../src/utils/schemaCompare.js';
 
 // Row shapes as produced by the SQL Server sys.* queries in drivers.js
 // (bracket aliases come back as schema/table/column; bit columns as 0/1).
@@ -43,6 +45,42 @@ test('mssql shapes feed the catalog mapper across schemas', () => {
   const orders = out.tables.find((t) => t.name === 'Orders');
   assert.equal(orders.foreignKeys[0].onDelete, 'CASCADE');
   assert.equal(orders.foreignKeys[0].refSchema, 'dbo');
+});
+
+const tableOf = (columns) => buildRelationalSchema({
+  ...mapCatalog({ tables: [sets.tables[0]], columns: columns.map((c, i) => ({ schema: 'dbo', table: 'Users', ordinal: i + 1, is_nullable: 'NO', ...c })) }),
+  engine: 'mssql', database: 'app', routines: [],
+}).schemas[0].tables[0];
+
+const code = { name: 'Code', data_type: 'nvarchar(20)', own_collation: 'Latin1_General_CS_AS' };
+const phone = { name: 'Phone', data_type: 'nvarchar(40)', alias_type: '[dbo].[PhoneNumber]', own_collation: 'Latin1_General_CS_AS' };
+
+test('changing whether an mssql column allows empty values keeps its collation and alias type', () => {
+  const before = tableOf([code, phone, { name: 'Age', data_type: 'int' }]);
+  const edit = (change) => diffTableToDDL(before, {
+    name: before.name,
+    columns: before.columns.map((c) => ({ name: c.name, type: c.type, originalName: c.name, nullable: true, ...change[c.name] })),
+  }, 'mssql');
+  assert.deepEqual(edit({}), [
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Code] nvarchar(20) COLLATE Latin1_General_CS_AS NULL;',
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Phone] [dbo].[PhoneNumber] NULL;',
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Age] int NULL;',
+  ]);
+  // A new type keeps the collation while it still holds text; it is no longer the alias.
+  assert.deepEqual(edit({ Code: { type: 'nvarchar(50)' }, Phone: { type: 'int' } }).slice(0, 2), [
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Code] nvarchar(50) COLLATE Latin1_General_CS_AS NULL;',
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Phone] int NULL;',
+  ]);
+});
+
+test('an mssql schema sync keeps the target column’s collation and alias type', () => {
+  const target = tableOf([code, phone]);
+  const source = tableOf([{ ...code, own_collation: null, is_nullable: 'YES' }, { name: 'Phone', data_type: 'nvarchar(40)', is_nullable: 'YES' }]);
+  const sql = syncDDL(compareSchemas([source], [target]), 'mssql', { targetSchema: 'dbo' }).statements.map((s) => s.sql);
+  assert.deepEqual(sql, [
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Code] nvarchar(20) COLLATE Latin1_General_CS_AS;',
+    'ALTER TABLE [dbo].[Users] ALTER COLUMN [Phone] [dbo].[PhoneNumber];',
+  ]);
 });
 
 test('mssql model resolves a cross-schema relationship', () => {
