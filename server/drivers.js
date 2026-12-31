@@ -1677,7 +1677,7 @@ async function introspectMysql(conn) {
     const expression = (text) => (isMaria ? text : String(text ?? '').replace(/\\'/g, "'"));
 
     const tables = await read(
-      `SELECT table_name, table_type, table_rows, table_comment FROM information_schema.tables WHERE table_schema = ? ORDER BY table_name`,
+      `SELECT table_name, table_type, table_rows, table_comment, table_collation FROM information_schema.tables WHERE table_schema = ? ORDER BY table_name`,
       [conn.database]
     );
 
@@ -1778,6 +1778,8 @@ async function introspectMysql(conn) {
           ...(c.generation_expression ? {
             generated: `GENERATED ALWAYS AS (${expression(c.generation_expression)}) ${/stored|persistent/i.test(c.extra) ? 'STORED' : 'VIRTUAL'}`,
           } : {}),
+          // Only a column's own: one that follows the table needs no saying.
+          ...(c.collation_name && c.collation_name !== t.table_collation ? { collation: c.collation_name } : {}),
           ordinal: c.ordinal_position,
           isPk: c.column_key === 'PRI',
           isFk: fkColSet.has(c.column_name),

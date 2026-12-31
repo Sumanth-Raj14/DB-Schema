@@ -11,6 +11,7 @@ import { splitScript } from '../src/utils/splitScript.js';
 import { replaceSql, wrapView, pickSource } from '../src/utils/objectDdl.js';
 import { mapType, mapTable, parseType, coerceValue } from '../src/utils/typeMap.js';
 import { diffTableToDDL } from '../src/utils/ddlGenerate.js';
+import { compareSchemas, syncDDL } from '../src/utils/schemaCompare.js';
 import { readOnlyStatement } from '../src/utils/readOnlySql.js';
 import { buildRelationalSchema } from '../src/utils/relationalModel.js';
 import { generateSqlDump } from '../src/utils/sqlDumpExport.js';
@@ -195,3 +196,24 @@ for (const [name, run] of Object.entries(paths)) {
     assert.equal(signIns, 0, strict.error);
   });
 }
+
+test('a column keeps its own collation when it is changed, here and by schema compare', () => {
+  const before = { name: 't', columns: [
+    { name: 'a', type: 'varchar(9)', nullable: true, default: "'x'", comment: 'c', collation: 'utf8mb4_bin' },
+    { name: 'b', type: "enum('binary','y')", nullable: true, collation: 'utf8mb4_bin' }] };
+  const edited = { name: 't', columns: before.columns.map((c) => ({ name: c.name, originalName: c.name, type: c.type, nullable: false })) };
+  assert.deepEqual(diffTableToDDL(before, edited, 'mysql'), [
+    "ALTER TABLE `t` CHANGE `a` `a` varchar(9) COLLATE utf8mb4_bin NOT NULL DEFAULT 'x' COMMENT 'c';",
+    "ALTER TABLE `t` CHANGE `b` `b` enum('binary','y') COLLATE utf8mb4_bin NOT NULL;",
+  ]);
+  // Retyped to something that takes no collation, it is left out.
+  const numbered = { name: 't', columns: [{ name: 'a', originalName: 'a', type: 'int', nullable: true }, edited.columns[1]] };
+  assert.equal(diffTableToDDL(before, numbered, 'mysql')[0], "ALTER TABLE `t` CHANGE `a` `a` int DEFAULT 'x' COMMENT 'c';");
+
+  const d = compareSchemas(
+    [{ name: 't', columns: [{ name: 'a', type: 'varchar(20)', nullable: true, default: "'x'" }] }],
+    [{ name: 't', columns: [before.columns[0]] }],
+  );
+  assert.deepEqual(syncDDL(d, 'mysql').statements.map((s) => s.sql),
+    ["ALTER TABLE `t` CHANGE `a` `a` varchar(20) COLLATE utf8mb4_bin DEFAULT 'x' COMMENT 'c';"]);
+});

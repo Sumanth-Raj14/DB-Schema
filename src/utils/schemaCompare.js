@@ -7,7 +7,7 @@
  * syncDDL() emits the script that makes TARGET look like SOURCE.
  */
 
-import { createTableDDL, createIndexDDL, foreignKeyDDL, dropForeignKeyDDL, mssqlColumnType } from './ddlGenerate.js';
+import { createTableDDL, createIndexDDL, foreignKeyDDL, dropForeignKeyDDL, mssqlColumnType, mysqlColumnDef } from './ddlGenerate.js';
 import { CATALOG_BY_TYPE } from './engineCatalog.js';
 
 // ---------------------------------------------------------------------------
@@ -187,7 +187,9 @@ function alterColumnStmts(tref, change, dialect, q) {
 
   if (/mysql|mariadb/.test(dialect)) {
     if (typeChanged || nullChanged) {
-      out.push(plain(`ALTER TABLE ${tref} CHANGE ${q(tc.name)} ${q(tc.name)} ${sc.type}${notNull ? ' NOT NULL' : ''};`));
+      // A default that is changing is set by the statement below, not said again here.
+      const def = mysqlColumnDef(sc.type, tc, notNull, changes.includes('default') ? null : tc.default);
+      out.push(plain(`ALTER TABLE ${tref} CHANGE ${q(tc.name)} ${q(tc.name)} ${def};`));
     }
   } else if (/mssql|synapse/.test(dialect)) {
     if (typeChanged || nullChanged) {

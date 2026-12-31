@@ -161,6 +161,21 @@ function keyDDL(table, before, columns, dialect, q) {
  * @returns {string[]} ordered ALTER statements (empty if no changes)
  */
 /**
+ * What MySQL's CHANGE has to say about a column: it states the whole of it, and
+ * what is left out MySQL removes, or takes from the table (the collation).
+ * `had` is the column as it is now.
+ */
+export function mysqlColumnDef(type, had, notNull, dflt) {
+  const textual = /^\s*(char|varchar|tinytext|text|mediumtext|longtext|enum|set|character|nchar|nvarchar|national)\b/i.test(type)
+    // Quoted enum labels are not words of the type.
+    && !/\b(collate|charset|character\s+set|binary|ascii|unicode)\b/i.test(type.replace(/'(?:[^']|'')*'/g, ''));
+  return [had.collation && textual ? `${type} COLLATE ${had.collation}` : type, had.generated, notNull && 'NOT NULL',
+    !had.generated && dflt != null && dflt !== '' && `DEFAULT ${dflt}`,
+    had.isAutoIncrement && 'AUTO_INCREMENT',
+    had.comment && `COMMENT ${lit(had.comment.replaceAll('\\', '\\\\'))}`].filter(Boolean).join(' ');
+}
+
+/**
  * The type as SQL Server's ALTER COLUMN has to state it. An alias type goes by its
  * name and takes no COLLATE; a column's own collation is said again, or it
  * becomes the database's.
@@ -232,13 +247,8 @@ export function diffTableToDDL(before, edited, dialect = 'postgresql') {
       if (renamed || retyped || nullChanged || restate) {
         const dflt = defaults.includes(col) ? String(col.default ?? '').trim() : orig.default;
         if (defaults.includes(col)) restated.add(col);
-        const def = [col.type || orig.type];
-        if (orig.generated) def.push(orig.generated);
-        if (col.nullable === false) def.push('NOT NULL');
-        if (!orig.generated && dflt != null && dflt !== '') def.push(`DEFAULT ${dflt}`);
-        if (orig.isAutoIncrement) def.push('AUTO_INCREMENT');
-        if (orig.comment) def.push(`COMMENT ${lit(orig.comment.replaceAll('\\', '\\\\'))}`);
-        stmts.push(`ALTER TABLE ${tref} CHANGE ${q(col.originalName)} ${q(col.name)} ${def.join(' ')};`);
+        const def = mysqlColumnDef(col.type || orig.type, orig, col.nullable === false, dflt);
+        stmts.push(`ALTER TABLE ${tref} CHANGE ${q(col.originalName)} ${q(col.name)} ${def};`);
       }
       continue;
     }
