@@ -4,6 +4,8 @@
 //  emits forward + rollback migration SQL per dialect.
 // ─────────────────────────────────────────────────────────────
 
+import { mysqlColumnDef } from './ddlGenerate.js';
+
 const safe = (s) => String(s || '').replace(/[^a-zA-Z0-9_]/g, '_');
 
 // Render a DEFAULT value as a SQL literal. Numeric literals (no leading zeros,
@@ -178,10 +180,14 @@ export function diffSchemas(base, target) {
 // constraint changes (NN/UQ/DEFAULT), so when those attributes change we emit
 // the matching constraint statements too. `changed` is the list of attrs that
 // actually differ (from diffSchemas); when omitted we emit everything for `row`.
-function alterModify(table, row, dialect, changed = null) {
+function alterModify(table, row, dialect, changed = null, other = null) {
   const col = safe(row.key);
-  const type = sqlType(row, dialect);
   const touches = (a) => !changed || changed.includes(a);
+  // A column read from a server goes by its real type: the model's few would turn text into a
+  // number. A model row whose type did not change keeps the server's.
+  const type = row.live?.type || (!touches('dtype') && !touches('itype') && other?.live?.type) || sqlType(row, dialect);
+  // A default read from a server is already SQL.
+  const dflt = row.def ? (row.live ? row.def : sqlDefault(row.def)) : null;
   const out = [];
 
   if (dialect === 'sqlite') {
@@ -189,11 +195,9 @@ function alterModify(table, row, dialect, changed = null) {
   }
 
   if (dialect === 'mysql') {
-    // MySQL MODIFY rewrites the whole column definition, so fold NN/DEFAULT in.
-    let def = `ALTER TABLE ${table} MODIFY COLUMN ${col} ${type}`;
-    if (row.nn && !row.pk) def += ' NOT NULL';
-    if (row.def) def += ` DEFAULT ${sqlDefault(row.def)}`;
-    out.push(def + ';');
+    // MySQL MODIFY rewrites the whole column definition. What the model has no field for comes
+    // from whichever of the two was read from a server.
+    out.push(`ALTER TABLE ${table} MODIFY COLUMN ${col} ${mysqlColumnDef(type, row.live || other?.live || {}, row.nn && !row.pk, dflt)};`);
   } else {
     // postgresql / mssql: separate statements per concern.
     if (touches('dtype') || touches('itype') || touches('w')) {
@@ -212,10 +216,10 @@ function alterModify(table, row, dialect, changed = null) {
     if (touches('def')) {
       if (dialect === 'postgresql') {
         out.push(row.def
-          ? `ALTER TABLE ${table} ALTER COLUMN ${col} SET DEFAULT ${sqlDefault(row.def)};`
+          ? `ALTER TABLE ${table} ALTER COLUMN ${col} SET DEFAULT ${dflt};`
           : `ALTER TABLE ${table} ALTER COLUMN ${col} DROP DEFAULT;`);
       } else if (row.def) {
-        out.push(`ALTER TABLE ${table} ADD DEFAULT ${sqlDefault(row.def)} FOR ${col};`);
+        out.push(`ALTER TABLE ${table} ADD DEFAULT ${dflt} FOR ${col};`);
       }
     }
   }
@@ -269,7 +273,7 @@ export function generateMigration(diff, dialect = 'postgresql', { rollback = fal
       const t = safe(table.id);
       removedFields.forEach(f => lines.push(`ALTER TABLE ${t} DROP COLUMN ${safe(f.key)};`));
       addedFields.forEach(f => lines.push(`ALTER TABLE ${t} ADD COLUMN ${columnClause(f, dialect)};`));
-      modifiedFields.forEach(({ after, changed }) => lines.push(...alterModify(t, after, dialect, changed)));
+      modifiedFields.forEach(({ before, after, changed }) => lines.push(...alterModify(t, after, dialect, changed, before)));
     });
   } else {
     // Rollback = inverse operations.
@@ -284,7 +288,7 @@ export function generateMigration(diff, dialect = 'postgresql', { rollback = fal
       const t = safe(table.id);
       addedFields.forEach(f => lines.push(`ALTER TABLE ${t} DROP COLUMN ${safe(f.key)};`));
       removedFields.forEach(f => lines.push(`ALTER TABLE ${t} ADD COLUMN ${columnClause(f, dialect)};`));
-      modifiedFields.forEach(({ before, changed }) => lines.push(...alterModify(t, before, dialect, changed)));
+      modifiedFields.forEach(({ before, after, changed }) => lines.push(...alterModify(t, before, dialect, changed, after)));
     });
   }
 

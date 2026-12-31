@@ -169,8 +169,10 @@ export function mysqlColumnDef(type, had, notNull, dflt) {
   const textual = /^\s*(char|varchar|tinytext|text|mediumtext|longtext|enum|set|character|nchar|nvarchar|national)\b/i.test(type)
     // Quoted enum labels are not words of the type.
     && !/\b(collate|charset|character\s+set|binary|ascii|unicode)\b/i.test(type.replace(/'(?:[^']|'')*'/g, ''));
+  // ON UPDATE with no default is read as "NULL ON UPDATE …", and NOT NULL takes no DEFAULT NULL.
+  const value = notNull ? String(dflt ?? '').replace(/^NULL\b\s*/i, '') : dflt;
   return [had.collation && textual ? `${type} COLLATE ${had.collation}` : type, had.generated, notNull && 'NOT NULL',
-    !had.generated && dflt != null && dflt !== '' && `DEFAULT ${dflt}`,
+    !had.generated && value != null && value !== '' && (/^ON UPDATE\b/i.test(value) ? value : `DEFAULT ${value}`),
     had.isAutoIncrement && 'AUTO_INCREMENT',
     had.comment && `COMMENT ${lit(had.comment.replaceAll('\\', '\\\\'))}`].filter(Boolean).join(' ');
 }

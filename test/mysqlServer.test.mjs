@@ -206,6 +206,9 @@ test('a column keeps its own collation when it is changed, here and by schema co
     "ALTER TABLE `t` CHANGE `a` `a` varchar(9) COLLATE utf8mb4_bin NOT NULL DEFAULT 'x' COMMENT 'c';",
     "ALTER TABLE `t` CHANGE `b` `b` enum('binary','y') COLLATE utf8mb4_bin NOT NULL;",
   ]);
+  const stamped = { name: 't', columns: [{ name: 'u', type: 'timestamp', nullable: false, default: 'NULL ON UPDATE CURRENT_TIMESTAMP' }] };
+  assert.equal(diffTableToDDL(stamped, { name: 't', columns: [{ ...stamped.columns[0], originalName: 'u', name: 'v' }] }, 'mysql')[0],
+    'ALTER TABLE `t` CHANGE `u` `v` timestamp NOT NULL ON UPDATE CURRENT_TIMESTAMP;');
   // Retyped to something that takes no collation, it is left out.
   const numbered = { name: 't', columns: [{ name: 'a', originalName: 'a', type: 'int', nullable: true }, edited.columns[1]] };
   assert.equal(diffTableToDDL(before, numbered, 'mysql')[0], "ALTER TABLE `t` CHANGE `a` `a` int DEFAULT 'x' COMMENT 'c';");
@@ -216,4 +219,22 @@ test('a column keeps its own collation when it is changed, here and by schema co
   );
   assert.deepEqual(syncDDL(d, 'mysql').statements.map((s) => s.sql),
     ["ALTER TABLE `t` CHANGE `a` `a` varchar(20) COLLATE utf8mb4_bin DEFAULT 'x' COMMENT 'c';"]);
+});
+
+test('the drift script keeps a column read from a server as it is', async () => {
+  const { diffSchemas, generateMigration } = await import('../src/utils/schemaDiff.js');
+  const { compareIntrospections, computeDrift } = await import('../src/utils/introspectNormalize.js');
+  const read = (nullable, more) => ({ tables: [{ name: 't', columns: [{ name: 'a', type: 'varchar(20)', nullable, default: "'x'", ...more }] }] });
+  const own = { collation: 'utf8mb4_bin', comment: 'c' };
+  const { diff } = compareIntrospections(diffSchemas, read(true, own), read(false, own));
+  for (const [rollback, nn] of [[false, ' NOT NULL'], [true, '']]) {
+    assert.ok(generateMigration(diff, 'mysql', { rollback }).includes(`MODIFY COLUMN a varchar(20) COLLATE utf8mb4_bin${nn} DEFAULT 'x' COMMENT 'c';`));
+  }
+  // Against the model, whose columns have only its own few types.
+  const model = { measurements: [{ id: 't' }], rows: [{ sub: 't', key: 'a', dtype: 'u16', itype: 'integer', w: '1W', pk: false, nn: true, uq: false, def: "'x'", fk: '', chk: '', tag: false, ai: false }] };
+  assert.match(generateMigration(computeDrift(diffSchemas, model, read(true, own)).diff, 'mysql'), /MODIFY COLUMN a varchar\(20\) COLLATE utf8mb4_bin NOT NULL /);
+  // PostgreSQL gives the length beside the name.
+  const pg = (nullable) => ({ tables: [{ name: 't', columns: [{ name: 'a', type: 'character varying', maxLength: 20, nullable, default: null }] }] });
+  const sql = generateMigration(compareIntrospections(diffSchemas, pg(true), pg(false)).diff, 'mssql');
+  assert.ok(sql.includes('ALTER COLUMN a character varying(20) NOT NULL;'), sql);
 });

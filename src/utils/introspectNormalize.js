@@ -44,6 +44,12 @@ function columnsToRows(tableName, columns) {
       reg: '?',
       off: '',
       desc: `${c.type}${c.maxLength ? `(${c.maxLength})` : ''}`,
+      // What the model has no field for, and MySQL drops from a column restated without it.
+      live: {
+        // The real type: `dtype` above is one of a few, and a column must not be rewritten as that.
+        type: c.maxLength > 0 && /char|binary/i.test(c.type) && !/\(/.test(c.type) ? `${c.type}(${c.maxLength})` : c.type,
+        collation: c.collation, comment: c.comment, isAutoIncrement: c.isAutoIncrement, generated: c.generated,
+      },
     };
   });
 }
