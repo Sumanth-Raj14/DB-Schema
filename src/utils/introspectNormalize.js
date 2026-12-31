@@ -22,6 +22,15 @@ export function mapSqlType(sqlType) {
   return { dtype: 'u16', itype: 'integer' };
 }
 
+// PostgreSQL names an array or a user type by its underlying type, and numeric keeps its precision.
+// Returns null when the column needs no PostgreSQL-specific name.
+function pgColumnType(c) {
+  if (c.type === 'ARRAY' && /^_/.test(c.rawType || '')) return `${c.rawType.slice(1)}[]`;
+  if (c.type === 'USER-DEFINED') return c.rawType || null;
+  if (c.type === 'numeric' && c.precision != null) return c.scale != null ? `numeric(${c.precision},${c.scale})` : `numeric(${c.precision})`;
+  return null;
+}
+
 // Convert one introspected table's columns into model `rows`.
 function columnsToRows(tableName, columns, dialect) {
   return (columns || []).map((c) => {
@@ -49,8 +58,9 @@ function columnsToRows(tableName, columns, dialect) {
         // The SQL dialect this was read from: its type and default are only valid for that dialect.
         dialect: dialect || null,
         // The real type: `dtype` above is one of a few, and a column must not be rewritten as that.
-        type: c.maxLength > 0 && /char|binary/i.test(c.type) && !/\(/.test(c.type) ? `${c.type}(${c.maxLength})` : c.type,
+        type: (dialect === 'postgresql' && pgColumnType(c)) || (c.maxLength > 0 && /char|binary/i.test(c.type) && !/\(/.test(c.type) ? `${c.type}(${c.maxLength})` : c.type),
         collation: c.collation, comment: c.comment, isAutoIncrement: c.isAutoIncrement, generated: c.generated,
+        identity: !!c.isIdentity,
       },
     };
   });

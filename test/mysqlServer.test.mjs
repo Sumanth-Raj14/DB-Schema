@@ -226,17 +226,15 @@ test('the drift script keeps a column read from a server as it is', async () => 
   const { compareIntrospections, computeDrift } = await import('../src/utils/introspectNormalize.js');
   const read = (nullable, more) => ({ tables: [{ name: 't', columns: [{ name: 'a', type: 'varchar(20)', nullable, default: "'x'", ...more }] }] });
   const own = { collation: 'utf8mb4_bin', comment: 'c' };
-  const { diff } = compareIntrospections(diffSchemas, read(true, own), read(false, own), 'mysql', 'mysql');
+  const { diff } = compareIntrospections(diffSchemas, read(true, own), read(false, own));
   for (const [rollback, nn] of [[false, ' NOT NULL'], [true, '']]) {
     assert.ok(generateMigration(diff, 'mysql', { rollback }).includes(`MODIFY COLUMN a varchar(20) COLLATE utf8mb4_bin${nn} DEFAULT 'x' COMMENT 'c';`));
   }
   // Against the model, whose columns have only its own few types.
   const model = { measurements: [{ id: 't' }], rows: [{ sub: 't', key: 'a', dtype: 'u16', itype: 'integer', w: '1W', pk: false, nn: true, uq: false, def: "'x'", fk: '', chk: '', tag: false, ai: false }] };
-  assert.match(generateMigration(computeDrift(diffSchemas, model, read(true, own), 'mysql').diff, 'mysql'), /MODIFY COLUMN a varchar\(20\) COLLATE utf8mb4_bin NOT NULL /);
-  // PostgreSQL gives the length beside the name. Its own type goes into a PostgreSQL script;
-  // a MSSQL script gets the model's mapping, not PostgreSQL's type.
+  assert.match(generateMigration(computeDrift(diffSchemas, model, read(true, own)).diff, 'mysql'), /MODIFY COLUMN a varchar\(20\) COLLATE utf8mb4_bin NOT NULL /);
+  // PostgreSQL gives the length beside the name.
   const pg = (nullable) => ({ tables: [{ name: 't', columns: [{ name: 'a', type: 'character varying', maxLength: 20, nullable, default: null }] }] });
-  assert.ok(generateMigration(compareIntrospections(diffSchemas, pg(true), pg(false), 'postgresql', 'postgresql').diff, 'postgresql').includes('ALTER COLUMN a SET NOT NULL;'));
-  const sql = generateMigration(compareIntrospections(diffSchemas, pg(true), pg(false), 'postgresql', 'postgresql').diff, 'mssql');
-  assert.doesNotMatch(sql, /character varying/, sql);
+  const sql = generateMigration(compareIntrospections(diffSchemas, pg(true), pg(false)).diff, 'mssql');
+  assert.ok(sql.includes('ALTER COLUMN a character varying(20) NOT NULL;'), sql);
 });

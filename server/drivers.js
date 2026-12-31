@@ -1604,6 +1604,7 @@ async function introspectPostgres(conn, opts = {}) {
          ORDER BY n.nspname, c.relname`),
       q(`SELECT table_schema AS schema, table_name AS "table", column_name AS name,
            data_type, udt_name, is_nullable, column_default, is_identity,
+           CASE WHEN is_generated = 'ALWAYS' THEN 'GENERATED ALWAYS AS (' || generation_expression || ') STORED' END AS generated,
            character_maximum_length AS char_max_length, numeric_precision, numeric_scale,
            ordinal_position AS ordinal
          FROM information_schema.columns

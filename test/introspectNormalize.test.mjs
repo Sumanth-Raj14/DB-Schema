@@ -85,9 +85,10 @@ const LIVE_B = { tables: [{ name: 'n', columns: [
 test('compare script: a new table keeps the server type and default in the same dialect', () => {
   const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, LIVE_B, 'postgresql', 'postgresql').diff, 'postgresql');
   assert.match(sql, /CREATE TABLE n \(/);
-  assert.match(sql, /\n {4}id integer PRIMARY KEY,/, sql); // a serial default names the source's sequence, so it is left out
+  assert.match(sql, /\n {4}id serial PRIMARY KEY,/, sql); // a serial default becomes a serial type, with its own sequence
   assert.match(sql, /\n {4}body text DEFAULT 'it''s',/, sql);
   assert.match(sql, /\n {4}created timestamp without time zone NOT NULL DEFAULT now\(\)\n/, sql);
+  assert.doesNotMatch(sql, /WARNING/, sql);
 });
 
 test('compare script: a new column keeps the server type and default in the same dialect', () => {
@@ -96,14 +97,31 @@ test('compare script: a new column keeps the server type and default in the same
   assert.ok(sql.includes("ALTER TABLE n ADD COLUMN body text DEFAULT 'it''s';"), sql);
 });
 
-test('compare script: another dialect gets the model mapping, never the other engine\'s type', () => {
+test('compare script: another dialect keeps the server type and says where it came from', () => {
   const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, LIVE_B, 'postgresql', 'postgresql').diff, 'mssql');
-  assert.doesNotMatch(sql, /\btext\b|timestamp without/, sql);
-  assert.match(sql, /\n {4}body INT /, sql);
+  assert.match(sql, /-- WARNING: column types and defaults were read from postgresql; check them for mssql before running/, sql);
+  assert.match(sql, /\n {4}body text /, sql);
 });
 
 test('compare script: a MySQL column in a new table keeps its collation and comment', () => {
   const my = { tables: [{ name: 'n', columns: [{ name: 'title', type: 'varchar(50)', nullable: false, default: "'x'", collation: 'utf8mb4_bin', comment: "it's" }] }] };
   const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, my, 'mysql', 'mysql').diff, 'mysql');
   assert.ok(sql.includes("title varchar(50) COLLATE utf8mb4_bin NOT NULL DEFAULT 'x' COMMENT 'it''s'"), sql);
+});
+
+test('compare script: PostgreSQL arrays, numeric precision, identity and generated columns keep their definitions', () => {
+  const col = (o) => ({ nullable: true, default: null, ...o });
+  const pgB = { tables: [{ name: 'p', columns: [
+    col({ name: 'tags', type: 'ARRAY', rawType: '_text' }),
+    col({ name: 'amt', type: 'numeric', precision: 10, scale: 2 }),
+    col({ name: 'mood', type: 'USER-DEFINED', rawType: 'mood' }),
+    col({ name: 'id', type: 'integer', nullable: false, isPk: true, isIdentity: true }),
+    col({ name: 'dbl', type: 'integer', generated: 'GENERATED ALWAYS AS ((1 * 2)) STORED' }),
+  ] }] };
+  const sql = generateMigration(compareIntrospections(diffSchemas, { tables: [] }, pgB, 'postgresql', 'postgresql').diff, 'postgresql');
+  assert.match(sql, /\n {4}tags text\[\],/, sql);
+  assert.match(sql, /\n {4}amt numeric\(10,2\),/, sql);
+  assert.match(sql, /\n {4}mood mood,/, sql);
+  assert.match(sql, /\n {4}id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,/, sql);
+  assert.match(sql, /\n {4}dbl integer GENERATED ALWAYS AS \(\(1 \* 2\)\) STORED\n/, sql);
 });

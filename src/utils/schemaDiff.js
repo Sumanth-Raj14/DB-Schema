@@ -74,23 +74,25 @@ export function sqlType(row, dialect) {
   return t;
 }
 
-// The server's own type, default and column options for a column read from a server. Used only
-// for the dialect that server speaks: any other dialect gets the model's mapping, which every
-// engine accepts. A row with no dialect recorded is trusted as before.
-function serverColumn(row, dialect) {
-  const live = row?.live;
-  return live && (live.dialect === undefined || live.dialect === dialect) ? live : null;
-}
-
-// A serial default names a sequence of the source database, which a new table does not have.
+// A column read from a server goes by the server's own type and default, whatever the dialect of
+// the script: the model's few types would turn text into a number. The script says where they came
+// from (see generateMigration). Only the same engine's collation, comment and auto-increment carry over.
 const SEQUENCE_DEFAULT = /^nextval\(/i;
+const SERIAL_TYPE = { integer: 'serial', bigint: 'bigserial', smallint: 'smallserial' };
 
 function columnClause(row, dialect) {
-  const live = serverColumn(row, dialect);
-  const type = live?.type || sqlType(row, dialect);
-  const dflt = row.def && !(live && SEQUENCE_DEFAULT.test(row.def)) ? (live ? row.def : sqlDefault(row.def)) : null;
+  const live = row.live || null;
+  const same = live && live.dialect === dialect ? live : {};
+  let type = live?.type || sqlType(row, dialect);
+  // A PostgreSQL serial names its sequence; a new table gets its own from a serial type.
+  const serial = live && dialect === 'postgresql' && SEQUENCE_DEFAULT.test(row.def || '') && SERIAL_TYPE[type.toLowerCase()];
+  if (serial) type = serial;
+  // PostgreSQL: a generated column keeps its expression, an identity column its identity; neither takes a DEFAULT.
+  const pgOwn = dialect === 'postgresql' && live && live.dialect === dialect ? live : {};
+  const computed = pgOwn.generated ? ` ${pgOwn.generated}` : pgOwn.identity ? ' GENERATED ALWAYS AS IDENTITY' : '';
+  const dflt = row.def && !serial && !computed ? (live ? row.def : sqlDefault(row.def)) : null;
   if (dialect === 'mysql' && live) {
-    let s = `${safe(row.key)} ${mysqlColumnDef(type, live, row.nn && !row.pk, dflt)}`;
+    let s = `${safe(row.key)} ${mysqlColumnDef(type, same, row.nn && !row.pk, dflt)}`;
     if (row.pk) s += ' PRIMARY KEY';
     if (row.uq && !row.pk) s += ' UNIQUE';
     return s;
@@ -100,7 +102,7 @@ function columnClause(row, dialect) {
   if (row.nn && !row.pk) s += ' NOT NULL';
   if (row.uq && !row.pk) s += ' UNIQUE';
   if (dflt) s += ` DEFAULT ${dflt}`;
-  return s;
+  return s + computed;
 }
 
 /**
@@ -205,11 +207,9 @@ function alterModify(table, row, dialect, changed = null, other = null) {
   const touches = (a) => !changed || changed.includes(a);
   // A column read from a server goes by its real type: the model's few would turn text into a
   // number. A model row whose type did not change keeps the server's.
-  const own = serverColumn(row, dialect);
-  const theirs = serverColumn(other, dialect);
-  const type = own?.type || (!touches('dtype') && !touches('itype') && theirs?.type) || sqlType(row, dialect);
+  const type = row.live?.type || (!touches('dtype') && !touches('itype') && other?.live?.type) || sqlType(row, dialect);
   // A default read from a server is already SQL.
-  const dflt = row.def ? (own ? row.def : sqlDefault(row.def)) : null;
+  const dflt = row.def ? (row.live ? row.def : sqlDefault(row.def)) : null;
   const out = [];
 
   if (dialect === 'sqlite') {
@@ -219,7 +219,7 @@ function alterModify(table, row, dialect, changed = null, other = null) {
   if (dialect === 'mysql') {
     // MySQL MODIFY rewrites the whole column definition. What the model has no field for comes
     // from whichever of the two was read from a server.
-    out.push(`ALTER TABLE ${table} MODIFY COLUMN ${col} ${mysqlColumnDef(type, own || theirs || {}, row.nn && !row.pk, dflt)};`);
+    out.push(`ALTER TABLE ${table} MODIFY COLUMN ${col} ${mysqlColumnDef(type, row.live || other?.live || {}, row.nn && !row.pk, dflt)};`);
   } else {
     // postgresql / mssql: separate statements per concern.
     if (touches('dtype') || touches('itype') || touches('w')) {
@@ -267,6 +267,18 @@ export function generateMigration(diff, dialect = 'postgresql', { rollback = fal
     lines.push('-- No changes.');
     return lines.join('\n');
   }
+
+  // Types and defaults read from another engine go in as they are: a type that does not fit the
+  // server fails the script loudly. The header says which engine they came from.
+  const readFrom = new Set();
+  const note = (r) => { const d = r?.live?.dialect; if (d && d !== dialect) readFrom.add(d); };
+  diff.addedTables.concat(diff.removedTables).forEach((e) => e.fields.forEach(note));
+  diff.changedTables.forEach((t) => {
+    t.addedFields.forEach(note);
+    t.removedFields.forEach(note);
+    t.modifiedFields.forEach((m) => { note(m.before); note(m.after); });
+  });
+  if (readFrom.size) lines.push(`-- WARNING: column types and defaults were read from ${[...readFrom].join(', ')}; check them for ${dialect} before running`);
 
   const createTable = (entry) => {
     // Definition objects (views/routines) are created from their SQL body, not columns.
